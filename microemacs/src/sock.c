@@ -1347,24 +1347,30 @@ meSockSetNonBlock(meSOCKET sck)
 #endif
 }
 
-/* Waits up to timeout ms (0 for no limit) for sck to be readable, or writable if wr. Returns 1 when ready, 0 on timeout, -1 on
+/* The deadline for a wait in the direction want, from the send or recv timeout, 0 if there is no limit */
+static meTime
+meSockDeadline(meInt want)
+{
+    meInt to=((want == meSOCKRET_WANT_WRITE) ? timeoutSnd:timeoutRcv) * (1000/MESOCK_TIMEO_MULT);
+    return (to > 0) ? meTimeOffsetNow()+to:0;
+}
+
+/* Waits until deadline (0 for no limit) for sck to be readable, or writable if wr. Returns 1 when ready, 0 on timeout, -1 on
  * error. A failed connect is only reported in the except set on Windows, on UNIX that is out of band data so is not used. */
 static int
-meSockWait(meSOCKET sck, int wr, meInt timeout)
+meSockWait(meSOCKET sck, int wr, meTime deadline)
 {
     fd_set fds;
 #ifdef _WIN32
     fd_set efds;
 #endif
     struct timeval tv, *tvp=NULL;
-    meTime deadline=0, now;
+    meTime now;
     int ret;
     
-    if(timeout > 0)
-        deadline = meTimeOffsetNow() + timeout;
     for(;;)
     {
-        if(timeout > 0)
+        if(deadline > 0)
         {
             if((now = meTimeOffsetNow()) >= deadline)
                 return 0;
@@ -1389,14 +1395,14 @@ meSockWait(meSOCKET sck, int wr, meInt timeout)
     }
 }
 
-/* Waits for the direction a primitive returned (want) with the send or recv timeout. Returns 1 to retry or -1 with *err set */
+/* Waits until deadline for the direction a primitive returned (want). Returns 1 to retry or -1 with *err set */
 static int
-meSockWaitFor(meIo *io, meSOCKET sck, meInt want, int *err)
+meSockWaitFor(meIo *io, meSOCKET sck, meInt want, meTime deadline, int *err)
 {
     int wr=(want == meSOCKRET_WANT_WRITE), ret;
     meInt to=(wr) ? timeoutSnd:timeoutRcv;
     
-    if((ret = meSockWait(sck,wr,to*(1000/MESOCK_TIMEO_MULT))) > 0)
+    if((ret = meSockWait(sck,wr,deadline)) > 0)
         return 1;
     if(ret < 0)
         *err = meSocketGetError();
@@ -1513,7 +1519,7 @@ meSockRecvWait(meIo *io, meUByte *buff, meInt len, int *err)
 {
     meInt ret;
     while(((ret = meSockRecv(io,buff,len,err)) < -1) && (io->conn->urlFlags & meSOCKFLG_NONBLOCK))
-        if(meSockWaitFor(io,io->conn->sck,ret,err) < 0)
+        if(meSockWaitFor(io,io->conn->sck,ret,meSockDeadline(ret),err) < 0)
             return -1;
     return (ret < -1) ? -1:ret;
 }
@@ -1754,12 +1760,12 @@ meSockConnectExpire(int all)
 }
 
 
-/* Appends the next block of the post file at ss, up to the end of ffbuf less room for the closing boundary bnd which follows the
- * last block. Returns NULL on a read error */
+/* Appends the next block of the post file at ss, up to se less room for the closing boundary bnd which follows the last block.
+ * Returns NULL on a read error */
 static meUByte *
-meSockPostFill(FILE *pfp, meInt *remain, meUByte *ss, meUByte *bnd, int bndLen)
+meSockPostFill(FILE *pfp, meInt *remain, meUByte *ss, meUByte *se, meUByte *bnd, int bndLen)
 {
-    meInt ll=meFIOBUFSIZ-64-((meInt) (ss-ffbuf));
+    meInt ll=(meInt) (se-64-ss);
     
     if(ll > *remain)
         ll = *remain;
@@ -1797,7 +1803,9 @@ meSockPostFill(FILE *pfp, meInt *remain, meUByte *ss, meUByte *bnd, int bndLen)
 #define meSOCK_RBUF_SIZE 4096                   /* initial read buffer, doubled for a longer header line */
 #define meSOCK_RBUF_MAX  65536
 
-typedef struct {
+/* An http request, it owns copies of its strings and post data and its own send buffer so it can be stepped from the main loop
+ * while ffbuf and the caller's buffers are used for other things */
+typedef struct meSockHttpReq {
     meUByte  *host;
     meUByte  *user;
     meUByte  *pass;
@@ -1805,16 +1813,18 @@ typedef struct {
     meUByte  *hdr;
     meUByte  *frmData;
     meUByte  *postFName;
-    meUByte  *rbuff;
     meCookie *cookie;
     meCookie *rcookie;                          /* the cookie the response updates, NULL if none */
     FILE     *pfp;
-    meUByte  *sndBuf;
-    meUByte  *sndNext;                          /* form data too big for ffbuf, sent after the header */
+    meUByte  *sndBase;                          /* the send buffer of sndSize bytes */
+    meUByte  *sndBuf;                           /* what is being sent, sndBase or the form data */
+    meUByte  *sndNext;                          /* form data too big for sndBuf, sent after the header */
+    meTime    deadline;                         /* when a wait for the socket times out, 0 for never */
     meInt     port;
     meInt     fdLen;
     meInt     pfr;                              /* post file bytes still to read */
     meInt     pbndLen;
+    meInt     sndSize;
     meInt     sndPos;
     meInt     sndLen;
     int       status;                           /* HTTP status, 1 if none or 0 for a redirect, the location is in rbuff */
@@ -1827,6 +1837,7 @@ typedef struct {
 #if MEOPT_OPENSSL
     meUByte   sni[meSOCK_HOST_SIZE];
 #endif
+    meUByte   rbuff[meSOCK_BUFF_SIZE];          /* messages, and a redirect's location */
 } meSockHttpReq;
 
 /* Logs the failure of the current state given the failed call's ret and err, closes the connection and returns the error code */
@@ -1878,7 +1889,7 @@ meSockHttpFail(meIo *io, meSockHttpReq *req, meInt ret, int err)
     return rr;
 }
 
-/* Builds the request in ffbuf with as much of the body as fits, so a small upload is a single write */
+/* Builds the request in sndBuf with as much of the body as fits, so a small upload is a single write */
 static int
 meSockHttpRequest(meIo *io, meSockHttpReq *req)
 {
@@ -1899,7 +1910,7 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
     req->pbndLen = 0;
     req->sndNext = NULL;
     req->body = 0;
-    ss = ffbuf;
+    ss = req->sndBuf = req->sndBase;
     if(req->postFName != NULL)
     {
         if((req->pfp=fopen((char *) req->postFName,"rb")) == NULL)
@@ -1929,7 +1940,7 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
             *ss++ = cc;
         if(cc != '\0')
             hdr++;
-        req->head = (((ss-ffbuf) == 4) && !meStrnicmp(ffbuf,(meUByte *) "HEAD",4));
+        req->head = (((ss-req->sndBuf) == 4) && !meStrnicmp(req->sndBuf,(meUByte *) "HEAD",4));
         *ss++ = ' ';
     }
     else if(fdLen > 0)
@@ -1967,7 +1978,7 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
         /* password supplied, encode */
         strcpy((char *) ss,"\r\nAuthorization: Basic ");
         ss += 23;
-        sprintf((char *) rbuff,"%s:%s",req->user,req->pass);
+        snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"%s:%s",req->user,req->pass);
         ss = strBase64Encode(ss,rbuff);
         strncpy((char *) io->conn->urlUsr,(char *) req->user,meSOCK_USER_SIZE-1);
         io->conn->urlUsr[meSOCK_USER_SIZE-1] = '\0';
@@ -2015,7 +2026,7 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
         ss[0] = '\n';
         ss[1] = '\0';
         ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,(meUByte *) "HTTP Request header:");
-        ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,ffbuf);
+        ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,req->sndBuf);
     }
     strcpy((char *) ss,"\r\n\r\n");
     ss += 4;
@@ -2032,7 +2043,7 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
                 memcpy(req->pbnd+pfs,"--\r\n",4);
                 req->pbndLen = pfs+4;
             }
-            if((ss = meSockPostFill(req->pfp,&req->pfr,ss,req->pbnd,req->pbndLen)) == NULL)
+            if((ss = meSockPostFill(req->pfp,&req->pfr,ss,req->sndBuf+req->sndSize,req->pbnd,req->pbndLen)) == NULL)
             {
                 fclose(req->pfp);
                 req->pfp = NULL;
@@ -2045,7 +2056,7 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
                 return -22;
             }
         }
-        else if(((ss-ffbuf)+fdLen) <= meFIOBUFSIZ)
+        else if(((ss-req->sndBuf)+fdLen) <= req->sndSize)
         {
             memcpy(ss,req->frmData,fdLen);
             ss += fdLen;
@@ -2053,9 +2064,8 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
         else
             req->sndNext = req->frmData;
     }
-    req->sndBuf = ffbuf;
     req->sndPos = 0;
-    req->sndLen = (meInt) (ss-ffbuf);
+    req->sndLen = (meInt) (ss-req->sndBuf);
     req->state = meSOCKST_SEND;
     return 0;
 }
@@ -2417,7 +2427,7 @@ meSockHttpStep(meIo *io, meSockHttpReq *req)
             req->body = 1;
             if((req->pfp != NULL) && (req->pfr > 0))
             {
-                if((ss = meSockPostFill(req->pfp,&req->pfr,ffbuf,req->pbnd,req->pbndLen)) == NULL)
+                if((ss = meSockPostFill(req->pfp,&req->pfr,req->sndBase,req->sndBase+req->sndSize,req->pbnd,req->pbndLen)) == NULL)
                 {
                     fclose(req->pfp);
                     req->pfp = NULL;
@@ -2429,8 +2439,8 @@ meSockHttpStep(meIo *io, meSockHttpReq *req)
                     meSockClose(io,1);
                     return -22;
                 }
-                req->sndBuf = ffbuf;
-                req->sndLen = (meInt) (ss-ffbuf);
+                req->sndBuf = req->sndBase;
+                req->sndLen = (meInt) (ss-req->sndBuf);
             }
             else if(req->sndNext != NULL)
             {
@@ -2736,14 +2746,89 @@ meSockHttpRetry(meIo *io, meSockHttpReq *req)
     return meSockHttpStart(io,req);
 }
 
-/* The sync driver, waits on the socket until the response header is read or the request fails */
+/* The sync driver, waits on the socket until the response header is read or the request fails. A step that must wait sets the
+ * request's deadline, the async driver checks it from a timer */
 static int
 meSockHttpDrive(meIo *io, meSockHttpReq *req, int ret)
 {
     int err;
     while((ret == meSOCKRET_WANT_READ) || (ret == meSOCKRET_WANT_WRITE))
-        ret = (meSockWaitFor(io,io->conn->sck,ret,&err) > 0) ? meSockHttpStep(io,req):meSockHttpFail(io,req,ret,err);
+    {
+        req->deadline = meSockDeadline(ret);
+        ret = (meSockWaitFor(io,io->conn->sck,ret,req->deadline,&err) > 0) ? meSockHttpStep(io,req):meSockHttpFail(io,req,ret,err);
+    }
     return ret;
+}
+
+static void
+meSockHttpFree(meSockHttpReq *req)
+{
+    if(req->pfp != NULL)
+        fclose(req->pfp);
+    meNullFree(req->host);
+    meNullFree(req->user);
+    meNullFree(req->pass);
+    meNullFree(req->file);
+    meNullFree(req->hdr);
+    meNullFree(req->frmData);
+    meNullFree(req->postFName);
+    meNullFree(req->sndBase);
+    meFree(req);
+}
+
+static meUByte *
+meSockStrdup(meUByte *ss, int *err)
+{
+    meUByte *dd;
+    if(ss == NULL)
+        return NULL;
+    if((dd = meStrdup(ss)) == NULL)
+        *err = 1;
+    return dd;
+}
+
+/* Creates a request with copies of its strings and post data, the send buffer has room for the header and a block of post data */
+static meSockHttpReq *
+meSockHttpNew(meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
+              meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName)
+{
+    meSockHttpReq *req;
+    meInt ll;
+    int err=0;
+    
+    if((req = meMalloc(sizeof(meSockHttpReq))) == NULL)
+        return NULL;
+    memset(req,0,sizeof(meSockHttpReq));
+    req->host = meSockStrdup(host,&err);
+    req->user = meSockStrdup(user,&err);
+    req->pass = meSockStrdup(pass,&err);
+    req->file = meSockStrdup(file,&err);
+    req->hdr = meSockStrdup(hdr,&err);
+    req->postFName = meSockStrdup(postFName,&err);
+    if((fdLen > 0) && ((req->frmData = meMalloc(fdLen)) != NULL))
+        memcpy(req->frmData,frmData,fdLen);
+    ll = meFIOBUFSIZ + 1024 + (meInt) strlen((char *) file) + (meInt) strlen((char *) host);
+    if(hdr != NULL)
+        ll += (meInt) strlen((char *) hdr);
+    if((cookie != NULL) && (cookie->value != NULL))
+        ll += (meInt) strlen((char *) cookie->value);
+    if(user != NULL)
+        ll += 2 * (meInt) strlen((char *) user);
+    if(pass != NULL)
+        ll += 2 * (meInt) strlen((char *) pass);
+    if(postFName != NULL)
+        ll += 2 * (meInt) strlen((char *) postFName);
+    req->sndSize = ll;
+    if(err || ((fdLen > 0) && (req->frmData == NULL)) || ((req->sndBase = meMalloc(ll)) == NULL))
+    {
+        meSockHttpFree(req);
+        return NULL;
+    }
+    req->cookie = cookie;
+    req->port = port;
+    req->fdLen = fdLen;
+    req->flags = flags;
+    return req;
 }
 
 /* The documented meSOCKRES_* $result for a meSockHttpOpen error */
@@ -2781,8 +2866,8 @@ int
 meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
                meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *rbuff)
 {
-    meSockHttpReq req;
-    int err;
+    meSockHttpReq *req;
+    int ret;
     
     /* once the sockets are set up a failure is loading OpenSSL */
     if(meSockSetup(io,flags) < 0)
@@ -2793,21 +2878,21 @@ meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *use
             ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Cannot use http form data and post file at the same time");
         return -21;
     }
-    req.host = host;
-    req.user = user;
-    req.pass = pass;
-    req.file = file;
-    req.hdr = hdr;
-    req.frmData = frmData;
-    req.postFName = postFName;
-    req.rbuff = rbuff;
-    req.cookie = cookie;
-    req.port = port;
-    req.fdLen = fdLen;
-    req.flags = flags | (io->urlOpts & meSOCKOPT_CLOSE) | meSOCKFLG_INUSE;
-    if((err = meSockHttpDrive(io,&req,meSockHttpStart(io,&req))) < 0)
-        return err;
-    return req.status;
+    if((req = meSockHttpNew(flags | (io->urlOpts & meSOCKOPT_CLOSE) | meSOCKFLG_INUSE,host,port,user,pass,file,cookie,hdr,
+                            fdLen,frmData,postFName)) == NULL)
+    {
+        if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Failed to allocate the request");
+        return -1;
+    }
+    if((ret = meSockHttpDrive(io,req,meSockHttpStart(io,req))) >= 0)
+    {
+        /* the status, or 0 for a redirect to the location */
+        if((ret = req->status) == 0)
+            strcpy((char *) rbuff,(char *) req->rbuff);
+    }
+    meSockHttpFree(req);
+    return ret;
 }
 
 static meInt
@@ -3714,16 +3799,38 @@ meSockChunkDecode(meConnect *cn, meUByte *bb, meInt len)
     return (meInt) (dd-bb);
 }
 
-int
-meSockRead(meIo *io, int sz, meUByte *buff, int offs)
+/* Logs a body read failure, ll, ret and err from the failed read, and closes the connection. Returns -1 */
+static meInt
+meSockBodyFail(meIo *io, meUByte *buff, meInt ll, meInt ret, int err)
+{
+    meConnect *cn=io->conn;
+    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+    {
+        snprintf((char *) buff,meSOCK_BUFF_SIZE,"meSock Error: Read failure - %d,%d,%d",ll,ret,err);
+        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,buff);
+    }
+#if MEOPT_OPENSSL
+    if(cn->urlFlags & meSOCKFLG_USE_SSL)
+    {
+        if((err == SSL_ERROR_SYSCALL) || (err == SSL_ERROR_SSL))
+            cn->urlFlags &= ~meSOCKFLG_SHUTDOWN;
+        meSockGetSSLErrors(io,buff);
+    }
+#endif
+    cn->urlFlags |= meSOCKFLG_CLOSE;
+    return -1;
+}
+
+/* Reads up to sz bytes of body data to buff+offs without waiting. Returns the count, 0 at the end, a meSOCKRET_WANT_* or -1 on a
+ * failure, which closes the connection. A block holding only chunk framing is decoded and the next read tried. */
+static meInt
+meSockBodyRead(meIo *io, int sz, meUByte *buff, int offs, int *err)
 {
     meConnect *cn=io->conn;
     meInt ll=0, ret;
-    int err=0;
 
     if(cn->chkState)
     {
-        /* a whole block is read and decoded in place, read again if it only held framing */
         for(;;)
         {
             if(cn->chkState == meCHK_DONE)
@@ -3732,7 +3839,9 @@ meSockRead(meIo *io, int sz, meUByte *buff, int offs)
                     ffSUrlLogger(io,meSOCKOPT_LOG_VERBOSE,(meUByte *) "meSock Verbose: Got data stream end");
                 return 0;
             }
-            if((ret = meSockRecvWait(io,buff+offs,sz,&err)) <= 0)
+            if((ret = meSockRecv(io,buff+offs,sz,err)) < -1)
+                return ret;
+            if(ret <= 0)
             {
                 ll = -3;
                 break;
@@ -3757,7 +3866,7 @@ meSockRead(meIo *io, int sz, meUByte *buff, int offs)
             if(sz > cn->urlLen)
                 sz = cn->urlLen;
         }
-        if((ret = meSockRecvWait(io,buff+offs,sz,&err)) > 0)
+        if((ret = meSockRecv(io,buff+offs,sz,err)) > 0)
         {
             if(http && (cn->urlLen > 0))
                 cn->urlLen -= ret;
@@ -3790,6 +3899,8 @@ meSockRead(meIo *io, int sz, meUByte *buff, int offs)
             }
             return ret;
         }
+        if(ret < -1)
+            return ret;
         if((ret == 0) && (cn->urlLen == -1))
         {
             /* Conent-lenth not returned and we've likely hit the correct end of the data - return 0 */
@@ -3799,21 +3910,22 @@ meSockRead(meIo *io, int sz, meUByte *buff, int offs)
             return 0;
         }
     }
-    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+    return meSockBodyFail(io,buff,ll,ret,*err);
+}
+
+/* The sync body read, waits on a non-blocking connection. A blocking one (ftp, dict) would block only on its SO_RCVTIMEO, an
+ * error */
+int
+meSockRead(meIo *io, int sz, meUByte *buff, int offs)
+{
+    meInt ret;
+    int err=0;
+    while((ret = meSockBodyRead(io,sz,buff,offs,&err)) < -1)
     {
-        snprintf((char *) buff,meSOCK_BUFF_SIZE,"meSock Error: Read failure - %d,%d,%d",ll,ret,err);
-        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,buff);
+        if(!(io->conn->urlFlags & meSOCKFLG_NONBLOCK) || (meSockWaitFor(io,io->conn->sck,ret,meSockDeadline(ret),&err) < 0))
+            return meSockBodyFail(io,buff,0,ret,err);
     }
-#if MEOPT_OPENSSL
-    if(cn->urlFlags & meSOCKFLG_USE_SSL)
-    {
-        if((err == SSL_ERROR_SYSCALL) || (err == SSL_ERROR_SSL))
-            cn->urlFlags &= ~meSOCKFLG_SHUTDOWN;
-        meSockGetSSLErrors(io,buff);
-    }
-#endif
-    cn->urlFlags |= meSOCKFLG_CLOSE;
-    return -1;
+    return ret;
 }
 
 int

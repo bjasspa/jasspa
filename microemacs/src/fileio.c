@@ -2011,7 +2011,11 @@ ffgetline(meIo *io, meLine **line)
         if(ffremain <= 0)
         {
             if(ffgetBlock(io) < 0)
+            {
+                /* a read error, the partial line is lost */
+                meNullFree(lp);
                 return meABORT;
+            }
             if(ffremain <= 0)
             {
                 if(ecc)
