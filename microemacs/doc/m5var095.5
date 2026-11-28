@@ -22,8 +22,9 @@
 .br
 \fB%sock-recv-timeout\fR "\fIlength\fR"; Default is 300sec
 .SH DESCRIPTION
-\fB%sock-send-timeout\fR sets the timeout in seconds for sending data, via ftp or http protocols, down a socket. If 
-the variable is set to less than or equal to zero the timeout is infinite.
+\fB%sock-send-timeout\fR sets the timeout in seconds for sending data, via ftp or http protocols, down a socket. For 
+http it is also the timeout for connecting to the server. If the variable is set to less than or equal to zero the
+timeout is infinite.
 .PP
 \fB%sock-recv-timeout\fR sets the timeout in seconds for receiving data, via ftp or http protocols, from a socket.
 Note that a socket connection may terminate for other reasons, such as the server closing the socket after a defined

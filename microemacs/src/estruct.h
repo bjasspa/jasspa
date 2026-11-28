@@ -1612,9 +1612,22 @@ struct s_DragAndDrop
 #define meSOCKFLG_CTRL_SHUTDOWN 0x0100
 #define meSOCKFLG_DICT          0x0200
 #define meSOCKFLG_CHUNKED       0x0400
+#define meSOCKFLG_NONBLOCK      0x0800
 #define meSOCKFLG_CLOSE         meSOCKOPT_CLOSE
 
 #define meSOCKET_TIMEOUT        115000
+
+/* The $result of a failed http request, documented with find-file */
+#define meSOCKRES_REQUEST       -1
+#define meSOCKRES_HOST          -2
+#define meSOCKRES_CONNECT       -3
+#define meSOCKRES_TLS           -4
+#define meSOCKRES_CERT          -5
+#define meSOCKRES_SEND          -6
+#define meSOCKRES_POSTFILE      -7
+#define meSOCKRES_HEADER        -8
+#define meSOCKRES_REDIRECT      -9
+#define meSOCKRES_BODY          -10
 
 #define ftpERROR        -1
 #define ftpPOS_PRELIMIN  1
@@ -1659,12 +1672,17 @@ typedef struct meConnect {
     meUByte    urlHst[meSOCK_HOST_SIZE];
     meUByte    urlUsr[meSOCK_USER_SIZE];
     meUByte   *urlHome;
+    meUByte   *rbuf;                    /* http read buffer, a partial header line and the body read with the header */
+    meInt      rbufSize;
+    meInt      rbufPos;
+    meInt      rbufLen;
     void      *ssl;
     void      *ctrlSsl;
     meSOCKET   sck;
     meSOCKET   ctrlSck;
-    meInt      urlLen;
-    meInt      chkLen;
+    meInt      urlLen;                  /* http body bytes left to read, -1 if unknown */
+    meInt      chkLen;                  /* chunk bytes left, or the size or trailer line being read */
+    meUByte    chkState;                /* chunked body decoder state, 0 if not chunked */
     int        timeout;
 } meConnect;
 #endif

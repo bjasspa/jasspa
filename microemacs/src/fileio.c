@@ -891,6 +891,8 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
             *dd++ = cc;
     }
     fl--;
+    /* a failure sets $result to a meSOCKRES_* code, documented with find-file */
+    meStrcpy(resultStr,meItoa(meSOCKRES_REQUEST));
     if(cc == '\0')
         return mlwrite(MWABORT|MWPAUSE,(meUByte *)"[Invalid URL, missing '/' after host - %s]",url);
     *dd = '\0';
@@ -906,7 +908,13 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
         return meFALSE;
     
     if((ii=meSockHttpOpen(io,flags,hst,ii,usr,psw,fl,cookie,hdr,fdLen,frmData,postFName,buff)) < 0)
+    {
+        ii = meSockHttpResult(ii);
+        meStrcpy(resultStr,meItoa(ii));
+        if(!(rwflag & meRWFLAG_SILENT))
+            return mlwrite(MWCLEXEC|MWABORT,(meUByte *)"[Failed to read URL, error %d - see console]",ii);
         return meFALSE;
+    }
     
     if(ii == 0)
     {
@@ -915,6 +923,7 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
          * reusable if there is none */
         meSockClose(io,(io->conn->urlLen != 0));
         io->redirect++;
+        meStrcpy(resultStr,meItoa(meSOCKRES_REDIRECT));
         if(io->redirect > 5)
         {
             if(rwflag & meRWFLAG_SILENT)
@@ -1127,10 +1136,15 @@ ffUrlFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
         if(s2 != NULL)
             free(s2);
     }
-    else if(ffUrlTypeIsFtp(io->type))
-        ii = ffFtpFileOpen(io,rwflag,url,bp);
     else
-        ii = ffDictFileOpen(io,rwflag,url,bp);
+    {
+        if(ffUrlTypeIsFtp(io->type))
+            ii = ffFtpFileOpen(io,rwflag,url,bp);
+        else
+            ii = ffDictFileOpen(io,rwflag,url,bp);
+        if(ii <= 0)
+            meStrcpy(resultStr,meItoa(meSOCKRES_REQUEST));
+    }
     if(ii <= 0)
         io->urlBp = NULL;
     else if((rwflag & (meRWFLAG_READ|meRWFLAG_WRITE)) && (io->urlBp != NULL))
@@ -1492,8 +1506,14 @@ ffgetBuf(meIo *io,int offset, int len)
         ffremain = meSockRead(io,ffremain,ffbuf,offset);
         if(ffremain <= 0)
         {
-            if(io->length != -1)
+            /* 0 ends a chunked or read to close body, a short body or an http read error is a failure, an ftp data
+             * channel may end with an error */
+            if((io->length != -1) || ((ffremain < 0) && ffUrlTypeIsHttp(io->type)))
+            {
+                if(ffUrlTypeIsHttp(io->type))
+                    meStrcpy(resultStr,meItoa(meSOCKRES_BODY));
                 return mlwrite(MWABORT,(meUByte *)"[File socket read error]");
+            }
             io->length = -2;
             return meFALSE;
         }

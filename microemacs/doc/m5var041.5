@@ -45,6 +45,9 @@ failed.
 .Ht file-op 2 
 \fB$result\fR is used to return an error code when the command fails.
 .TP
+.Ht find-file 2
+\fB$result\fR is set to the HTTP status code of an http or https file, or a negative error code if the request failed.
+.TP
 .Ht find 3
 \fB$result\fR is set to whether a match was found or a match count if option \fB-c\fR is used.
 .TP
@@ -157,6 +160,7 @@ should be copied before getting user input.
 .Ht delete-file 3 ,
 .Ht describe-key 2 ,
 .Ht file-op 2 ,
+.Ht find-file 2 ,
 .Ht find-registry 2 ,
 .Ht generate-hash 2 ,
 .Ht global-abbrev-file 2 ,

@@ -463,6 +463,7 @@ extern int      createBackupName(meUByte *filename, meUByte *fn, meUByte backl, 
 extern meUByte ffUrlGetType(meUByte *url);
 extern void ffSUrlLogger(meIo *io, meUByte type, meUByte *txt);
 extern void ffCloseSockets(meIo *io, int force);
+extern int  meSockHttpResult(int err);
 #define ffUrlTypeIsSecure(ft)   ((ft) & meIOTYPE_SSL)
 #define ffUrlTypeIsPipe(ft)     ((ft) & meIOTYPE_PIPE)
 #define ffUrlTypeIsFile(ft)     ((ft) & meIOTYPE_FILE)

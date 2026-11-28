@@ -1,0 +1,167 @@
+# http test scripts
+
+PHP scripts for testing ME's http client. Copy this directory to the web server, e.g.
+`/var/www/html/metest/`, so the base URL is `http://localhost/metest/`. The same URLs work over
+https if mod_ssl is enabled. A self-signed certificate then fails with -18 unless `%http-flags` contains `i`.
+If PHP runs under php-fpm rather than mod_php, Apache may refuse the very long header tests and
+drop the `Authorization` header before PHP sees it, failures that are Apache's, not ME's.
+
+Restart ME before changing `%sock-send-timeout` or `%sock-recv-timeout`, they are read once.
+
+Upload tests need local files, any content, given to `%http-post-file` as an absolute path:
+
+| File | Size |
+|---|---|
+| `upload-empty.bin` | 0 |
+| `upload-100k.bin` | 102400 |
+| `upload-1m.bin` | 1048576 |
+
+e.g. `head -c 1048576 /dev/urandom > upload-1m.bin`. Compare the md5 `echo.php` reports with
+`md5sum`.
+
+## Running the tests
+
+`httptest.emf` runs the tests below in mec, with no terminal, and `run.sh` drives it. From the source
+root, with the upload files in the current directory:
+
+    test/http/run.sh [group ...]
+
+The groups are `apache tls auth limit slow 8081 timeout raw`, all by default, each in a fresh mec
+with a scratch `HOME`. It prints PASS or FAIL for each test, and the http console for a failure.
+`MEC` selects the binary, the default is the debug mec in `src/`. It starts `rawserver.php` on 8080
+if nothing is listening there.
+
+`find-file` returns true whatever happens to the request, the tests check `$result`, the HTTP status
+or a negative error code as documented with `find-file`. The three multipart upload tests fail, ME
+sends no `Content-Type: multipart/form-data` header with the boundary, deferred.
+
+## Scripts
+
+| Script | Parameters | Response |
+|---|---|---|
+| `small.php` | | `small page ok`, the body arrives with the header |
+| `lines.php` | `n` (1000), `mode` chunked/length/close, `flush` lines per write (100), `delay` ms | n numbered 64 byte lines then `END <n> lines`, close adds `Connection: close` but Apache still chunks |
+| `slow.php` | `before` s, `beats`, `interval` ms (1000), `beat` dot/nl | heartbeats then `slow page ok` |
+| `status.php` | `code` (200), `loc` | `status <code>`, no body for 204/304 |
+| `redirect.php` | `n` (3), `type` rel/root/abs, `code` (302), `body` 0/1, `loop=1` | n redirects then `redirect chain done` |
+| `longloc.php` | `len` (3000) | redirect with an absolute Location of len bytes |
+| `headers.php` | `len` (10000), `count` (1) | count `X-Test-<i>` headers of len bytes |
+| `echo.php` | | the method, request headers, form data and uploaded files with md5s |
+| `cookie.php` | | sets `count=<n+1>; path=/` and `plain=<n+1>`, lists the cookies received |
+
+## Tests
+
+| Test | URL (after `http://localhost/metest/`) and settings | Expect |
+|---|---|---|
+| Small page | `small.php` | `small page ok` |
+| Reuse | `small.php` twice within 4.5s | console: New, Pooling, Reusing |
+| Idle close | `small.php`, wait 5s | console: Closing, idle timeout (Apache's `Keep-Alive: timeout=5` less 0.5s) |
+| Content-Length | `lines.php?n=20000&mode=length` | 20000 lines then `END 20000 lines`, 1.28MB |
+| Chunked | `lines.php?n=20000` | as above |
+| Small chunks | `lines.php?n=2000&flush=1` | 2000 chunks of 64 bytes |
+| Connection: close | `lines.php?n=20000&mode=close` | as above, console: Closing (not pooled) |
+| Slow chunks | `lines.php?n=500&flush=10&delay=200` | 10s, complete |
+| 204 | `status.php?code=204` | empty buffer, `$result` 204 |
+| 404 | `status.php?code=404` | `status 404`, `$result` 404 |
+| 201 + Location | `status.php?code=201&loc=small.php` | `status 201`, not redirected |
+| Redirects | `redirect.php`, `redirect.php?type=root`, `redirect.php?type=abs` | `redirect chain done` |
+| Codes | `redirect.php?code=301`, 303, 307, 308 | `redirect chain done` |
+| Reuse over redirect | `redirect.php?body=0` | console: Reusing on each hop |
+| Too many | `redirect.php?n=6` | "To many redirections" |
+| Loop | `redirect.php?loop=1` | "Redirection loop" |
+| Long Location | `longloc.php?len=2000` | `small page ok` |
+| Too long Location | `longloc.php` | fails -28, "Redirect location too long" |
+| Long header | `headers.php?len=10000`, then 40000 | `headers ok`, buffer grown to 16KB then 64KB |
+| Many headers | `headers.php?len=3000&count=20` | `headers ok`, 60KB of header lines over several reads |
+| Header line too long | `headers.php?len=70000` | fails -28, "Response header line too long" |
+| Recv timeout, header | `slow.php?before=5`, `%sock-recv-timeout` 2 | fails after 2s, "Timed out waiting to read" |
+| Recv timeout, body | `slow.php?beats=5&interval=3000`, `%sock-recv-timeout` 2 | fails after the first beat |
+| Heartbeat | `slow.php?beats=10` | `..........` then `slow page ok` after 10s |
+| Form data | `echo.php`, `%http-post-data` `a=1&b=hello` | `method: POST`, `post a: ..., value 1`, `post b: ..., value hello` |
+| Upload | `echo.php`, `%http-post-file` each upload file | `file file: ... size <n>` and the md5 of the file |
+| Empty upload | `echo.php`, `%http-post-file` `upload-empty.bin` | `method: GET`, the current behaviour for an empty file |
+| Whole body upload | `echo.php`, `%http-header` `:PUT:Content-Type: application/octet-stream`, `%http-post-file` `upload-1m.bin` | `method: PUT`, `raw body: 1048576 bytes` and the file's md5 |
+| Custom method | `echo.php`, `%http-header` `:DELETE:` | `method: DELETE` |
+| Extra header | `echo.php`, `%http-header` `X-Me-Test: 1` | `header X-Me-Test: 1` |
+| Basic auth | `http://me:secret@localhost/metest/echo.php` | `header Authorization: Basic bWU6c2VjcmV0` |
+| Close option | `echo.php`, `%http-flags` containing `C` | `header Connection: close`, console: Closing |
+| Cookies | `cookie.php` twice, `%http-cookies` set to `""` first | second load receives `count=1`, `%http-cookies` holds `count=2` |
+| Upload loop | `echo.php` with `upload-100k.bin`, repeated 200 times | all succeed, Apache closes after 100 requests per connection (`MaxKeepAliveRequests`) and ME opens a new one |
+
+## Raw server
+
+Apache always answers an HTTP/1.1 request with a length or chunks, and keeps its packets tidy.
+`rawserver.php` produces the responses it will not. Run it from a shell, it logs each request:
+
+    php test/http/rawserver.php [port]
+
+It listens on `127.0.0.1:8080` by default and serves one request at a time, so `/hold` stalls
+every connection. Paths take `n`, a line count (20), the lines are as `lines.php`.
+
+| Test | URL (after `http://127.0.0.1:8080`) and settings | Expect |
+|---|---|---|
+| Keep-alive | `/` twice within 4.5s | `request 2 on this connection`, console: Reusing |
+| Read to close | `/close?n=20000` | `END 20000 lines`, console: Closing (not pooled) |
+| HTTP/1.0 | `/http10?n=20000` | `END 20000 lines`, console: Closing |
+| Trickle | `/trickle?n=20` | `END 20 lines` after a few seconds, every header line and chunk split across reads |
+| Split chunk lines | `/split?n=40` | `END 40 lines`, chunk size lines and terminators split 100ms apart |
+| Chunk extensions | `/ext?n=200` | `END 200 lines`, sizes like `C8;name=value` |
+| Trailer | `/trailer?n=20` | fails now, a trailer after the last chunk is read as its terminator, to fix in step 4 |
+| Bad chunk size | `/badchunk` | fails, read failure |
+| Short body | `/short` | fails, "File socket read error" |
+| Extra bytes | `/extra`, then `/` | `extra page ok`, the second load is on a new connection |
+| Retry | `/drop` twice within 4.5s | second: console Reusing, "Reconnecting as server closed the connection" (details logging), New, `request 1 on this connection` |
+| Retry upload | as Retry with `%http-post-file` `upload-100k.bin` | `body <n> bytes`, a little over 102400 with the multipart wrapping, sent again on the new connection |
+| No retry with form data | as Retry with `%http-post-data` `a=1` | fails -25, form data is not sent twice |
+| Recv timeout | `/hold?s=5`, `%sock-recv-timeout` 2 | fails after 2s, "Timed out waiting to read" |
+
+## Apache config
+
+`metest.conf` adds variants of `/metest/` and a second port, and the default-ssl site gives https.
+To install, from the source root:
+
+    sudo cp test/http/metest.conf /etc/apache2/conf-available/
+    sudo htpasswd -cb /etc/apache2/metest.htpasswd me secret
+    sudo a2enmod ssl ratelimit
+    sudo a2ensite default-ssl
+    sudo a2enconf metest
+    sudo apache2ctl configtest && sudo systemctl reload apache2
+
+| URL | Change |
+|---|---|
+| `https://localhost/metest/` | TLS with Debian's self-signed snakeoil certificate |
+| `http://localhost/metest/auth/` | basic auth, user `me` password `secret` |
+| `http://localhost/metest/limit/` | request bodies over 50000 bytes refused with 413 |
+| `http://localhost/metest/slow/` | output at 32KB/s |
+| `http://localhost:8081/metest/` | 1s keep-alive timeout, 4 requests per connection |
+
+ME remembers the user and password given for a host (registry `/url/http/<host>`) and sends them
+on every later request to it, so the auth tests use `127.0.0.1` to keep `localhost` clean. The
+first of them in a session decides what is remembered.
+
+| Test | URL and settings | Expect |
+|---|---|---|
+| Self-signed | `https://localhost/metest/small.php` | fails -18 |
+| TLS | the same with `%http-flags` containing `i` | `small page ok` |
+| TLS reuse | the same twice within 4.5s | console: Reusing |
+| TLS bodies | `https://localhost/metest/lines.php?n=20000`, `&mode=length`, `&flush=1` | `END 20000 lines` |
+| TLS upload | `https://localhost/metest/echo.php`, `%http-post-file` `upload-1m.bin` | the file's md5 |
+| TLS upload loop | as the upload loop over https | all succeed |
+| No credentials | `http://127.0.0.1/metest/auth/echo.php` | the 401 page, `$result` 401 |
+| Password prompt | `http://me@127.0.0.1/metest/auth/echo.php`, `secret` at the prompt | `header Authorization: Basic bWU6c2VjcmV0` |
+| Remembered | `http://127.0.0.1/metest/auth/echo.php` | as above, no prompt |
+| Wrong password | `http://me:wrong@127.0.0.1/metest/auth/echo.php` | 401 (and `wrong` is now remembered) |
+| User in the pool key | `http://me:secret@127.0.0.1/metest/auth/small.php`, then `http://other:pw@127.0.0.1/metest/auth/small.php` within 4.5s | the second is 401 on a New connection, not Reusing |
+| Upload refused | `http://localhost/metest/limit/echo.php`, `%http-post-file` `upload-1m.bin` | the 413 page, `$result` 413, console: Closing (over loopback Apache reads and discards the rest of the body) |
+| Upload allowed | the same with `%http-post-data` `a=1` | `post a: ..., value 1` |
+| Rate limited | `http://localhost/metest/slow/lines.php?n=5000&mode=length` | 320KB in about 10s |
+| Rate limited chunked | `http://localhost/metest/slow/lines.php?n=5000` | as above |
+| Server max requests | `http://localhost:8081/metest/small.php` 5 times, each within 0.5s of the last | console: New, Reusing 3 times then Closing (Apache sends `Connection: close` on the fourth), New |
+| Short idle timeout | `http://localhost:8081/metest/small.php`, wait 1s | console: Pooling with idle timeout 0.500s, then Closing |
+
+## Known
+
+- `cookie.php` also sets `plain=<n>` without attributes, ME ignores a `Set-Cookie` value not
+  followed by `;`, so `plain` never appears.
+- With `%http-post-file`, the code tests `%http-header` for `Content-Type:` (case sensitive),
+  the documentation says `Content-type:`.

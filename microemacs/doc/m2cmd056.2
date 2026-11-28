@@ -125,6 +125,36 @@ in the \fC*http-console*\fR  buffer. This is popped up depending on the setting
 of the
 .Ht %http-flags 5 
 variable.
+.PP
+When an http or https request completes the
+.Ht $result 5
+variable is set to the HTTP status code returned, e.g. \fC200\fR, a \fC404\fR or other error page is still loaded.
+When the request fails \fB$result\fR is set to one of the following negative codes and the buffer holds whatever was
+received:
+.IP \fB-1\fR
+The request could not be made, e.g. an invalid URL or the password prompt was aborted.
+.IP \fB-2\fR
+The host name could not be found.
+.IP \fB-3\fR
+The connection to the server failed, i.e. it was refused, unreachable or timed out.
+.IP \fB-4\fR
+The TLS connection failed, or https is not available.
+.IP \fB-5\fR
+The server's certificate could not be verified, see the '\fBi\fR' flag of \fB%http-flags\fR.
+.IP \fB-6\fR
+Sending the request failed.
+.IP \fB-7\fR
+The post file could not be read, see \fB%http-post-file\fR.
+.IP \fB-8\fR
+No valid response header was received, i.e. the connection closed, timed out or the header was invalid.
+.IP \fB-9\fR
+A redirection failed, i.e. too many, a loop, an unsupported URL type or a location that is too long.
+.IP \fB-10\fR
+The response body was not fully received, i.e. the connection closed early, timed out or the chunked encoding was
+invalid.
+.PP
+\fBfind-file\fR itself succeeds whether or not the request does, so a macro must test \fB$result\fR. A failed ftp or
+dict request sets \fB$result\fR to \fC-1\fR.
 .SS "HTTPS Support"
 \*(mS can be compiled to support https using OpenSSL, when  available the interface is the same as for http except the
 prefix is \fChttps://\fR. When loading https URLs the libcrypto and libssl OpenSSL dynamic libraries must be available at
@@ -226,6 +256,7 @@ to an appropriate size.
 .Ht $buffer-major-mode 5 ,
 .Ht $file-size-prompt 5 ,
 .Ht $rcs-file 5 ,
+.Ht $result 5 ,
 .Ht %ftp-flags 5 ,
 .Ht %http-flags 5 ,
 .Ht %sock-send-timeout 5 .

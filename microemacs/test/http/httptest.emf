@@ -1,0 +1,289 @@
+; ME http client tests, see README.md. Run from the source root with test/http/run.sh, which sets
+; %httest-group to the group of tests to run.
+
+0 define-macro httest
+!emacro
+set-variable .httest.pass 0
+set-variable .httest.fail 0
+
+; httest-find "|a|b|" - sets .miss to the first item not found after the one before it, a single
+; string without the leading | is one item
+0 define-macro httest-find
+  set-variable .miss ""
+  set-variable #l0 @1
+  !iif &not &seq &lef #l0 1 "|"  set-variable #l0 &spr "|%s|" #l0
+  beginning-of-buffer
+  set-variable #l1 0
+  !while &not &seq &set #l2 &lget #l0 &inc #l1 1 ""
+    !force search-forward #l2
+    !if &not $status
+      set-variable .miss #l2
+      !return
+    !endif
+  !done
+!emacro
+
+; httest-dump - writes the http console to stderr
+0 define-macro httest-dump
+  !force find-buffer "*http-console*"
+  beginning-of-buffer
+  !repeat
+    !iif &not &seq @wl ""  -2 ml-write &cat "    | " @wl
+    !force forward-line
+  !until &not $status
+!emacro
+
+; httest-report "name" "why" - an empty why is a pass
+0 define-macro httest-report
+  !if &seq @2 ""
+    set-variable .httest.pass &add .httest.pass 1
+    -2 ml-write &cat "PASS " @1
+  !else
+    set-variable .httest.fail &add .httest.fail 1
+    -2 ml-write &spr "FAIL %s: %s" @1 @2
+  !endif
+!emacro
+
+; httest-run "name" "url" "text" "result" "console" "not console" "repeat" "post file" "post data"
+;   text     items the loaded buffer must contain in order
+;   result   the $result expected, "" any status, a negative code for a failure (find-file returns true
+;            whatever happens)
+;   console  items the http console must contain in order over all the loads
+;   repeat   loads of the url (1), each must pass
+;   post file and post data are set before each load
+; An empty argument is not checked.
+0 define-macro httest-run
+  set-variable .name @1
+  set-variable .url @2
+  set-variable .text @3
+  set-variable .res @4
+  set-variable .con @5
+  set-variable .ncon @6
+  set-variable .rep @7
+  set-variable .pfile @8
+  set-variable .pdata @9
+  !iif &seq .rep ""  set-variable .rep 1
+  set-variable .why ""
+  set-variable .bad 0
+  !force 0 delete-buffer "*http-console*"
+  set-variable #l0 0
+  !while &les &inc #l0 1 &add .rep 1
+    find-buffer "*scratch*"
+    !iif &not &seq .pfile ""  set-variable %http-post-file .pfile
+    !iif &not &seq .pdata ""  set-variable %http-post-data .pdata
+    set-variable $result ""
+    !force find-file .url
+    set-variable #l1 $status
+    set-variable #l2 $result
+    set-variable #l3 $buffer-bname
+    set-variable #l4 ""
+    !if &seq &lef .res 1 "-"
+      !iif &not &seq #l2 .res  set-variable #l4 &spr "$result %s not %s" #l2 .res
+    !elif &or &not #l1 &not &gre #l2 0
+      set-variable #l4 &spr "request failed, $result %s" #l2
+    !elif &and &not &seq .res "" &not &seq .res #l2
+      set-variable #l4 &spr "$result %s" #l2
+    !elif &not &seq .text ""
+      httest-find .text
+      !iif &not &seq .httest-find.miss ""  set-variable #l4 &cat "no text: " .httest-find.miss
+    !endif
+    !if &not &seq #l4 ""
+      set-variable .bad &add .bad 1
+      set-variable .why #l4
+    !endif
+    !iif &not &seq #l3 "*scratch*"  !force 0 delete-buffer #l3
+  !done
+  !iif &gre .rep 1  !iif &gre .bad 0  set-variable .why &spr "%d of %d failed, last %s" .bad .rep .why
+  !if &and &seq .why "" &not &seq .con ""
+    !force find-buffer "*http-console*"
+    httest-find .con
+    !iif &not &seq .httest-find.miss ""  set-variable .why &cat "console missing: " .httest-find.miss
+  !endif
+  !if &and &seq .why "" &not &seq .ncon ""
+    !force find-buffer "*http-console*"
+    beginning-of-buffer
+    !force search-forward .ncon
+    !iif $status  set-variable .why &cat "console has: " .ncon
+  !endif
+  httest-report .name .why
+  !iif &or &not &seq .why "" &seq %httest-verbose "1"  httest-dump
+  find-buffer "*scratch*"
+!emacro
+
+; httest-check "name" condition "detail shown on failure"
+0 define-macro httest-check
+  httest-report @1 &cond @2 "" @3
+!emacro
+
+; httest-wait seconds
+0 define-macro httest-wait
+  !force shell-command &cat "sleep " @1
+!emacro
+
+define-macro httest-apache
+  set-variable #l9 "http://localhost/metest/"
+  httest-run "small page" &cat #l9 "small.php" "small page ok" "200" "|New|Pooling|" "" "" "" ""
+  httest-run "reuse" &cat #l9 "small.php" "small page ok" "200" "|Reusing|Pooling|" "New" "" "" ""
+  httest-run "reuse 20 times" &cat #l9 "small.php" "small page ok" "200" "Reusing" "New" "20" "" ""
+  httest-run "content-length" &cat #l9 "lines.php?n=20000&mode=length" "|0019999 abc|END 20000 lines|" "200" "" "" "" "" ""
+  httest-run "chunked" &cat #l9 "lines.php?n=20000" "|0019999 abc|END 20000 lines|" "200" "" "" "" "" ""
+  httest-run "64 byte chunks" &cat #l9 "lines.php?n=2000&flush=1" "|0001999 abc|END 2000 lines|" "200" "" "" "" "" ""
+  httest-run "connection close" &cat #l9 "lines.php?n=20000&mode=close" "END 20000 lines" "200" "Closing" "Pooling" "" "" ""
+  httest-run "slow chunks" &cat #l9 "lines.php?n=500&flush=10&delay=200" "END 500 lines" "200" "" "" "" "" ""
+  httest-run "204" &cat #l9 "status.php?code=204" "" "204" "" "" "" "" ""
+  httest-run "404" &cat #l9 "status.php?code=404" "status 404" "404" "" "" "" "" ""
+  httest-run "201 with location" &cat #l9 "status.php?code=201&loc=small.php" "status 201" "201" "" "" "" "" ""
+  httest-run "redirect rel" &cat #l9 "redirect.php" "redirect chain done" "200" "" "" "" "" ""
+  httest-run "redirect root" &cat #l9 "redirect.php?type=root" "redirect chain done" "200" "" "" "" "" ""
+  httest-run "redirect abs" &cat #l9 "redirect.php?type=abs" "redirect chain done" "200" "" "" "" "" ""
+  httest-run "redirect 301" &cat #l9 "redirect.php?code=301" "redirect chain done" "200" "" "" "" "" ""
+  httest-run "redirect 303" &cat #l9 "redirect.php?code=303" "redirect chain done" "200" "" "" "" "" ""
+  httest-run "redirect 307" &cat #l9 "redirect.php?code=307" "redirect chain done" "200" "" "" "" "" ""
+  httest-run "redirect 308" &cat #l9 "redirect.php?code=308" "redirect chain done" "200" "" "" "" "" ""
+  httest-run "reuse over redirects" &cat #l9 "redirect.php?body=0" "redirect chain done" "200" "|Reusing|Reusing|Reusing|Reusing|" "New" "" "" ""
+  httest-run "too many redirects" &cat #l9 "redirect.php?n=6" "" "-9" "" "" "" "" ""
+  httest-run "redirect loop" &cat #l9 "redirect.php?loop=1" "" "-9" "" "" "" "" ""
+  httest-run "long location" &cat #l9 "longloc.php?len=2000" "small page ok" "200" "" "" "" "" ""
+  httest-run "too long location" &cat #l9 "longloc.php" "" "-9" "Redirect location too long" "" "" "" ""
+  httest-run "10KB header" &cat #l9 "headers.php?len=10000" "headers ok" "200" "" "" "" "" ""
+  httest-run "40KB header" &cat #l9 "headers.php?len=40000" "headers ok" "200" "" "" "" "" ""
+  httest-run "20 3KB headers" &cat #l9 "headers.php?len=3000&count=20" "headers ok, 20" "200" "" "" "" "" ""
+  httest-run "70KB header" &cat #l9 "headers.php?len=70000" "" "-8" "Response header line too long" "" "" "" ""
+  httest-run "after header error" &cat #l9 "small.php" "small page ok" "200" "New" "" "" "" ""
+  httest-run "invalid url" "http://localhost" "" "-1" "" "" "" "" ""
+  httest-run "host not found" "http://no-such-host.invalid/" "" "-2" "" "" "" "" ""
+  httest-run "connection refused" "http://127.0.0.1:1/" "" "-3" "" "" "" "" ""
+  httest-run "missing post file" &cat #l9 "echo.php" "" "-7" "" "" "" "/no/such/upload.bin" ""
+  httest-run "form data" &cat #l9 "echo.php" "|method: POST|value 1|value hello|" "200" "" "" "" "" "a=1&b=hello"
+  httest-run "upload 100k (no multipart header, deferred)" &cat #l9 "echo.php" "|method: POST|size 102400|01147808c141497a9a412f6c3d9146ed|" "200" "" "" "" %httest-u100 ""
+  httest-run "upload 1m (no multipart header, deferred)" &cat #l9 "echo.php" "|method: POST|size 1048576|ac36225e52ba96a8c30778a7fab1e972|" "200" "" "" "" %httest-u1m ""
+  httest-run "upload empty" &cat #l9 "echo.php" "method: GET" "200" "" "" "" %httest-u0 ""
+  httest-run "304" &cat #l9 "status.php?code=304" "" "304" "" "" "" "" ""
+  httest-run "after 304" &cat #l9 "small.php" "small page ok" "200" "Reusing" "New" "" "" ""
+  set-variable %http-header ":HEAD:"
+  httest-run "head request" &cat #l9 "small.php" "" "200" "" "" "" "" ""
+  unset-variable %http-header
+  httest-run "after head" &cat #l9 "small.php" "small page ok" "200" "Reusing" "New" "" "" ""
+  set-variable %http-header ":PUT:Content-Type: application/octet-stream"
+  httest-run "put body" &cat #l9 "echo.php" "|method: PUT|raw body: 1048576 bytes, md5 ac36225e52ba96a8c30778a7fab1e972|" "200" "" "" "" %httest-u1m ""
+  set-variable %http-header ":DELETE:"
+  httest-run "delete method" &cat #l9 "echo.php" "method: DELETE" "200" "" "" "" "" ""
+  set-variable %http-header "X-Me-Test: 1"
+  httest-run "extra header" &cat #l9 "echo.php" "|method: GET|header X-Me-Test: 1|" "200" "" "" "" "" ""
+  unset-variable %http-header
+  set-variable %http-flags "cC"
+  httest-run "close option" &cat #l9 "echo.php" "header Connection: close" "200" "Closing" "Pooling" "" "" ""
+  set-variable %http-flags "c"
+  set-variable %http-cookies ""
+  httest-run "cookie first" &cat #l9 "cookie.php" "received: (none)" "200" "" "" "" "" ""
+  httest-run "cookie second" &cat #l9 "cookie.php" "received: count=1" "200" "" "" "" "" ""
+  httest-check "cookie variable" &seq %http-cookies "count=2" &cat "%http-cookies is " %http-cookies
+  unset-variable %http-cookies
+  httest-run "upload loop 200" &cat #l9 "echo.php" "|method: POST|header Content-Length: 102|" "200" "|Reusing|Closing|New|" "" "200" %httest-u100 ""
+  httest-run "server closed while pooled, before" &cat #l9 "small.php" "small page ok" "200" "" "" "" "" ""
+  httest-wait 6
+  httest-run "server closed while pooled, after" &cat #l9 "small.php" "small page ok" "200" "New" "" "" "" ""
+  httest-dump
+!emacro
+
+define-macro httest-tls
+  set-variable #l9 "https://localhost/metest/"
+  httest-run "self-signed" &cat #l9 "small.php" "" "-5" "" "" "" "" ""
+  set-variable %http-flags "ci"
+  httest-run "tls small" &cat #l9 "small.php" "small page ok" "200" "|New|Pooling|" "" "" "" ""
+  httest-run "tls reuse" &cat #l9 "small.php" "small page ok" "200" "Reusing" "New" "" "" ""
+  httest-run "tls reuse 20 times" &cat #l9 "small.php" "small page ok" "200" "Reusing" "New" "20" "" ""
+  httest-run "tls content-length" &cat #l9 "lines.php?n=20000&mode=length" "|0019999 abc|END 20000 lines|" "200" "" "" "" "" ""
+  httest-run "tls chunked" &cat #l9 "lines.php?n=20000" "|0019999 abc|END 20000 lines|" "200" "" "" "" "" ""
+  httest-run "tls 64 byte chunks" &cat #l9 "lines.php?n=2000&flush=1" "|0001999 abc|END 2000 lines|" "200" "" "" "" "" ""
+  httest-run "tls connection close" &cat #l9 "lines.php?n=20000&mode=close" "END 20000 lines" "200" "Closing" "Pooling" "" "" ""
+  httest-run "tls redirects" &cat #l9 "redirect.php?type=abs" "redirect chain done" "200" "" "" "" "" ""
+  httest-run "tls 40KB header" &cat #l9 "headers.php?len=40000" "headers ok" "200" "" "" "" "" ""
+  httest-run "tls form data" &cat #l9 "echo.php" "|method: POST|value hello|" "200" "" "" "" "" "a=1&b=hello"
+  httest-run "tls upload 1m (no multipart header, deferred)" &cat #l9 "echo.php" "|size 1048576|ac36225e52ba96a8c30778a7fab1e972|" "200" "" "" "" %httest-u1m ""
+  httest-run "tls upload loop 120" &cat #l9 "echo.php" "|method: POST|header Content-Length: 102|" "200" "|Reusing|Closing|New|" "" "120" %httest-u100 ""
+!emacro
+
+define-macro httest-auth
+  set-variable #l9 "127.0.0.1/metest/auth/"
+  httest-run "no credentials" &cat "http://" &cat #l9 "echo.php" "Unauthorized" "401" "" "" "" "" ""
+  httest-run "credentials" &cat "http://me:secret@" &cat #l9 "echo.php" "header Authorization: Basic bWU6c2VjcmV0" "200" "" "" "" "" ""
+  httest-run "remembered" &cat "http://" &cat #l9 "echo.php" "header Authorization: Basic bWU6c2VjcmV0" "200" "Reusing" "" "" "" ""
+  httest-run "other user" &cat "http://other:pw@" &cat #l9 "small.php" "" "401" "New" "Reusing" "" "" ""
+  httest-run "back to me" &cat "http://me:secret@" &cat #l9 "small.php" "small page ok" "200" "Reusing" "New" "" "" ""
+  httest-run "wrong password" &cat "http://me:wrong@" &cat #l9 "small.php" "" "401" "" "" "" "" ""
+!emacro
+
+define-macro httest-limit
+  set-variable #l9 "http://localhost/metest/limit/"
+  httest-run "limit upload 1m" &cat #l9 "echo.php" "Request Entity Too Large" "413" "Closing" "Pooling" "" %httest-u1m ""
+  httest-run "limit upload 100k" &cat #l9 "echo.php" "Request Entity Too Large" "413" "Closing" "Pooling" "" %httest-u100 ""
+  httest-run "limit after refusal" &cat #l9 "small.php" "small page ok" "200" "" "" "" "" ""
+  httest-run "limit form data" &cat #l9 "echo.php" "value 1" "200" "" "" "" "" "a=1"
+!emacro
+
+define-macro httest-slow
+  set-variable #l9 "http://localhost/metest/slow/"
+  httest-run "rate limited length" &cat #l9 "lines.php?n=5000&mode=length" "END 5000 lines" "200" "" "" "" "" ""
+  httest-run "rate limited chunked" &cat #l9 "lines.php?n=5000" "END 5000 lines" "200" "" "" "" "" ""
+!emacro
+
+define-macro httest-8081
+  set-variable #l9 "http://localhost:8081/metest/"
+  httest-run "max requests" &cat #l9 "small.php" "small page ok" "200" "|New|Reusing|Reusing|Reusing|Closing|New|" "" "5" "" ""
+  httest-run "short idle, before" &cat #l9 "small.php" "small page ok" "200" "idle timeout 0.500s" "" "" "" ""
+  httest-wait 2
+  httest-run "short idle, after" &cat #l9 "small.php" "small page ok" "200" "New" "Reusing" "" "" ""
+  httest-dump
+!emacro
+
+define-macro httest-timeout
+  httest-run "connect timeout" "http://10.255.255.1/" "" "-3" "Timed out waiting to write after 2s" "" "" "" ""
+  httest-run "header timeout" "http://localhost/metest/slow.php?before=5" "" "-8" "Timed out waiting to read after 2s" "" "" "" ""
+  httest-run "body timeout" "http://localhost/metest/slow.php?beats=4&interval=3000" "" "-10" "Timed out waiting to read after 2s" "" "" "" ""
+  httest-run "heartbeat within timeout" "http://localhost/metest/slow.php?beats=4&interval=1000" "slow page ok" "200" "" "" "" "" ""
+  httest-run "raw hold" "http://127.0.0.1:8080/hold?s=4" "" "-8" "Timed out waiting to read after 2s" "" "" "" ""
+!emacro
+
+define-macro httest-raw
+  set-variable #l9 "http://127.0.0.1:8080/"
+  httest-run "raw keep-alive, first" #l9 "request 1 on this connection" "200" "New" "" "" "" ""
+  httest-run "raw keep-alive, second" #l9 "request 2 on this connection" "200" "Reusing" "New" "" "" ""
+  httest-run "raw read to close" &cat #l9 "close?n=20000" "|0019999 abc|END 20000 lines|" "200" "Closing" "Pooling" "" "" ""
+  httest-run "raw http/1.0" &cat #l9 "http10?n=20000" "|0019999 abc|END 20000 lines|" "200" "Closing" "Pooling" "" "" ""
+  httest-run "raw trickle" &cat #l9 "trickle?n=20" "|0000019 abc|END 20 lines|" "200" "" "" "" "" ""
+  httest-run "raw split chunk lines" &cat #l9 "split?n=40" "|0000039 abc|END 40 lines|" "200" "" "" "" "" ""
+  httest-run "raw chunk extensions" &cat #l9 "ext?n=200" "|0000199 abc|END 200 lines|" "200" "" "" "" "" ""
+  httest-run "raw trailer" &cat #l9 "trailer?n=20" "END 20 lines" "200" "" "" "" "" ""
+  httest-run "raw after trailer" #l9 "raw server ok" "200" "Reusing" "New" "" "" ""
+  httest-run "raw 100 continue" &cat #l9 "continue" "continue page ok" "200" "" "" "" "" ""
+  httest-run "raw after 100 continue" #l9 "raw server ok" "200" "Reusing" "New" "" "" ""
+  httest-run "raw bare lf chunks" &cat #l9 "lfchunks?n=200" "|0000199 abc|END 200 lines|" "200" "" "" "" "" ""
+  httest-run "raw after bare lf chunks" #l9 "raw server ok" "200" "Reusing" "New" "" "" ""
+  httest-run "raw bytes after chunked body" &cat #l9 "chunkextra" "END 20 lines" "200" "Closing" "Pooling" "" "" ""
+  httest-run "raw after chunked extra" #l9 "raw server ok" "200" "New" "Reusing" "" "" ""
+  httest-run "raw bad chunk" &cat #l9 "badchunk" "" "-10" "" "" "" "" ""
+  httest-run "raw short body" &cat #l9 "short" "" "-10" "" "" "" "" ""
+  httest-run "raw extra bytes" &cat #l9 "extra" "extra page ok" "200" "" "Pooling" "" "" ""
+  httest-run "raw after extra bytes" #l9 "request 1 on this connection" "200" "New" "Reusing" "" "" ""
+  set-variable %http-flags "cd"
+  httest-run "raw retry" &cat #l9 "drop" "request 1 on this connection" "200" "|New|Reusing|Reconnecting as server closed|New|" "" "2" "" ""
+  httest-run "raw retry upload" &cat #l9 "drop" "|request 1 on this connection, body 102|" "200" "|New|Reusing|Reconnecting as server closed|New|" "" "2" %httest-u100 ""
+  httest-run "raw no retry with form data, first" &cat #l9 "drop" "request 1 on this connection" "200" "" "" "" "" ""
+  httest-run "raw no retry with form data, second" &cat #l9 "drop" "" "-8" "Reusing" "Reconnecting" "" "" "a=1"
+  set-variable %http-flags "c"
+!emacro
+
+define-macro start-up
+  set-variable %http-flags "c"
+  set-variable %httest-verbose "0"
+  set-variable %httest-u0 &cat %httest-dir "/upload-empty.bin"
+  set-variable %httest-u100 &cat %httest-dir "/upload-100k.bin"
+  set-variable %httest-u1m &cat %httest-dir "/upload-1m.bin"
+  set-variable #l0 %httest-group
+  -2 ml-write &cat "== " #l0
+  !force execute-named-command &cat "httest-" #l0
+  !iif &not $status  -2 ml-write &cat "ABORTED in group " #l0
+  -2 ml-write &spr "== %s: %d passed, %d failed" #l0 .httest.pass .httest.fail
+  4 exit-emacs 0
+!emacro
