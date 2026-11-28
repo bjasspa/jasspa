@@ -589,7 +589,7 @@ swbuffer(meWindow *wp, meBuffer *bp)        /* make buffer BP current */
     meBuffer *tbp ;
     meInt     dotLineNo=0, markLineNo ;
     meUShort  dotCol, markCol ;
-    int       reload=0, ii ;
+    int       reload=0, ii, rr=meTRUE ;
     
     if(meModeTest(bp->mode,MDNACT) && ((bp->intFlag & BIFNACT) == 0))
     {   
@@ -605,7 +605,8 @@ swbuffer(meWindow *wp, meBuffer *bp)        /* make buffer BP current */
             bp->dotOffset = 0;
             bp->markLineNo = 0 ;
             bp->markOffset = 0;
-            readin(bp,bp->fileName);
+            /* a failed read still makes the buffer current, only the return reports it */
+            rr = readin(bp,bp->fileName);
             /* if this is also the current buffer then we have an out-of-date
              * buffer being reloaded. We must be careful of what hooks we
              * execute and the state stored */
@@ -774,7 +775,7 @@ swbuffer(meWindow *wp, meBuffer *bp)        /* make buffer BP current */
         else
             mlwrite(MWCLEXEC,(meUByte *) ((ood == 0) ? "[Old buffer]":"[Old buffer, file has been moved or deleted]"));
     }
-    return meTRUE ;
+    return rr ;
 }
 
 
@@ -809,11 +810,20 @@ HideBuffer(meBuffer *bp, int forceAll)
 #if MEOPT_MAJORMODE
                             setBufferContext(bp);
 #endif
+#if MEOPT_FRAME
+                            frameCur = fc;
+#endif
                             return meFALSE ;
                         }
                         
-                        if(swbuffer(wp,bp1) <= 0)
+                        /* the replacement is shown even if its file failed to load */
+                        if((swbuffer(wp,bp1) <= 0) && (wp->buffer != bp1))
+                        {
+#if MEOPT_FRAME
+                            frameCur = fc;
+#endif
                             return meFALSE;
+                        }
                     }
                 }
             }

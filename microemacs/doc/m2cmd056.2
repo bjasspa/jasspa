@@ -25,6 +25,10 @@ finds the named file  \fIfile-name\fR. If it is already in a buffer, make that
 buffer active in the current window, otherwise  attempt to create a new buffer
 and read the file into it.
 .PP
+If the file cannot be read, e.g. it has no read permission, a read error occurs or the request for a URL fails, or a
+new file's directory does not exist or cannot be written to, the buffer is still created and made current but the
+command fails.
+.PP
 The  numeric  argument  \fIn\fR is used to modify the default  behavior of the
 command, where the bits are defined as follows:
 .IP \fB0x01\fR
@@ -153,8 +157,8 @@ A redirection failed, i.e. too many, a loop, an unsupported URL type or a locati
 The response body was not fully received, i.e. the connection closed early, timed out or the chunked encoding was
 invalid.
 .PP
-\fBfind-file\fR itself succeeds whether or not the request does, so a macro must test \fB$result\fR. A failed ftp or
-dict request sets \fB$result\fR to \fC-1\fR.
+When the request fails \fBfind-file\fR fails too, as it does when a local file cannot be read, the buffer is still
+created and made current. A failed ftp or dict request sets \fB$result\fR to \fC-1\fR.
 .SS "HTTPS Support"
 \*(mS can be compiled to support https using OpenSSL, when  available the interface is the same as for http except the
 prefix is \fChttps://\fR. When loading https URLs the libcrypto and libssl OpenSSL dynamic libraries must be available at

@@ -46,8 +46,8 @@ set-variable .httest.fail 0
 
 ; httest-run "name" "url" "text" "result" "console" "not console" "repeat" "post file" "post data"
 ;   text     items the loaded buffer must contain in order
-;   result   the $result expected, "" any status, a negative code for a failure (find-file returns true
-;            whatever happens)
+;   result   the $result expected, "" any status, a negative code for a failure, when find-file must
+;            also fail
 ;   console  items the http console must contain in order over all the loads
 ;   repeat   loads of the url (1), each must pass
 ;   post file and post data are set before each load
@@ -78,7 +78,11 @@ set-variable .httest.fail 0
     set-variable #l3 $buffer-bname
     set-variable #l4 ""
     !if &seq &lef .res 1 "-"
-      !iif &not &seq #l2 .res  set-variable #l4 &spr "$result %s not %s" #l2 .res
+      !if &not &seq #l2 .res
+        set-variable #l4 &spr "$result %s not %s" #l2 .res
+      !elif #l1
+        set-variable #l4 "find-file succeeded"
+      !endif
     !elif &or &not #l1 &not &gre #l2 0
       set-variable #l4 &spr "request failed, $result %s" #l2
     !elif &and &not &seq .res "" &not &seq .res #l2

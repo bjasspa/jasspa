@@ -31,8 +31,8 @@ with a scratch `HOME`. It prints PASS or FAIL for each test, and the http consol
 `MEC` selects the binary, the default is the debug mec in `src/`. It starts `rawserver.php` on 8080
 if nothing is listening there.
 
-`find-file` returns true whatever happens to the request, the tests check `$result`, the HTTP status
-or a negative error code as documented with `find-file`. The three multipart upload tests fail, ME
+The tests check `$result`, the HTTP status or a negative error code as documented with `find-file`,
+and that `find-file` fails when the request does. The three multipart upload tests fail, ME
 sends no `Content-Type: multipart/form-data` header with the boundary, deferred.
 
 ## Scripts
