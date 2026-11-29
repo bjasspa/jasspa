@@ -464,6 +464,13 @@ extern meUByte ffUrlGetType(meUByte *url);
 extern void ffSUrlLogger(meIo *io, meUByte type, meUByte *txt);
 extern void ffCloseSockets(meIo *io, int force);
 extern int  meSockHttpResult(int err);
+#define meCHUNK_NEXT   0                         /* ffReadChunk modes: more to follow */
+#define meCHUNK_FLUSH  1                         /* more may follow, decide now on what is held */
+#define meCHUNK_END    2                         /* the end of the data */
+extern int  ffReadChunkStart(meIo *io, meUInt flags, meBuffer *bp);
+extern meUByte *ffReadChunkBuffer(meIo *io, int *len);
+extern int  ffReadChunk(meIo *io, meBuffer *bp, int len, int mode);
+extern void ffReadChunkFree(meIo *io);
 extern meUByte *ffWriteBufferMemory(meBuffer *bp, meInt *len, int noFinalEol);
 #define ffUrlTypeIsSecure(ft)   ((ft) & meIOTYPE_SSL)
 #define ffUrlTypeIsPipe(ft)     ((ft) & meIOTYPE_PIPE)

@@ -365,6 +365,16 @@ meUByte *ffcur;
 /* must add at least 4 to meFIOBUFSIZ, but EOF padding for crypt may require upto a block */
 meUByte ffbuf[meFIOBUFSIZ+meCRYPT_BLK_SIZE];
 
+#if MEOPT_SOCKET
+/* meIo.chunkFlags of an async load */
+#define meCHUNK_EOF     0x01                    /* the end of the data, nothing is held back */
+#define meCHUNK_CR      0x02                    /* the last line ended with a CR at the end of a chunk */
+#define meCHUNK_PARTIAL 0x04                    /* the last line ran to the end of a chunk, it continues */
+#define meCHUNK_EOLSET  0x08                    /* the line ending modes have been set from the first terminator */
+/* the data held to detect the encoding, or decide UTF-8 or code page, from the first non-ASCII byte */
+#define meCHUNK_DETECT  (meFIOBUFSIZ/2)
+#endif
+
 meUByte
 ffUrlGetType(meUByte *url)
 {
@@ -1512,6 +1522,20 @@ createBackupName(meUByte *filename, meUByte *fn, meUByte backl, int flag)
 int
 ffgetBuf(meIo *io,int offset, int len)
 {
+#if MEOPT_SOCKET
+    if(io->flags & meIOFLAG_CHUNK)
+    {
+        /* the chunk is already in ffbuf, given once */
+        meAssert(offset == 0);
+        if((ffremain = io->chunkLen) <= 0)
+        {
+            ffremain = 0;
+            return meFALSE;
+        }
+        io->chunkLen = 0;
+    }
+    else
+#endif
 #if MEOPT_TFS
     if(ffUrlTypeIsTfs(io->type))
     {
@@ -1837,6 +1861,11 @@ ffgetBlock(meIo *io)
         if((io->encoding & meENCODING_TYPE) < meENCODING_UTF16)
             return meTRUE;
         eof = (ffremain <= 0);
+#if MEOPT_SOCKET
+        /* the end of a chunk is not the end of the file, the carry waits for the next */
+        if(eof && (io->flags & meIOFLAG_CHUNK) && !(io->chunkFlags & meCHUNK_EOF))
+            return meTRUE;
+#endif
         ffremain = ffTranscode(io,ffcur,(eof) ? 0:ffremain,eof);
         ffcur = ffdbuf;
         if((ffremain > 0) || eof)
@@ -2095,7 +2124,13 @@ ffgetline(meIo *io, meLine **line)
             newl = 0;
             if(ecc == 0)
             {
-                if((ii=meLINE_LLEN_MAX-len) < ffremain)
+                ii = meLINE_LLEN_MAX-len;
+#if MEOPT_SOCKET
+                /* a chunk's first line continues the last, split where it would have been */
+                if((io->flags & meIOFLAG_CHUNK) && ((ii -= io->chunkLine) < 0))
+                    ii = 0;
+#endif
+                if(ii < ffremain)
                 {
                     lle = ffcur+ii;
 #if MEOPT_UNICODE
@@ -2272,7 +2307,8 @@ ffgetline(meIo *io, meLine **line)
                 meFree(lp);
             return meFALSE;
         }
-        if((len == 1) && (lp->text[0] == 26))
+        /* a chunk's last line is not the file's, ffReadChunk checks the end */
+        if((len == 1) && (lp->text[0] == 26) && !(io->flags & meIOFLAG_CHUNK))
         {
             io->flags |= meIOFLAG_CTRLZ;
             meFree(lp);
@@ -2321,8 +2357,9 @@ ffgetline(meIo *io, meLine **line)
     return meTRUE;
 }
 
-int
-ffReadFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
+/* Sets up io to read into bp: the binary modes, counts and encoding. Returns flags with meRWFLAG_CRYPT added for a crypt buffer */
+static meUInt
+ffReadSetup(meIo *io, meUInt flags, meBuffer *bp)
 {
     io->flags = 0;
     if(bp != NULL)
@@ -2361,7 +2398,13 @@ ffReadFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
         io->codePage = codePageCur;
     meAssert(ffpending == NULL);
 #endif
-    
+    return flags;
+}
+
+int
+ffReadFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
+{
+    flags = ffReadSetup(io,flags,bp);
 #ifdef _UNIX
     /* must stop any signals or a socket connection may fail or a read */
     meSigHold();
@@ -2533,6 +2576,40 @@ ffReadFileClose(meIo *io, meUInt flags)
 #endif
 }
 
+/* Sets bp's line ending modes from the terminators read */
+static void
+ffReadEolModes(meIo *io, meBuffer *bp)
+{
+    int *ec=io->eolCount;
+    if(io->flags & meIOFLAG_CTRLZ)
+    {
+        /* this must be a dos file */
+        meModeSet(bp->mode,MDCR);
+        meModeSet(bp->mode,MDLF);
+        meModeSet(bp->mode,MDCTRLZ);
+    }
+    else if(ec[0] || ec[1] || ec[2])
+    {
+        /* the most common terminator sets the style, ties prefer \n then \r\n */
+        meModeClear(bp->mode,MDCTRLZ);
+        if((ec[1] >= ec[2]) && (ec[1] >= ec[0]))
+        {
+            meModeClear(bp->mode,MDCR);
+            meModeSet(bp->mode,MDLF);
+        }
+        else if(ec[2] >= ec[0])
+        {
+            meModeSet(bp->mode,MDCR);
+            meModeSet(bp->mode,MDLF);
+        }
+        else
+        {
+            meModeSet(bp->mode,MDCR);
+            meModeClear(bp->mode,MDLF);
+        }
+    }
+}
+
 int
 ffReadFile(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp, meLine *hlp,
            meUInt uoffset, meUInt loffset, meInt length)
@@ -2643,33 +2720,7 @@ ffReadFile(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp, meLine *hlp,
                 bp->fileFlag |= meBFFLAG_LTDIFF;
             if(io->type & meIOTYPE_DIR)
                 bp->fileFlag |= meBFFLAG_DIR;
-            if(io->flags & meIOFLAG_CTRLZ)
-            {
-                /* this must be a dos file */
-                meModeSet(bp->mode,MDCR);
-                meModeSet(bp->mode,MDLF);
-                meModeSet(bp->mode,MDCTRLZ);
-            }
-            else if(ec[0] || ec[1] || ec[2])
-            {
-                /* the most common terminator sets the style, ties prefer \n then \r\n */
-                meModeClear(bp->mode,MDCTRLZ);
-                if((ec[1] >= ec[2]) && (ec[1] >= ec[0]))
-                {
-                    meModeClear(bp->mode,MDCR);
-                    meModeSet(bp->mode,MDLF);
-                }
-                else if(ec[2] >= ec[0])
-                {
-                    meModeSet(bp->mode,MDCR);
-                    meModeSet(bp->mode,MDLF);
-                }
-                else
-                {
-                    meModeSet(bp->mode,MDCR);
-                    meModeClear(bp->mode,MDLF);
-                }
-            }
+            ffReadEolModes(io,bp);
         }
         /* an insert of a binary file makes the buffer binary too */
 #if MEOPT_UNICODE
@@ -2736,6 +2787,419 @@ ffReadFile(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp, meLine *hlp,
     ffReadFileClose(io,flags);
     return ss;
 }
+
+#if MEOPT_SOCKET
+/* An async load's text is decoded a chunk at a time by ffgetline, ffgetBuf giving it the chunk and then the end, so the end of a
+ * chunk is not the end of the file. The start of a UTF-8 character or a BOM is held for the next chunk, a last line which ran to
+ * the end of the chunk is joined with the next chunk's first line and a CR ending a chunk becomes a CRLF if the next starts with
+ * a LF. Lines are added to the end of bp outside undo, ffbuf and the read globals are only used within a call */
+
+/* Returns meTRUE or meABORT on a malloc failure */
+int
+ffReadChunkStart(meIo *io, meUInt flags, meBuffer *bp)
+{
+    if((io->holdBuf = meMalloc(meFIOBUFSIZ)) == NULL)
+        return meABORT;
+    ffReadSetup(io,flags|meRWFLAG_READ,bp);
+    io->flags |= meIOFLAG_CHUNK;
+    io->holdLen = 0;
+    io->chunkLen = 0;
+    io->chunkLine = 0;
+    io->chunkFlags = 0;
+    io->read = 0;
+    bp->fileKeep = 0;
+    bp->fileFlag = 0;
+    return meTRUE;
+}
+
+/* Frees the hold buffer, done by the last ffReadChunk */
+void
+ffReadChunkFree(meIo *io)
+{
+    meNullFree(io->holdBuf);
+    io->holdBuf = NULL;
+    io->flags &= ~meIOFLAG_CHUNK;
+}
+
+/* Returns where the next chunk goes, after the bytes held from the last, with room for *len bytes */
+meUByte *
+ffReadChunkBuffer(meIo *io, int *len)
+{
+    memcpy(ffbuf,io->holdBuf,io->holdLen);
+    *len = meFIOBUFSIZ - io->holdLen;
+    return ffbuf + io->holdLen;
+}
+
+/* Replaces bp's line lp with nlp, linked in its place, and frees lp */
+static void
+ffReadChunkSwap(meBuffer *bp, meLine *lp, meLine *nlp)
+{
+    nlp->prev = lp->prev;
+    nlp->next = lp->next;
+    lp->prev->next = nlp;
+    lp->next->prev = nlp;
+    meLineSwap(bp,lp,nlp);
+    if(bp->dotLine == lp)
+        bp->dotLine = nlp;
+    if(bp->markLine == lp)
+        bp->markLine = nlp;
+    meFree(lp);
+}
+
+/* Joins lp, the first line of a chunk, to bp's last line plp, splitting the result at meLINE_LLEN_MAX. Returns the line holding
+ * the end, linked in at the end of bp, or NULL on a malloc failure */
+static meLine *
+ffReadChunkJoin(meIo *io, meBuffer *bp, meLine *plp, meLine *lp)
+{
+    meLine *nlp, *flp=NULL, *llp=NULL;
+    meUByte *ss;
+    int ll, pl, cl;
+    
+    pl = meLineGetLength(plp);
+    ll = pl + meLineGetLength(lp);
+    ss = NULL;
+    do {
+        if((cl = ll) > meLINE_LLEN_MAX)
+        {
+            cl = meLINE_LLEN_MAX;
+#if MEOPT_UNICODE
+            /* the pieces are in plp then lp, cl is never in plp as its length is at most meLINE_LLEN_MAX */
+            while((cl > pl) && ((lp->text[cl-pl] & 0xc0) == 0x80))
+                cl--;
+#endif
+        }
+        if((nlp = meLineMalloc(cl,0)) == NULL)
+        {
+            while((nlp = flp) != NULL)
+            {
+                flp = flp->next;
+                meFree(nlp);
+            }
+            return NULL;
+        }
+        if(ss == NULL)
+        {
+            memcpy(nlp->text,plp->text,pl);
+            memcpy(nlp->text+pl,lp->text,cl-pl);
+            ss = lp->text+cl-pl;
+        }
+        else
+        {
+            memcpy(nlp->text,ss,cl);
+            ss += cl;
+        }
+        nlp->next = NULL;
+        if(flp == NULL)
+            flp = nlp;
+        else
+        {
+            llp->next = nlp;
+            nlp->prev = llp;
+            llp->flag |= meLINE_NOEOL;
+            io->longCount++;
+        }
+        llp = nlp;
+    } while((ll -= cl) > 0);
+    llp->flag |= lp->flag & (meLINE_NOEOL|meLINE_EOL_MASK);
+    meFree(lp);
+    /* the first piece replaces plp, the rest follow it */
+    if(flp != llp)
+    {
+        nlp = flp->next;
+        llp->next = plp->next;
+        plp->next->prev = llp;
+        plp->next = nlp;
+        nlp->prev = plp;
+        for(nlp=flp->next ; nlp != bp->baseLine ; nlp=nlp->next)
+            bp->lineCount++;
+    }
+    ffReadChunkSwap(bp,plp,flp);
+    return llp;
+}
+
+/* Sets the line ending modes, at the first terminator or the end, and the file flags and encoding as far as they are known */
+static void
+ffReadChunkModes(meIo *io, meBuffer *bp, int final)
+{
+    int *ec=io->eolCount;
+    meLineFlag oeol, neol;
+    meLine *lp;
+    
+    if(final || (!(io->chunkFlags & meCHUNK_EOLSET) && (ec[0] || ec[1] || ec[2])))
+    {
+        io->chunkFlags |= meCHUNK_EOLSET;
+        oeol = meBufferEolStyle(bp);
+        ffReadEolModes(io,bp);
+        if((neol = meBufferEolStyle(bp)) != oeol)
+        {
+            /* the line bits are relative to the style */
+            for(lp=meLineGetNext(bp->baseLine) ; lp != bp->baseLine ; lp=meLineGetNext(lp))
+                if(!(lp->flag & meLINE_NOEOL))
+                    lp->flag ^= oeol ^ neol;
+        }
+    }
+    if(((ec[0] != 0) + (ec[1] != 0) + (ec[2] != 0)) > 1)
+        bp->fileFlag |= meBFFLAG_LTDIFF;
+#if MEOPT_UNICODE
+    if(io->nulCount)
+#else
+    if(io->flags & meIOFLAG_BINARY)
+#endif
+        bp->fileFlag |= meBFFLAG_BINARY;
+#if MEOPT_UNICODE
+    if(!(io->encoding & meENCODING_RAW) && (final || !(io->encoding & (meENCODING_START|meENCODING_DETECT))))
+    {
+        if(io->encoding & meENCODING_START)
+            bp->encoding = (bp->encoding & meENCODING_FORCE) ? bp->encoding:meENCODING_UTF8;
+        else if(io->encoding & meENCODING_DETECT)
+            bp->encoding = meENCODING_UTF8;
+        else
+            bp->encoding = (io->encoding & (meENCODING_TYPE|meENCODING_BE|meENCODING_BOM)) | (bp->encoding & meENCODING_FORCE);
+        bp->codePage = ((bp->encoding & meENCODING_TYPE) == meENCODING_LEGACY) ? io->codePage:NULL;
+    }
+#elif MEOPT_EXTENDED
+    bp->codePage = codePageCur;
+#endif
+}
+
+/* Decodes the len bytes put at ffReadChunkBuffer onto the end of bp, mode is a meCHUNK_NEXT, FLUSH or END. Returns the number of
+ * lines added, or meABORT on a malloc failure */
+int
+ffReadChunk(meIo *io, meBuffer *bp, int len, int mode)
+{
+    meLine *lp, *plp, *blp=bp->baseLine, *flp=NULL;
+    meLineFlag eol;
+    meWindow *wp;
+    int ss, eof=(mode == meCHUNK_END), first=1, nline=0, empty=(bp->lineCount == 0);
+    
+    len += io->holdLen;
+    io->holdLen = 0;
+    if(eof)
+        io->chunkFlags |= meCHUNK_EOF;
+#if MEOPT_UNICODE
+    else if(!(io->encoding & meENCODING_RAW))
+    {
+        /* as a file's first block, the encoding is detected once there is enough to go on */
+        ss = 0;
+        if(io->encoding & meENCODING_START)
+        {
+            if((len < meCHUNK_DETECT) && (mode == meCHUNK_NEXT))
+                ss = len;
+            else if(len > 0)
+            {
+                ffcur = ffbuf;
+                ffremain = len;
+                ffDetectEncoding(io);
+                if((len = ffremain) > 0)
+                    memmove(ffbuf,ffcur,len);
+            }
+        }
+        if((ss == 0) && (io->encoding & meENCODING_DETECT))
+        {
+            /* UTF-8 or a code page is decided at the first non-ASCII byte, from what follows */
+            meUByte *fs=ffbuf, *fe=ffbuf+len;
+            while((fs < fe) && (*fs < 0x80))
+                fs++;
+            if(fs < fe)
+            {
+                if(((fe-fs) < meCHUNK_DETECT) && (mode == meCHUNK_NEXT))
+                    ss = (int) (fe-fs);
+                else
+                {
+                    int valid=0, invalid=0;
+                    ffDecideEncoding(fs,(int) (fe-fs),&valid,&invalid);
+                    io->encoding = ((valid > 0) && (invalid == 0)) ? meENCODING_UTF8:meENCODING_LEGACY;
+                }
+            }
+        }
+        if((ss == 0) && ((io->encoding & (meENCODING_TYPE|meENCODING_DETECT)) == meENCODING_UTF8))
+        {
+            /* the start of a UTF-8 character */
+            for(ss=1 ; (ss <= 3) && (ss <= len) && ((ffbuf[len-ss] & 0xc0) == 0x80) ; ss++)
+                ;
+            if((ss > 3) || (ss > len) || (ffbuf[len-ss] < 0xc2) ||
+               (((ffbuf[len-ss] >= 0xf0) ? 4:((ffbuf[len-ss] >= 0xe0) ? 3:2)) <= ss))
+                ss = 0;
+        }
+        if(ss)
+        {
+            len -= ss;
+            memcpy(io->holdBuf,ffbuf+len,ss);
+            io->holdLen = ss;
+        }
+    }
+#endif
+    ffcur = ffbuf;
+    ffremain = 0;
+    ffread = io->read;
+    io->chunkLen = len;
+    eol = meBufferEolStyle(bp);
+#if MEOPT_UNICODE == 0
+    /* a NUL is dropped so an empty first line does not mean the chunk started with the LF */
+    if((len > 0) && (ffbuf[0] != '\n'))
+        io->chunkFlags &= ~meCHUNK_CR;
+#endif
+    plp = meLineGetPrev(blp);
+    io->chunkLine = ((io->chunkFlags & meCHUNK_PARTIAL) && (plp != blp) && (plp->flag & meLINE_NOEOL)) ? meLineGetLength(plp):0;
+    while((ss=ffgetline(io,&lp)) == meTRUE)
+    {
+        plp = meLineGetPrev(blp);
+        if(first)
+        {
+            first = 0;
+            io->chunkLine = 0;
+            if((io->chunkFlags & meCHUNK_CR) && (lp->length == 0) && ((lp->flag & (meLINE_NOEOL|meLINE_EOL_MASK)) == meLINE_EOLLF) &&
+               (plp != blp) && !(plp->flag & meLINE_NOEOL) && (((plp->flag & meLINE_EOL_MASK) ^ eol) == meLINE_EOLCR))
+            {
+                /* the CR ending the last chunk and this LF are one CRLF */
+                plp->flag = (plp->flag & ~meLINE_EOL_MASK) | ((meLINE_EOLCR|meLINE_EOLLF) ^ eol);
+                io->eolCount[0]--;
+                io->eolCount[1]--;
+                io->eolCount[2]++;
+                meFree(lp);
+                io->chunkFlags &= ~meCHUNK_CR;
+                continue;
+            }
+            io->chunkFlags &= ~meCHUNK_CR;
+            if((io->chunkFlags & meCHUNK_PARTIAL) && (plp != blp) && (plp->flag & meLINE_NOEOL))
+            {
+                if(!(lp->flag & meLINE_NOEOL))
+                    lp->flag ^= eol;
+                if((lp = ffReadChunkJoin(io,bp,plp,lp)) == NULL)
+                {
+                    ss = meABORT;
+                    break;
+                }
+                lp->flag |= meLINE_CHANGED;
+                goto chunk_next;
+            }
+        }
+        if(!(lp->flag & meLINE_NOEOL))
+            lp->flag ^= eol;
+        lp->flag |= meLINE_CHANGED;
+        lp->prev = plp;
+        lp->next = blp;
+        plp->next = lp;
+        blp->prev = lp;
+        bp->lineCount++;
+        nline++;
+        if(flp == NULL)
+            flp = lp;
+chunk_next:
+        io->chunkFlags &= ~meCHUNK_PARTIAL;
+#if MEOPT_UNICODE
+        if(ffpending == NULL)
+#endif
+        {
+            if(ffremain < 0)
+                io->chunkFlags |= meCHUNK_PARTIAL;
+            else if(!eof && (ffremain == 0) && !(lp->flag & meLINE_NOEOL) && (((lp->flag & meLINE_EOL_MASK) ^ eol) == meLINE_EOLCR))
+                io->chunkFlags |= meCHUNK_CR;
+        }
+    }
+    io->read = ffread;
+    ffremain = 0;
+    if(ss == meABORT)
+    {
+#if MEOPT_UNICODE
+        while(ffpending != NULL)
+        {
+            lp = ffpending;
+            ffpending = lp->next;
+            meFree(lp);
+        }
+#endif
+    }
+    else if(eof)
+    {
+        /* a DOS file's final ^Z is not text */
+        lp = meLineGetPrev(blp);
+        if((lp != blp) && (lp->flag & meLINE_NOEOL) && (lp->length == 1) && (lp->text[0] == 26))
+        {
+            if(flp == lp)
+                flp = NULL;
+            if(nline > 0)
+                nline--;
+            lp->prev->next = blp;
+            blp->prev = lp->prev;
+            bp->lineCount--;
+            meLineSwap(bp,lp,blp);
+            if(bp->dotLine == lp)
+            {
+                bp->dotLine = blp;
+                bp->dotOffset = 0;
+            }
+            if(bp->markLine == lp)
+            {
+                bp->markLine = blp;
+                bp->markOffset = 0;
+            }
+            meFree(lp);
+            io->flags |= meIOFLAG_CTRLZ;
+        }
+    }
+    io->chunkLine = 0;
+    ffReadChunkModes(io,bp,eof);
+    
+    /* positions at the end move down with it, at the start of an empty buffer they stay at the top */
+    if(empty && (flp != NULL))
+    {
+        if(bp->dotLine == blp)
+        {
+            bp->dotLine = flp;
+            bp->dotOffset = 0;
+            bp->dotLineNo = 0;
+        }
+        if(bp->markLine == blp)
+        {
+            bp->markLine = flp;
+            bp->markOffset = 0;
+            bp->markLineNo = 0;
+        }
+    }
+    else
+    {
+        if(bp->dotLine == blp)
+            bp->dotLineNo = bp->lineCount;
+        if(bp->markLine == blp)
+            bp->markLineNo = bp->lineCount;
+    }
+    meFrameLoopBegin();
+    for(wp=loopFrame->windowList ; wp != NULL ; wp=wp->next)
+    {
+        if(wp->buffer == bp)
+        {
+            if(wp->dotLine == blp)
+            {
+                if(empty && (flp != NULL))
+                {
+                    wp->dotLine = flp;
+                    wp->dotOffset = 0;
+                    wp->dotLineNo = 0;
+                }
+                else
+                    wp->dotLineNo = bp->lineCount;
+            }
+            if(wp->markLine == blp)
+            {
+                if(empty && (flp != NULL))
+                {
+                    wp->markLine = flp;
+                    wp->markOffset = 0;
+                    wp->markLineNo = 0;
+                }
+                else
+                    wp->markLineNo = bp->lineCount;
+            }
+            wp->updateFlags |= WFMAIN|WFSBOX;
+        }
+    }
+    meFrameLoopEnd();
+    if(eof || (ss == meABORT))
+        ffReadChunkFree(io);
+    return (ss == meABORT) ? meABORT:nline;
+}
+#endif
 
 int
 ffReadFileToBuffer(meUByte *sfname, meUByte *buff, meInt buffLen)

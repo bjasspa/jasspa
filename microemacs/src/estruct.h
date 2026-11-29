@@ -1667,6 +1667,7 @@ typedef struct meCookie {
 #define meIOFLAG_CRYPT   0x0400
 #define meIOFLAG_NEWFILE 0x0800
 #define meIOFLAG_ERROR   0x1000
+#define meIOFLAG_CHUNK   0x2000                 /* an async load, decoded a chunk at a time, see ffReadChunk */
 
 #ifdef _WIN32
 #define meBadFile          INVALID_HANDLE_VALUE
@@ -1737,6 +1738,11 @@ typedef struct meIo {
     meUByte   *memBuf;                  /* a write to memory, memLen bytes of memSize, see ffWriteBufferMemory */
     meInt      memLen;
     meInt      memSize;
+    meUByte   *holdBuf;                 /* an async load's bytes held for the next chunk, holdLen of them */
+    meInt      holdLen;
+    meInt      chunkLen;                /* the chunk's bytes in ffbuf still to give to ffgetBuf */
+    meInt      chunkLine;               /* the length of the line the chunk continues */
+    meUByte    chunkFlags;              /* meCHUNK_* */
 #endif
 #ifdef MEOPT_TFS
     tfsFile   *tfsp;                    /* The tack-on file system handle */
