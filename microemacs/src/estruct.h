@@ -1629,6 +1629,19 @@ struct s_DragAndDrop
 #define meSOCKRES_REDIRECT      -9
 #define meSOCKRES_BODY          -10
 
+/* Returns of the IO primitives and request steps when they would block, the direction to wait */
+#define meSOCKRET_WANT_READ     -2
+#define meSOCKRET_WANT_WRITE    -3
+
+/* The states of an http request */
+#define meSOCKST_CONNECT        1               /* waiting for the TCP connect */
+#define meSOCKST_TLS            2               /* TLS handshake */
+#define meSOCKST_SEND           3               /* sending the request */
+#define meSOCKST_HEADER         4               /* reading the response header */
+#define meSOCKST_BODY           5               /* header parsed, the body is read by meSockRead or meSockBodyRead */
+
+typedef struct meSockHttpReq meSockHttpReq;
+
 #define ftpERROR        -1
 #define ftpPOS_PRELIMIN  1
 #define ftpPOS_COMPLETE  2

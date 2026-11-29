@@ -264,6 +264,7 @@ define-macro httest-apache
   httest-run "cookie first" &cat #l9 "cookie.php" "received: (none)" "200" "" "" "" "" ""
   httest-run "cookie second" &cat #l9 "cookie.php" "received: count=1" "200" "" "" "" "" ""
   httest-check "cookie variable" &seq %http-cookies "count=2" &cat "%http-cookies is " %http-cookies
+  httest-run "cookie redirect abs" &cat #l9 "redirect.php?type=abs" "redirect chain done" "200" "" "" "" "" ""
   unset-variable %http-cookies
   httest-run "post file loop 200" &cat #l9 "echo.php" "raw body: 102400 bytes" "200" "|Reusing|Closing|New|" "" "200" %httest-u100 ""
   set-variable %httest-form &spr "|tn=1|ffile=%s|" %httest-u100
@@ -287,6 +288,9 @@ define-macro httest-tls
   httest-run "tls 64 byte chunks" &cat #l9 "lines.php?n=2000&flush=1" "|0001999 abc|END 2000 lines|" "200" "" "" "" "" ""
   httest-run "tls connection close" &cat #l9 "lines.php?n=20000&mode=close" "END 20000 lines" "200" "Closing" "Pooling" "" "" ""
   httest-run "tls redirects" &cat #l9 "redirect.php?type=abs" "redirect chain done" "200" "" "" "" "" ""
+  set-variable %http-cookies ""
+  httest-run "tls cookie redirect abs" &cat #l9 "redirect.php?type=abs" "redirect chain done" "200" "" "" "" "" ""
+  unset-variable %http-cookies
   httest-run "tls 40KB header" &cat #l9 "headers.php?len=40000" "headers ok" "200" "" "" "" "" ""
   httest-run "tls form data" &cat #l9 "echo.php" "|method: POST|value hello|" "200" "" "" "" "" "a=1&b=hello"
   httest-run "tls post file 1m" &cat #l9 "echo.php" "raw body: 1048576 bytes, md5 ac36225e52ba96a8c30778a7fab1e972" "200" "" "" "" %httest-u1m ""
@@ -358,6 +362,8 @@ define-macro httest-raw
   httest-run "raw short body" &cat #l9 "short" "" "-10" "" "" "" "" ""
   httest-run "raw extra bytes" &cat #l9 "extra" "extra page ok" "200" "" "Pooling" "" "" ""
   httest-run "raw after extra bytes" #l9 "request 1 on this connection" "200" "New" "Reusing" "" "" ""
+  httest-run "raw long relative location" &cat #l9 "longrel?len=2000" "not found" "404" "" "" "" "" ""
+  httest-run "raw too long relative location" &cat #l9 "longrel" "" "-9" "" "" "" "" ""
   set-variable %http-flags "cd"
   httest-run "raw retry" &cat #l9 "drop" "request 1 on this connection" "200" "|New|Reusing|Reconnecting as server closed|New|" "" "2" "" ""
   httest-run "raw retry upload" &cat #l9 "drop" "|request 1 on this connection, body 102|" "200" "|New|Reusing|Reconnecting as server closed|New|" "" "2" %httest-u100 ""

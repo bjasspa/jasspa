@@ -1059,6 +1059,19 @@ extern	int	searchBuffer(int f, int n);
 int
 meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie, 
                meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meUByte *rbuff);
+int
+meSockHttpBegin(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
+                meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meSockHttpReq **reqp);
+int
+meSockHttpContinue(meIo *io, meSockHttpReq *req, int want, int ready);
+meTime
+meSockHttpDeadline(meSockHttpReq *req);
+int
+meSockHttpState(meSockHttpReq *req);
+int
+meSockHttpStatus(meSockHttpReq *req, meUByte *rbuff);
+void
+meSockHttpEnd(meSockHttpReq *req);
 
 
 int

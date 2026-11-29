@@ -17,6 +17,7 @@
 //   /drop        keep-alive page, a later request on the same connection is closed unanswered
 //   /hold?s=     reads the request then sends nothing for s seconds (10)
 //   /echo        the request, header and body, exactly as received
+//   /longrel?len= a redirect to a relative Location of len x's (2040)
 // Each request is logged to stdout.
 
 $port = (int) ($argv[1] ?? 8080);
@@ -133,6 +134,10 @@ function respond($s,$target,$nreq,$blen,$req)
         return true;
     case '/echo':
         put($s,head('200 OK',"Content-Length: ".strlen($req)."\r\n$ka").$req);
+        return true;
+    case '/longrel':
+        $b = "redirecting\n";
+        put($s,head('302 Found',"Location: ".str_repeat('x',max(1,(int) ($q['len'] ?? 2040)))."\r\nContent-Length: ".strlen($b)."\r\n$ka").$b);
         return true;
     case '/hold':
         sleep(max(0,(int) ($q['s'] ?? 10)));

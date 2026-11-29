@@ -1321,10 +1321,6 @@ meSockSetup(meIo *io, meUShort flags)
 }
 
 
-/* Returns of the IO primitives when they would block, the direction to wait */
-#define meSOCKRET_WANT_READ  -2
-#define meSOCKRET_WANT_WRITE -3
-
 #ifdef _WIN32
 #define meSocketWouldBlock(e)  ((e) == WSAEWOULDBLOCK)
 #define meSocketInterrupted(e) ((e) == WSAEINTR)
@@ -1395,26 +1391,33 @@ meSockWait(meSOCKET sck, int wr, meTime deadline)
     }
 }
 
+static void
+meSockTimeoutLog(meIo *io, meInt want)
+{
+    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+    {
+        meUByte buff[meSOCK_BUFF_SIZE];
+        int wr=(want == meSOCKRET_WANT_WRITE);
+        snprintf((char *) buff,meSOCK_BUFF_SIZE,"meSock Error: Timed out waiting to %s after %ds",(wr) ? "write":"read",
+                 ((wr) ? timeoutSnd:timeoutRcv)/MESOCK_TIMEO_MULT);
+        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,buff);
+    }
+}
+
 /* Waits until deadline for the direction a primitive returned (want). Returns 1 to retry or -1 with *err set */
 static int
 meSockWaitFor(meIo *io, meSOCKET sck, meInt want, meTime deadline, int *err)
 {
-    int wr=(want == meSOCKRET_WANT_WRITE), ret;
-    meInt to=(wr) ? timeoutSnd:timeoutRcv;
+    int ret;
     
-    if((ret = meSockWait(sck,wr,deadline)) > 0)
+    if((ret = meSockWait(sck,(want == meSOCKRET_WANT_WRITE),deadline)) > 0)
         return 1;
     if(ret < 0)
         *err = meSocketGetError();
     else
     {
         *err = 0;
-        if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-        {
-            meUByte buff[meSOCK_BUFF_SIZE];
-            snprintf((char *) buff,meSOCK_BUFF_SIZE,"meSock Error: Timed out waiting to %s after %ds",(wr) ? "write":"read",to/MESOCK_TIMEO_MULT);
-            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,buff);
-        }
+        meSockTimeoutLog(io,want);
     }
     return -1;
 }
@@ -1769,13 +1772,6 @@ meSockConnectExpire(int all)
 #define meCHK_TRAIL 6                           /* trailer lines after the last chunk, chkLen the line length */
 #define meCHK_DONE  7
 
-/* The states of an http request, meSockHttpStep runs one until it would block */
-#define meSOCKST_CONNECT 1                      /* waiting for the TCP connect */
-#define meSOCKST_TLS     2                      /* TLS handshake */
-#define meSOCKST_SEND    3                      /* sending sndBuf from sndPos to sndLen, then the rest of the post data */
-#define meSOCKST_HEADER  4                      /* reading the response header into the connection's read buffer */
-#define meSOCKST_BODY    5                      /* header parsed, the body is read by meSockRead */
-
 #define meSOCK_RBUF_SIZE 4096                   /* initial read buffer, doubled for a longer header line */
 #define meSOCK_RBUF_MAX  65536
 
@@ -1789,7 +1785,7 @@ typedef struct {
     meInt     size;                             /* a file's size when the request was made, len plus a stripped line end */
 } meSockPiece;
 
-typedef struct meSockHttpReq {
+struct meSockHttpReq {
     meUByte  *host;
     meUByte  *user;
     meUByte  *pass;
@@ -1823,7 +1819,7 @@ typedef struct meSockHttpReq {
     meUByte   sni[meSOCK_HOST_SIZE];
 #endif
     meUByte   rbuff[meSOCK_BUFF_SIZE];          /* messages, and a redirect's location */
-} meSockHttpReq;
+};
 
 /* Logs the failure of the current state given the failed call's ret and err, closes the connection and returns the error code */
 static int
@@ -2701,20 +2697,6 @@ meSockHttpRetry(meIo *io, meSockHttpReq *req)
     return meSockHttpStart(io,req);
 }
 
-/* The sync driver, waits on the socket until the response header is read or the request fails. A step that must wait sets the
- * request's deadline, the async driver checks it from a timer */
-static int
-meSockHttpDrive(meIo *io, meSockHttpReq *req, int ret)
-{
-    int err;
-    while((ret == meSOCKRET_WANT_READ) || (ret == meSOCKRET_WANT_WRITE))
-    {
-        req->deadline = meSockDeadline(ret);
-        ret = (meSockWaitFor(io,io->conn->sck,ret,req->deadline,&err) > 0) ? meSockHttpStep(io,req):meSockHttpFail(io,req,ret,err);
-    }
-    return ret;
-}
-
 static void
 meSockHttpFree(meSockHttpReq *req)
 {
@@ -3126,13 +3108,18 @@ meSockHttpResult(int err)
     return meSOCKRES_REQUEST;
 }
 
+#define meSockIsWant(ret) (((ret) == meSOCKRET_WANT_READ) || ((ret) == meSOCKRET_WANT_WRITE))
+
+/* Creates and starts a request. Returns a meSOCKRET_WANT_* to wait for with the request's deadline set, 0 when the response
+ * header is read or a negative error code, the request is in *reqp unless it could not be created */
 int
-meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
-               meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meUByte *rbuff)
+meSockHttpBegin(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
+                meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meSockHttpReq **reqp)
 {
     meSockHttpReq *req;
     int ret;
     
+    *reqp = NULL;
     /* once the sockets are set up a failure is loading OpenSSL */
     if(meSockSetup(io,flags) < 0)
         return ((flags & meSOCKFLG_USE_SSL) && meSockHasInit) ? -24:-1;
@@ -3143,13 +3130,74 @@ meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *use
             ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Failed to allocate the request");
         return ret;
     }
-    if((ret = meSockHttpDrive(io,req,meSockHttpStart(io,req))) >= 0)
+    *reqp = req;
+    ret = meSockHttpStart(io,req);
+    if(meSockIsWant(ret))
+        req->deadline = meSockDeadline(ret);
+    return ret;
+}
+
+/* Steps a request after the wait for want, which timed out unless ready. Returns as meSockHttpBegin */
+int
+meSockHttpContinue(meIo *io, meSockHttpReq *req, int want, int ready)
+{
+    int ret;
+    if(ready)
+        ret = meSockHttpStep(io,req);
+    else
     {
-        /* the status, or 0 for a redirect to the location */
-        if((ret = req->status) == 0)
-            strcpy((char *) rbuff,(char *) req->rbuff);
+        meSockTimeoutLog(io,want);
+        ret = meSockHttpFail(io,req,want,0);
     }
-    meSockHttpFree(req);
+    if(meSockIsWant(ret))
+        req->deadline = meSockDeadline(ret);
+    return ret;
+}
+
+meTime
+meSockHttpDeadline(meSockHttpReq *req)
+{
+    return req->deadline;
+}
+
+/* The request's meSOCKST_* state */
+int
+meSockHttpState(meSockHttpReq *req)
+{
+    return req->state;
+}
+
+/* The response's status once the header is read, 0 for a redirect with the location copied to rbuff */
+int
+meSockHttpStatus(meSockHttpReq *req, meUByte *rbuff)
+{
+    if(req->status == 0)
+        strcpy((char *) rbuff,(char *) req->rbuff);
+    return req->status;
+}
+
+void
+meSockHttpEnd(meSockHttpReq *req)
+{
+    if(req != NULL)
+        meSockHttpFree(req);
+}
+
+/* The sync request, waits on the socket until the response header is read. Returns the status as meSockHttpStatus or a
+ * negative error code */
+int
+meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
+               meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meUByte *rbuff)
+{
+    meSockHttpReq *req;
+    int ret, err;
+    
+    ret = meSockHttpBegin(io,flags,host,port,user,pass,file,cookie,hdr,fdLen,frmData,postFName,postForm,&req);
+    while(meSockIsWant(ret))
+        ret = (meSockWaitFor(io,io->conn->sck,ret,req->deadline,&err) > 0) ? meSockHttpContinue(io,req,ret,1):meSockHttpFail(io,req,ret,err);
+    if(ret >= 0)
+        ret = meSockHttpStatus(req,rbuff);
+    meSockHttpEnd(req);
     return ret;
 }
 

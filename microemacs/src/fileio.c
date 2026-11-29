@@ -844,6 +844,83 @@ ffFtpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
     return (rwflag & meRWFLAG_WRITE) ? -3:-2;
 }
 
+/* Works out where a redirect from url (fl its path, hst its host) to loc goes. Returns the new url, loc or in urlBuff, or NULL
+ * with the error reported. A cookie is only sent to the same host and a redirect to the url itself is only followed once,
+ * after a post */
+static meUByte *
+ffHttpRedirect(meIo *io, meUInt rwflag, meUByte *url, meUByte *fl, meUByte *hst, meUByte *loc, meUByte *urlBuff, meCookie **cookie,
+               int posted)
+{
+    meUByte *dd, cc, tt;
+    meInt ii;
+    
+    io->redirect++;
+    meStrcpy(resultStr,meItoa(meSOCKRES_REDIRECT));
+    if(io->redirect > 5)
+    {
+        if(!(rwflag & meRWFLAG_SILENT))
+            mlwrite(MWABORT|MWPAUSE,(meUByte *) "[To many redirections - see console]");
+        return NULL;
+    }
+    tt = ffUrlGetType(loc);
+    if(tt & meIOTYPE_HTTP)
+    {
+        if((*cookie != NULL) && (((dd = meStrstr(loc,hst)) == NULL) || (((cc=dd[-1]) != '/') && (cc != '@'))))
+            *cookie = NULL;
+        ii = 0;
+        dd = loc;
+    }
+    else if(tt == meIOTYPE_NONE)
+    {
+        if(loc[0] != '/')
+        {
+            if((dd = meStrrchr(fl,'/')) != NULL)
+                fl = dd;
+            fl++;
+        }
+        ii = (meInt) (fl-url);
+        dd = urlBuff;
+    }
+    else if(io->urlOpts & meSOCKOPT_REDIR_HALT)
+    {
+        ii = 0;
+        dd = loc;
+    }
+    else
+    {
+        if(!(rwflag & meRWFLAG_SILENT))
+            mlwrite(MWABORT|MWPAUSE,(meUByte *)"[Redirection to an unsupported file type - %s]",loc);
+        return NULL;
+    }
+    if((ii + meStrlen(loc)) >= meBUF_SIZE_MAX)
+    {
+        if(!(rwflag & meRWFLAG_SILENT))
+            mlwrite(MWABORT|MWPAUSE,(meUByte *)"[Redirection URL too long]");
+        return NULL;
+    }
+    if(dd == urlBuff)
+    {
+        memcpy(urlBuff,url,ii);
+        meStrcpy(urlBuff+ii,loc);
+    }
+    if(io->urlOpts & meSOCKOPT_REDIR_HALT)
+    {
+        meStrcpy(resultStr,dd);
+        if(!clexec && !(rwflag & meRWFLAG_SILENT))
+            mlwrite(MWABORT|MWPAUSE,(meUByte *) "[Following redirections disabled - see console]");
+        return NULL;
+    }
+    if(!meStrcmp(url,dd) && ((io->redirect > 1) || !posted))
+    {
+        if(!(rwflag & meRWFLAG_SILENT))
+            mlwrite(MWABORT|MWPAUSE,(meUByte *)"[Redirection loop to %s]",loc);
+        return NULL;
+    }
+    if(tt & meIOTYPE_HTTP)
+        io->type = tt;
+    return dd;
+}
+
 static int
 ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName,
                meUByte *postForm, meBuffer *bp)
@@ -919,58 +996,10 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
     
     if(ii == 0)
     {
-        meUByte cc;
-        /* if this starts with http:// https:// etc. then start again, the body is not read so the connection is only
-         * reusable if there is none */
+        /* the body is not read so the connection is only reusable if there is none */
         meSockClose(io,(io->conn->urlLen != 0));
-        io->redirect++;
-        meStrcpy(resultStr,meItoa(meSOCKRES_REDIRECT));
-        if(io->redirect > 5)
-        {
-            if(rwflag & meRWFLAG_SILENT)
-                return meABORT;
-            return mlwrite(MWABORT|MWPAUSE,(meUByte *) "[To many redirections - see console]");
-        }
-        cc = ffUrlGetType(buff);
-        if(cc & meIOTYPE_HTTP)
-        {
-            if((cookie != NULL) && (((dd = meStrstr(buff,hst)) == NULL) || (((cc=dd[-1]) != '/') && (cc != '@'))))
-                cookie = NULL;
-            io->type = cc;
-            dd = buff;
-        }
-        else if(cc == meIOTYPE_NONE)
-        {
-            if(buff[0] != '/')
-            {
-                if((dd = meStrrchr(fl,'/')) != NULL)
-                    fl = dd;
-                fl++;
-            }
-            ii = (meInt) (fl-url);
-            memcpy(urlBuff,url,ii);
-            meStrcpy(urlBuff+ii,buff);
-            dd = urlBuff;
-        }
-        else if(!(io->urlOpts & meSOCKOPT_REDIR_HALT))
-        {
-            if(rwflag & meRWFLAG_SILENT)
-                return meABORT;
-            return mlwrite(MWABORT|MWPAUSE,(meUByte *)"[Redirection to an unsupported file type - %s]",buff);
-        }
-        if(io->urlOpts & meSOCKOPT_REDIR_HALT)
-        {
-            meStrcpy(resultStr,dd);
-            if(clexec || (rwflag & meRWFLAG_SILENT))
-                return meABORT;
-            return mlwrite(MWABORT|MWPAUSE,(meUByte *) "[Following redirections disabled - see console]");
-        }
-        else if(!meStrcmp(url,dd) && ((io->redirect > 1) || ((fdLen == 0) && (postFName == NULL) && (postForm == NULL))))
-        {
-            if(rwflag & meRWFLAG_SILENT)
-                return meABORT;
-            return mlwrite(MWABORT|MWPAUSE,(meUByte *)"[Redirection loop to %s]",buff);
-        }
+        if((dd = ffHttpRedirect(io,rwflag,url,fl,hst,buff,urlBuff,&cookie,((fdLen != 0) || (postFName != NULL) || (postForm != NULL)))) == NULL)
+            return meABORT;
         return ffHttpFileOpen(io,rwflag,dd,cookie,hdr,0,NULL,NULL,NULL,bp);
     }
     meStrcpy(resultStr,meItoa(ii));
