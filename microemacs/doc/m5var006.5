@@ -9,13 +9,13 @@
 .so me.tni
 .TH $buffer-ipipe 5
 .XI $buffer-ipipe - "Divert buffer incremental pipe input through macro"
-.XI $buffer-ipipe-flags - "Incremental pipe creation flags"
+.XI $buffer-ipipe-flags - "Incremental pipe creation flags and load state"
 .SH NAME
 .Me "|$buffer-ipipe"
 $buffer-ipipe \- Divert buffer incremental pipe input through macro.
 .br
 .Me "|$buffer-ipipe-flags"
-$buffer-ipipe-flags \- Incremental pipe creation flags.
+$buffer-ipipe-flags \- Incremental pipe creation flags and load state.
 .Me $a
 .SH SYNOPSIS
 .B $buffer-ipipe
@@ -31,16 +31,23 @@ allows the buffer incremental pipe input mechanism to be diverted through a comm
 .Ht ipipe-shell-command 2
 the command, set by this variable, will be called whenever new text has been inserted by the executing process. Two
 \fIalpha-marks\fR will be set in the buffer, '\fCi\fR' denotes the start of the newly inserted text and \'\fCI\fR'
-denotes the end.
+denotes the end. On a buffer loading a URL with
+.Ht ipipe-find-file 2
+the command is also called when the load reaches a new stage, see \fB$buffer-ipipe-flags\fR, and once the response
+header is received
+.Ht $result 5
+is set to the HTTP status code during the call.
 .PP
 When the ipiped command exits the \fIcommandName\fR is called with a numeric argument of 0 and the
 .Ht $result 5
-variable is set to the exit code of the process, this will be the last call of the command. The following values of 
-\fB$result\fR are also used by \*(mS:
+variable is set to the exit code of the process, this will be the last call of the command. For an
+\fBipipe-find-file\fR load \fB$result\fR is set to the HTTP status code, or the negative error code documented with
+.Ht find-file 2
+if the request failed. The following values of \fB$result\fR are also used by \*(mS:
 .IP \fB-1000\fR
 The ipiped process did not exit normally, cause unknown.
 .IP \fB-1009\fR
-The ipiped process was killed.
+The ipiped process, or \fBipipe-find-file\fR load, was killed.
 .IP \fB-1011\fR
 The ipiped process core dumped.
 .IP \fB-1015\fR
@@ -51,14 +58,20 @@ Not all platforms support all of these exit codes.
 .B $buffer-ipipe-flags
 is a read-only variable which records how the incremental pipe running, or last run, in the current buffer was
 created by
-.Ht ipipe-shell-command 2 .
-It allows macros to determine how the process was launched, and how its output was processed, without having to
-retain this information themselves. \fIflags\fR is a bit based flag where:
+.Ht ipipe-shell-command 2
+or
+.Ht ipipe-find-file 2 ,
+and how far an \fBipipe-find-file\fR load has got. It allows macros to determine how the process was launched, and
+how its output was processed, without having to retain this information themselves. \fIflags\fR is a bit based flag
+where:
 .IP \fB0x01\fR
-The buffer is, or was, running an ipiped process. This bit remains set after the process has exited, mode
+The buffer is, or was, running an ipiped process or an \fBipipe-find-file\fR load. This bit remains set after the
+process has exited, mode
 .Ht pipe 2m
 may be used to determine whether the process is still running. If this bit is clear the buffer has never run an
 ipiped process and all other bits are 0.
+.PP
+Bits \fB0x02\fR to \fB0x20\fR are set by \fBipipe-shell-command\fR and are 0 for an \fBipipe-find-file\fR load.
 .IP \fB0x02\fR
 The process was launched with a pseudo terminal, i.e. a \s-1UNIX\s0 PTY or a Windows ConPTY, as opposed to a plain
 anonymous pipe. A pseudo terminal may be requested but not granted, this bit reflects what was created and not what
@@ -78,6 +91,21 @@ clear when the output is not decoded for any reason, such as the terminal not op
 simply when decoding was explicitly disabled.
 .IP \fB0x20\fR
 ANSI color processing was enabled, see \fBipipe-shell-command\fR bit \fB0x1000\fR.
+.IP \fB0x40\fR
+The buffer is, or was, loading a URL with \fBipipe-find-file\fR. The following bits record the stages of the load,
+each is set when reached. When the server redirects the request they are cleared and set again for the new request.
+.IP \fB0x100\fR
+Connected to the server, including the TLS connection of an https URL.
+.IP \fB0x200\fR
+The request has been sent.
+.IP \fB0x400\fR
+The response header has been received, the HTTP status code is known.
+.IP \fB0x800\fR
+Some of the response body has been received.
+.IP \fB0x1000\fR
+The load has completed.
+.IP \fB0x2000\fR
+The load failed or was killed, the buffer holds the text loaded so far.
 .PP
 The remaining bits are reserved for future use and are currently always 0.
 .SH EXAMPLE
@@ -100,6 +128,7 @@ Note that bits \fB0x02\fR and \fB0x08\fR are inverted in the construction as \fB
 .SH "SEE ALSO"
 .na
 .Ht ipipe-shell-command 2 ,
+.Ht ipipe-find-file 2 ,
 .Ht goto-alpha-mark 2 ,
 .Ht $result 5 ,
 .Ht $buffer-input 5 ,

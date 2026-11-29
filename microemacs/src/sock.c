@@ -1633,7 +1633,12 @@ meSockConnectTimer(void)
     if(nxt != 0)
     {
         now = meTimeOffsetNow();
-        timerSet(SOCKET_TIMER_ID,-1,(nxt > now) ? (meInt) (nxt-now):0);
+        if(nxt < now+TIMER_MIN)
+            nxt = now+TIMER_MIN;
+        /* called after every load step, an alarm already due by nxt, or fired and not yet handled, must stand or a load
+         * stepped more often than TIMER_MIN would push it back for ever */
+        if(!isTimerExpired(SOCKET_TIMER_ID) && (!isTimerSet(SOCKET_TIMER_ID) || (meTimerTime[SOCKET_TIMER_ID] > nxt)))
+            timerSet(SOCKET_TIMER_ID,0,(meInt) (nxt-now));
     }
 }
 

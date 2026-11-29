@@ -408,19 +408,29 @@ define-macro httest-raw
   !endif
 !emacro
 
-; httest-ipipe-copy - a $buffer-ipipe which appends the new text between the i and I marks to *httest-copy*
+; httest-ipipe-copy - a $buffer-ipipe which appends the new text between the i and I marks to *httest-copy*. end-of-buffer is
+; past the last line, so when the last call ended mid-line (.mid) the text continues that line, a line end yanked there leaves
+; an empty line which is removed. .texts counts the calls with text
 0 define-macro httest-ipipe-copy
   goto-alpha-mark "i"
+  set-variable #l2 &spr "%s:%s" $window-line $window-col
   set-mark
   goto-alpha-mark "I"
   copy-region
+  set-variable #l1 $window-col
+  !iif &not &seq #l2 &spr "%s:%s" $window-line $window-col  set-variable .texts &add .texts 1
   set-variable #l0 $buffer-bname
   find-buffer "*httest-copy*"
   end-of-buffer
+  !iif .mid  backward-char
   yank
+  !iif &and .mid &equ #l1 0  forward-delete-char
+  set-variable .mid &not &equ #l1 0
   find-buffer #l0
   @# httest-ipipe-cb
 !emacro
+set-variable .httest-ipipe-copy.mid 0
+set-variable .httest-ipipe-copy.texts 0
 
 0 define-macro httest-iwait-timeout
   set-variable .httest-iwait.timedout 1
@@ -653,6 +663,8 @@ define-macro httest-ipipe
   !force 0 delete-buffer #l1
   ; the i and I marks hold each call's new text
   !force 0 delete-buffer "*httest-copy*"
+  set-variable .httest-ipipe-copy.mid 0
+  set-variable .httest-ipipe-copy.texts 0
   set-variable .httest-load.calls 0
   set-variable .httest-load.ended 0
   set-variable .httest-load.want 1
@@ -668,7 +680,8 @@ define-macro httest-ipipe
   1 buffer-mode "lf"
   !force 0 write-buffer &cat %httest-tmp "/copy.out"
   shell-command &spr "cmp -s %s/async.out %s/copy.out" %httest-tmp %httest-tmp
-  httest-check "ipipe marks" &and &and &equ $result 0 &gre .httest-load.calls 5 &not .httest-iwait.timedout &spr "cmp %s calls %s timed out %s" $result .httest-load.calls .httest-iwait.timedout
+  ; the held text is flushed while the body trickles in, so many calls add text
+  httest-check "ipipe marks" &and &and &equ $result 0 &gre .httest-ipipe-copy.texts 5 &not .httest-iwait.timedout &spr "cmp %s calls %s with text %s timed out %s" $result .httest-load.calls .httest-ipipe-copy.texts .httest-iwait.timedout
   !force 0 delete-buffer .httest-load.fbname
   !force 0 delete-buffer "*httest-copy*"
   ; a buffer shown while it loads keeps the cursor at the top

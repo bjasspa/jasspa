@@ -30,6 +30,13 @@ timeout is infinite.
 Note that a socket connection may terminate for other reasons, such as the server closing the socket after a defined
 period of inactivity. If the variable is set to less than or equal to zero the timeout is infinite, i.e. \*(mS will
 hang until a response is received.
+.PP
+For a URL loaded by
+.Ht ipipe-find-file 2
+\fB%sock-recv-timeout\fR only applies to the wait for the response header, once the body arrives the load waits as
+long as the server takes,
+.Ht ipipe-kill 2
+stops it.
 .SH NOTES
 These variables must be set before the first URL, FTP or HTTP, is loaded, after which a value change to them is ignored.
 .SH "SEE ALSO"
@@ -38,6 +45,7 @@ These variables must be set before the first URL, FTP or HTTP, is loaded, after 
 .Ht %http-cookies 5 ,
 .Ht %http-post-file 5 ,
 .Ht find-file 2 ,
+.Ht ipipe-find-file 2 ,
 .Ht ftp 3 .
 .ad
 .FH
