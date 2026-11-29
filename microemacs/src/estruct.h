@@ -848,7 +848,7 @@ typedef struct  meBuffer {
     meUByte            encoding;                /* file encoding, meENCODING_*  */
 #endif
 #if MEOPT_IPIPES
-    meUByte            ipipeFlags;              /* ipipe creation flags         */
+    meUShort           ipipeFlags;              /* ipipe creation flags and state */
 #endif
     meUByte            modeLineFlags;           /* buffer mode-line flags       */
 #if MEOPT_HILIGHT
@@ -1292,6 +1292,14 @@ typedef struct meFrame
 #define meBUFFER_IPIPE_WRAP   0x08
 #define meBUFFER_IPIPE_UTF8   0x10
 #define meBUFFER_IPIPE_COLOR  0x20
+#define meBUFFER_IPIPE_URL    0x40              /* created by ipipe-find-file, the stages follow */
+#define meBUFFER_IPIPE_CONN   0x100             /* connected, TCP and TLS */
+#define meBUFFER_IPIPE_SENT   0x200             /* request sent */
+#define meBUFFER_IPIPE_HEAD   0x400             /* response header read, HTTP status known */
+#define meBUFFER_IPIPE_BODY   0x800             /* first body byte read */
+#define meBUFFER_IPIPE_DONE   0x1000            /* complete */
+#define meBUFFER_IPIPE_FAIL   0x2000            /* failed */
+#define meBUFFER_IPIPE_STAGES 0x3f00
 
 /* The following is structure required for unix ipipes */
 
@@ -1374,7 +1382,16 @@ typedef struct meIPipe {
     meUByte            utfPendLen;
     meUByte            utfPend[3];/* the start of a UTF-8 char for the next read */
 #endif
+#if MEOPT_SOCKET
+    struct meUrlLoad  *url;       /* an ipipe-find-file load, pid is 0 and there is no process */
+#endif
 } meIPipe;
+
+#if MEOPT_SOCKET
+#define meIPipeIsUrl(ip) ((ip)->url != NULL)
+#else
+#define meIPipeIsUrl(ip) 0
+#endif
 
 #endif
 
@@ -1581,8 +1598,10 @@ struct s_DragAndDrop
 
 #ifdef _WIN32
 #define meSOCKET   SOCKET
+#define meBadSocket INVALID_SOCKET
 #else
 #define meSOCKET   int
+#define meBadSocket -1
 #endif
 
 #define meSOCK_BUFF_SIZE 2048
@@ -1599,6 +1618,7 @@ struct s_DragAndDrop
 #define meSOCKOPT_SHOW_PROGRESS 0x0080
 #define meSOCKOPT_IGN_CRT_ERR   0x0100
 #define meSOCKOPT_REDIR_HALT    0x0200
+#define meSOCKOPT_ASYNC         0x0400          /* an ipipe-find-file load, messages only go to the console */
 #define meSOCKOPT_CLOSE         0x1000
 
 #define meSOCKFLG_USE_SSL       0x0001
@@ -1668,6 +1688,7 @@ typedef struct meCookie {
 #define meIOFLAG_NEWFILE 0x0800
 #define meIOFLAG_ERROR   0x1000
 #define meIOFLAG_CHUNK   0x2000                 /* an async load, decoded a chunk at a time, see ffReadChunk */
+#define meIOFLAG_OPEN    0x4000                 /* a read or write is open, ffbuf and the read globals are in use */
 
 #ifdef _WIN32
 #define meBadFile          INVALID_HANDLE_VALUE

@@ -66,7 +66,6 @@
 #endif
 
 #ifdef _WIN32
-#define meBadSocket        INVALID_SOCKET
 #define meSockLibGetFunc   GetProcAddress
 #define meSockGetError()   ((int) GetLastError())
 #define meSocketGetError() ((int) WSAGetLastError())
@@ -94,7 +93,6 @@
 #include <netdb.h>
 #include <arpa/inet.h>
 #include <sys/un.h>
-#define meBadSocket        -1
 #define meSockLibGetFunc   dlsym
 #define meSockGetError()   ((int) (errno))
 #define meSocketGetError() ((int) (errno))
@@ -1351,8 +1349,9 @@ meSockDeadline(meInt want)
     return (to > 0) ? meTimeOffsetNow()+to:0;
 }
 
-/* Waits until deadline (0 for no limit) for sck to be readable, or writable if wr. Returns 1 when ready, 0 on timeout, -1 on
- * error. A failed connect is only reported in the except set on Windows, on UNIX that is out of band data so is not used. */
+/* Waits until deadline (0 for no limit, -1 to poll) for sck to be readable, or writable if wr. Returns 1 when ready, 0 on
+ * timeout, -1 on error. A failed connect is only reported in the except set on Windows, on UNIX that is out of band data so is
+ * not used. */
 static int
 meSockWait(meSOCKET sck, int wr, meTime deadline)
 {
@@ -1374,6 +1373,11 @@ meSockWait(meSOCKET sck, int wr, meTime deadline)
             tv.tv_usec = (long) (((deadline-now)%1000)*1000);
             tvp = &tv;
         }
+        else if(deadline < 0)
+        {
+            tv.tv_sec = tv.tv_usec = 0;
+            tvp = &tv;
+        }
         FD_ZERO(&fds);
         FD_SET(sck,&fds);
 #ifdef _WIN32
@@ -1388,6 +1392,8 @@ meSockWait(meSOCKET sck, int wr, meTime deadline)
             return 1;
         if((ret < 0) && !meSocketInterrupted(meSocketGetError()))
             return -1;
+        if((ret == 0) && (deadline < 0))
+            return 0;
     }
 }
 
@@ -1605,18 +1611,23 @@ meSockLogConnect(meIo *io, const char *what, const char *extra)
     ffSUrlLogger(io,meSOCKOPT_LOG_STATUS,buff);
 }
 
-static void
+/* Sets the socket timer for the first pooled connection to expire or ipipe-find-file deadline */
+void
 meSockConnectTimer(void)
 {
     meConnect *cn;
     meTime now, nxt;
     
-    if((cn = meSockPool) != NULL)
+#if MEOPT_IPIPES
+    nxt = ffUrlIpipeNext();
+#else
+    nxt = 0;
+#endif
+    for(cn=meSockPool ; cn != NULL ; cn=cn->next)
+        if((nxt == 0) || (cn->expire < nxt))
+            nxt = cn->expire;
+    if(nxt != 0)
     {
-        nxt = cn->expire;
-        while((cn = cn->next) != NULL)
-            if(cn->expire < nxt)
-                nxt = cn->expire;
         now = meTimeOffsetNow();
         timerSet(SOCKET_TIMER_ID,-1,(nxt > now) ? (meInt) (nxt-now):0);
     }
@@ -4129,7 +4140,7 @@ meSockBodyFail(meIo *io, meUByte *buff, meInt ll, meInt ret, int err)
 
 /* Reads up to sz bytes of body data to buff+offs without waiting. Returns the count, 0 at the end, a meSOCKRET_WANT_* or -1 on a
  * failure, which closes the connection. A block holding only chunk framing is decoded and the next read tried. */
-static meInt
+meInt
 meSockBodyRead(meIo *io, int sz, meUByte *buff, int offs, int *err)
 {
     meConnect *cn=io->conn;
@@ -4217,6 +4228,16 @@ meSockBodyRead(meIo *io, int sz, meUByte *buff, int offs, int *err)
         }
     }
     return meSockBodyFail(io,buff,ll,ret,*err);
+}
+
+/* Returns 1 if the wait for want on io's connection is over without waiting. The async driver checks this when a wait times out
+ * as the data may have come in time but not been serviced while ME was busy. A WANT is only returned once any buffered data has
+ * been read, so only the socket needs checking */
+int
+meSockReady(meIo *io, int want)
+{
+    meConnect *cn=io->conn;
+    return ((cn != NULL) && (cn->sck != meBadSocket) && (meSockWait(cn->sck,(want == meSOCKRET_WANT_WRITE),-1) > 0));
 }
 
 /* The sync body read, waits on a non-blocking connection. A blocking one (ftp, dict) would block only on its SO_RCVTIMEO, an

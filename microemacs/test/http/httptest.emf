@@ -294,6 +294,10 @@ define-macro httest-tls
   httest-run "tls 40KB header" &cat #l9 "headers.php?len=40000" "headers ok" "200" "" "" "" "" ""
   httest-run "tls form data" &cat #l9 "echo.php" "|method: POST|value hello|" "200" "" "" "" "" "a=1&b=hello"
   httest-run "tls post file 1m" &cat #l9 "echo.php" "raw body: 1048576 bytes, md5 ac36225e52ba96a8c30778a7fab1e972" "200" "" "" "" %httest-u1m ""
+  httest-irun "tls ipipe small" &cat #l9 "small.php" "small page ok" "200"
+  httest-irun "tls ipipe chunked" &cat #l9 "lines.php?n=20000" "|0019999 abc|END 20000 lines|" "200"
+  httest-irun "tls ipipe 64 byte chunks" &cat #l9 "lines.php?n=2000&flush=1" "|0001999 abc|END 2000 lines|" "200"
+  httest-isame "tls ipipe same chunked" &cat #l9 "lines.php?n=20000" "&s=1"
   set-variable %httest-form &spr "|tpurpose=x|ffile=%s|" %httest-u1m
   httest-run "tls form file 1m" &cat #l9 "echo.php" "|value x|file file: name upload-1m.bin, size 1048576, error 0, md5 ac36225e52ba96a8c30778a7fab1e972|" "200" "" "" "" "" ""
   set-variable %httest-form ""
@@ -339,6 +343,15 @@ define-macro httest-timeout
   httest-run "body timeout" "http://localhost/metest/slow.php?beats=4&interval=3000" "" "-10" "Timed out waiting to read after 2s" "" "" "" ""
   httest-run "heartbeat within timeout" "http://localhost/metest/slow.php?beats=4&interval=1000" "slow page ok" "200" "" "" "" "" ""
   httest-run "raw hold" "http://127.0.0.1:8080/hold?s=4" "" "-8" "Timed out waiting to read after 2s" "" "" "" ""
+  ; ipipe-find-file waits are timed by the socket timer
+  httest-irun "ipipe connect timeout" "http://10.255.255.1/" "" "-3"
+  httest-irun "ipipe header timeout" "http://localhost/metest/slow.php?before=5" "" "-8"
+  httest-irun "ipipe body silent past timeout" "http://localhost/metest/slow.php?beats=4&interval=3000" "slow page ok" "200"
+  httest-irun "ipipe heartbeat within timeout" "http://localhost/metest/slow.php?beats=4&interval=1000" "slow page ok" "200"
+  httest-irun "ipipe raw hold" "http://127.0.0.1:8080/hold?s=4" "" "-8"
+  ; the connect completes in time while ME is busy past its deadline, the timer must see the socket ready
+  set-variable .httest-load.busy "http://localhost/metest/slow.php?beats=3&interval=900"
+  httest-irun "ipipe ready while busy" "http://127.0.0.1:8080/hold?s=1" "hold page ok" "200"
 !emacro
 
 define-macro httest-raw
@@ -377,6 +390,306 @@ define-macro httest-raw
   httest-run "raw no retry with form data, first" &cat #l9 "drop" "request 1 on this connection" "200" "" "" "" "" ""
   httest-run "raw no retry with form data, second" &cat #l9 "drop" "" "-8" "Reusing" "Reconnecting" "" "" "a=1"
   set-variable %http-flags "c"
+!emacro
+
+; httest-ipipe-cb - the $buffer-ipipe of ipipe-find-file loads, records the calls in httest-load
+0 define-macro httest-ipipe-cb
+  set-variable .httest-load.calls &add .httest-load.calls 1
+  !if @#
+    !iif .httest-load.ended  set-variable .httest-load.order "a call after the last"
+  !else
+    !iif .httest-load.ended  set-variable .httest-load.order "two last calls"
+    !iif &equ .httest-load.calls 1  set-variable .httest-load.order "no first call"
+    set-variable .httest-load.ended &add .httest-load.ended 1
+    set-variable .httest-load.result $result
+    set-variable .httest-load.flags $buffer-ipipe-flags
+    set-variable .httest-load.fbname $buffer-bname
+    !iif &not &les .httest-load.ended .httest-load.want  set-variable .httest-iwait.wait 0
+  !endif
+!emacro
+
+; httest-ipipe-copy - a $buffer-ipipe which appends the new text between the i and I marks to *httest-copy*
+0 define-macro httest-ipipe-copy
+  goto-alpha-mark "i"
+  set-mark
+  goto-alpha-mark "I"
+  copy-region
+  set-variable #l0 $buffer-bname
+  find-buffer "*httest-copy*"
+  end-of-buffer
+  yank
+  find-buffer #l0
+  @# httest-ipipe-cb
+!emacro
+
+0 define-macro httest-iwait-timeout
+  set-variable .httest-iwait.timedout 1
+  set-variable .httest-iwait.wait 0
+!emacro
+
+; httest-iwait - waits for .httest-load.want last calls, up to 30 seconds
+0 define-macro httest-iwait
+  set-variable .timedout 0
+  !if &les .httest-load.ended .httest-load.want
+    set-variable .wait 1
+    30000 create-callback httest-iwait-timeout
+    0 command-wait
+    -1 create-callback httest-iwait-timeout
+  !endif
+!emacro
+
+; httest-start "url" ["func"] - starts ipipe-find-file of url, sets .status and .cresult, the command's $status and $result, and
+; .bname, func is the $buffer-ipipe (httest-ipipe-cb)
+0 define-macro httest-start
+  find-buffer "*scratch*"
+  set-variable $result ""
+  set-variable #l0 &cond &seq @2 "" "httest-ipipe-cb" @2
+  !force 0x80 ipipe-find-file @1 #l0
+  set-variable .httest-load.status $status
+  set-variable .httest-load.cresult $result
+  set-variable .httest-load.bname $buffer-bname
+  set-variable .httest-load.pipe &bmod "pipe"
+  find-buffer "*scratch*"
+!emacro
+
+; httest-load "url" - loads url with ipipe-find-file and waits for the last $buffer-ipipe call. If .busy is set it is loaded
+; with find-file first, keeping ME busy, and cleared
+0 define-macro httest-load
+  set-variable .calls 0
+  set-variable .ended 0
+  set-variable .want 1
+  set-variable .order ""
+  set-variable .result ""
+  set-variable .flags 0
+  httest-start @1 ""
+  set-variable .fbname .bname
+  !if &not &seq .busy ""
+    !force find-file .busy
+    !iif &not &seq $buffer-bname "*scratch*"  !force 0 delete-buffer $buffer-bname
+    find-buffer "*scratch*"
+    set-variable .busy ""
+  !endif
+  httest-iwait
+!emacro
+set-variable .httest-load.busy ""
+
+; httest-irun "name" "url" "text" "result" - an ipipe-find-file load, the result as httest-run's
+0 define-macro httest-irun
+  set-variable .name @1
+  set-variable .text @3
+  set-variable .res @4
+  !force 0 delete-buffer "*http-console*"
+  httest-load @2
+  set-variable #l1 .httest-load.result
+  set-variable #l4 ""
+  !if .httest-iwait.timedout
+    set-variable #l4 "timed out"
+  !elif &not &seq .httest-load.order ""
+    set-variable #l4 .httest-load.order
+  !elif &not &seq .res #l1
+    set-variable #l4 &spr "$result %s not %s" #l1 .res
+  !elif &seq &lef .res 1 "-"
+    !if &not &band .httest-load.flags 0x2000
+      set-variable #l4 &spr "flags 0x%x not failed" .httest-load.flags
+    !endif
+  !elif &not &equ &band .httest-load.flags 0x3f41 0x1f41
+    set-variable #l4 &spr "flags 0x%x" .httest-load.flags
+  !elif &not .httest-load.status
+    set-variable #l4 "ipipe-find-file failed"
+  !elif &not .httest-load.pipe
+    set-variable #l4 "not loading after the command"
+  !endif
+  !if &and &seq #l4 "" &not &seq .text ""
+    find-buffer .httest-load.fbname
+    !iif &bmod "pipe"  set-variable #l4 "still in pipe mode"
+    httest-find .text
+    !iif &not &seq .httest-find.miss ""  set-variable #l4 &cat "no text: " .httest-find.miss
+  !endif
+  httest-report .name #l4
+  !iif &or &not &seq #l4 "" &seq %httest-verbose "1"  httest-dump
+  !iif &not &seq .httest-load.fbname "*scratch*"  !force 0 delete-buffer .httest-load.fbname
+  find-buffer "*scratch*"
+!emacro
+
+; httest-isame "name" "url" "suffix" - loads url with find-file and url with suffix, a query to make it another buffer, with
+; ipipe-find-file, both must save the same bytes and have the same line count, line ends, encoding and file hook
+0 define-macro httest-isame
+  set-variable #l4 ""
+  find-buffer "*scratch*"
+  !force find-file @2
+  set-variable #l0 $buffer-bname
+  end-of-buffer
+  set-variable #l2 &spr "%s %s %s %s %s" $window-line &bmod "cr" &bmod "lf" $buffer-encoding $buffer-fhook
+  ; a local name is relative to the buffer's URL, file: makes it local
+  -1 buffer-mode "view"
+  !force 0 write-buffer &cat "file:" &cat %httest-tmp "/sync.out"
+  !iif &not $status  set-variable #l4 "find-file buffer write failed"
+  httest-load &cat @2 @3
+  !if &not &seq #l4 ""
+  !elif .httest-iwait.timedout
+    set-variable #l4 "timed out"
+  !elif &not &equ &band .httest-load.flags 0x3000 0x1000
+    set-variable #l4 &spr "flags 0x%x" .httest-load.flags
+  !else
+    find-buffer .httest-load.fbname
+    end-of-buffer
+    set-variable #l3 &spr "%s %s %s %s %s" $window-line &bmod "cr" &bmod "lf" $buffer-encoding $buffer-fhook
+    -1 buffer-mode "view"
+    !force 0 write-buffer &cat "file:" &cat %httest-tmp "/async.out"
+    !if &not $status
+      set-variable #l4 "ipipe-find-file buffer write failed"
+    !elif &not &seq #l2 #l3
+      set-variable #l4 &spr "find-file '%s', ipipe-find-file '%s'" #l2 #l3
+    !else
+      shell-command &spr "cmp -s %s/sync.out %s/async.out" %httest-tmp %httest-tmp
+      !iif &not &equ $result 0  set-variable #l4 "the saved bytes differ"
+    !endif
+  !endif
+  httest-report @1 #l4
+  !iif &not &seq #l4 ""  httest-dump
+  !force 0 delete-buffer #l0
+  !force 0 delete-buffer .httest-load.fbname
+  find-buffer "*scratch*"
+!emacro
+
+define-macro httest-ipipe
+  set-variable #l9 "http://localhost/metest/"
+  set-variable #l8 "http://127.0.0.1:8080/"
+  httest-irun "ipipe small" &cat #l9 "small.php" "small page ok" "200"
+  httest-irun "ipipe chunked" &cat #l9 "lines.php?n=20000" "|0000001 abc|0019999 abc|END 20000 lines|" "200"
+  httest-irun "ipipe content-length" &cat #l9 "lines.php?n=20000&mode=length" "|0019999 abc|END 20000 lines|" "200"
+  httest-irun "ipipe read to close" &cat #l9 "lines.php?n=20000&mode=close" "END 20000 lines" "200"
+  httest-irun "ipipe 64 byte chunks" &cat #l9 "lines.php?n=2000&flush=1" "|0001999 abc|END 2000 lines|" "200"
+  httest-irun "ipipe slow" &cat #l9 "lines.php?n=20&flush=2&delay=50" "|0000001 abc|0000019 abc|END 20 lines|" "200"
+  httest-irun "ipipe redirects" &cat #l9 "redirect.php?type=abs" "redirect chain done" "200"
+  httest-check "ipipe redirect renames" &seq .httest-load.fbname "redirect.php?n=0&type=abs&code=302&body=1" &cat "buffer " .httest-load.fbname
+  httest-irun "ipipe too many redirects" &cat #l9 "redirect.php?n=6" "" "-9"
+  httest-irun "ipipe 404" &cat #l9 "status.php?code=404" "" "404"
+  httest-irun "ipipe 500" &cat #l9 "status.php?code=500" "" "500"
+  httest-irun "ipipe unknown host" "http://no-such-host.invalid/x" "" "-2"
+  httest-check "ipipe unknown host command" &and &not .httest-load.status &seq .httest-load.cresult "-2" &spr "status %s result %s" .httest-load.status .httest-load.cresult
+  httest-irun "ipipe refused" "http://127.0.0.1:8099/x" "" "-3"
+  httest-irun "ipipe raw keep-alive" #l8 "raw server ok" "200"
+  httest-irun "ipipe raw trickle" &cat #l8 "trickle?n=20" "|0000019 abc|END 20 lines|" "200"
+  httest-irun "ipipe raw split chunk lines" &cat #l8 "split?n=40" "|0000039 abc|END 40 lines|" "200"
+  httest-irun "ipipe raw chunk extensions" &cat #l8 "ext?n=200" "|0000199 abc|END 200 lines|" "200"
+  httest-irun "ipipe raw trailer" &cat #l8 "trailer?n=20" "END 20 lines" "200"
+  httest-irun "ipipe raw 100 continue" &cat #l8 "continue" "continue page ok" "200"
+  httest-irun "ipipe raw bare lf chunks" &cat #l8 "lfchunks?n=200" "|0000199 abc|END 200 lines|" "200"
+  httest-irun "ipipe raw http/1.0" &cat #l8 "http10?n=20000" "END 20000 lines" "200"
+  httest-irun "ipipe raw bad chunk" &cat #l8 "badchunk" "" "-10"
+  httest-irun "ipipe raw short body" &cat #l8 "short" "" "-10"
+  ; a failure keeps what was read
+  httest-load &cat #l8 "short"
+  find-buffer .httest-load.bname
+  end-of-buffer
+  httest-check "ipipe raw short body kept" &equ $window-line 2 &spr "line %s" $window-line
+  !force 0 delete-buffer .httest-load.bname
+  set-variable %http-cookies ""
+  httest-irun "ipipe cookie first" &cat #l9 "cookie.php" "received: (none)" "200"
+  httest-irun "ipipe cookie second" &cat #l9 "cookie.php?a=1" "received: count=1" "200"
+  httest-check "ipipe cookie variable" &seq %http-cookies "count=2" &cat "%http-cookies is " %http-cookies
+  unset-variable %http-cookies
+  set-variable %http-post-form "|tname=value|"
+  httest-irun "ipipe post form" &cat #l9 "echo.php" "|method: POST|value value|" "200"
+  set-variable %http-post-form ""
+  ; the command returns at once, the load continues
+  set-variable .httest-load.calls 0
+  set-variable .httest-load.ended 0
+  set-variable .httest-load.want 1
+  set-variable .httest-load.order ""
+  httest-start &cat #l9 "lines.php?n=10&flush=1&delay=100" ""
+  set-variable #l1 .httest-load.ended
+  httest-iwait
+  httest-check "ipipe does not block" &and &not #l1 &equ .httest-load.ended 1 &spr "ended %s then %s" #l1 .httest-load.ended
+  !force 0 delete-buffer .httest-load.bname
+  ; several at once
+  set-variable .httest-load.calls 0
+  set-variable .httest-load.ended 0
+  set-variable .httest-load.want 4
+  set-variable .httest-load.order ""
+  httest-start &cat #l9 "lines.php?n=40&flush=4&delay=50" ""
+  set-variable #l1 .httest-load.bname
+  httest-start &cat #l8 "trickle?n=20" ""
+  set-variable #l2 .httest-load.bname
+  httest-start &cat #l9 "lines.php?n=20000" ""
+  set-variable #l3 .httest-load.bname
+  httest-start &cat #l8 "split?n=20" ""
+  set-variable #l4 .httest-load.bname
+  httest-iwait
+  set-variable #l5 ""
+  !iif .httest-iwait.timedout  set-variable #l5 "timed out"
+  set-variable #l0 0
+  !while &les &inc #l0 1 5
+    find-buffer &ind &cat "#l" #l0
+    httest-find "END"
+    !iif &not &seq .httest-find.miss ""  set-variable #l5 &cat "incomplete " $buffer-bname
+    !force 0 delete-buffer $buffer-bname
+  !done
+  httest-check "ipipe four at once" &seq #l5 "" #l5
+  ; ipipe-kill
+  set-variable .httest-load.calls 0
+  set-variable .httest-load.ended 0
+  set-variable .httest-load.want 1
+  set-variable .httest-load.order ""
+  httest-start &cat #l8 "hold?s=3" ""
+  find-buffer .httest-load.bname
+  ipipe-kill
+  httest-iwait
+  httest-check "ipipe kill" &and &seq .httest-load.result "-1009" &band .httest-load.flags 0x2000 &spr "result %s flags 0x%x" .httest-load.result .httest-load.flags
+  httest-check "ipipe kill keeps buffer" &seq $buffer-bname .httest-load.bname $buffer-bname
+  !force 0 delete-buffer .httest-load.bname
+  ; a second ipipe-find-file of a loading url switches to it
+  set-variable .httest-load.calls 0
+  set-variable .httest-load.ended 0
+  set-variable .httest-load.want 1
+  set-variable .httest-load.order ""
+  httest-start &cat #l9 "lines.php?n=10&flush=1&delay=100" ""
+  set-variable #l1 .httest-load.bname
+  set-variable #l2 .httest-load.calls
+  httest-start &cat #l9 "lines.php?n=10&flush=1&delay=100" ""
+  httest-check "ipipe again switches" &and &seq #l1 .httest-load.bname &equ .httest-load.calls #l2 &spr "%s %s calls %s %s" #l1 .httest-load.bname #l2 .httest-load.calls
+  httest-iwait
+  !force 0 delete-buffer #l1
+  ; the i and I marks hold each call's new text
+  !force 0 delete-buffer "*httest-copy*"
+  set-variable .httest-load.calls 0
+  set-variable .httest-load.ended 0
+  set-variable .httest-load.want 1
+  set-variable .httest-load.order ""
+  httest-start &cat #l8 "trickle?n=30" "httest-ipipe-copy"
+  httest-iwait
+  find-buffer .httest-load.fbname
+  -1 buffer-mode "view"
+  !force 0 write-buffer &cat "file:" &cat %httest-tmp "/async.out"
+  find-buffer "*httest-copy*"
+  !force 0 write-buffer &cat %httest-tmp "/copy.out"
+  shell-command &spr "cmp -s %s/async.out %s/copy.out" %httest-tmp %httest-tmp
+  httest-check "ipipe marks" &and &and &equ $result 0 &gre .httest-load.calls 5 &not .httest-iwait.timedout &spr "cmp %s calls %s timed out %s" $result .httest-load.calls .httest-iwait.timedout
+  !force 0 delete-buffer .httest-load.fbname
+  !force 0 delete-buffer "*httest-copy*"
+  ; a buffer shown while it loads keeps the cursor at the top
+  set-variable .httest-load.calls 0
+  set-variable .httest-load.ended 0
+  set-variable .httest-load.want 1
+  set-variable .httest-load.order ""
+  find-buffer "*scratch*"
+  !force 0x80 ipipe-find-file &cat #l9 "lines.php?n=30&flush=3&delay=30" "httest-ipipe-cb"
+  set-variable #l1 $buffer-bname
+  httest-iwait
+  httest-check "ipipe cursor at the top" &and &seq $buffer-bname #l1 &equ $window-line 1 &spr "%s line %s" $buffer-bname $window-line
+  !force 0 delete-buffer #l1
+  ; killing the buffer while loading
+  httest-start &cat #l8 "hold?s=2" ""
+  !force 0 delete-buffer .httest-load.bname
+  httest-irun "ipipe after buffer killed" &cat #l9 "small.php" "small page ok" "200"
+  ; the same as find-file
+  httest-isame "ipipe same chunked" &cat #l9 "lines.php?n=20000" "&s=1"
+  httest-isame "ipipe same 64 byte chunks" &cat #l9 "lines.php?n=3000&flush=1" "&s=1"
+  httest-isame "ipipe same headers page" &cat #l9 "headers.php" "?s=1"
+  httest-isame "ipipe same raw trickle" &cat #l8 "trickle?n=30" "&s=1"
+  httest-isame "ipipe same raw split" &cat #l8 "split?n=30" "&s=1"
+  httest-isame "ipipe same raw http/1.0" &cat #l8 "http10?n=20000" "&s=1"
 !emacro
 
 define-macro start-up

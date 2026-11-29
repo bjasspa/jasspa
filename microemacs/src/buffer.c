@@ -187,6 +187,37 @@ checkExtent(meUByte *filename, int len, meUByte *sptr)
  * GNU Emacs. There are so many files in Linux with these attributes
  * we may as well use them.
  */
+#if MEOPT_IPIPES && MEOPT_SOCKET
+/* Returns true when an ipipe-find-file buffer has enough lines for setBufferContext: the first non-blank line and the most
+ * lines a magic string is matched over, all complete, a last line with no line end may continue */
+int
+setBufferContextReady(meBuffer *bp)
+{
+    meLine *lp, *elp=bp->baseLine;
+    meUByte *pp, cc;
+    int ii, nn=1;
+    
+    if(!(bp->intFlag & BIFFILE) || meModeTest(bp->mode,MDBINARY) || meModeTest(bp->mode,MDRBIN) || (fileCidCount == 0))
+        return 1;
+    for(ii=0 ; ii<fileCidCount ; ii++)
+        if((fileCidFlags[ii] & 0x000ff) > nn)
+            nn = fileCidFlags[ii] & 0x000ff;
+    if(((lp = meLineGetPrev(elp)) != elp) && (lp->flag & meLINE_NOEOL))
+        elp = lp;
+    for(lp=meLineGetNext(bp->baseLine) ; lp != elp ; lp=meLineGetNext(lp))
+    {
+        pp = lp->text;
+        while(((cc = *pp++) != '\0') && isSpace(cc))
+            ;
+        if(cc != '\0')
+            break;
+    }
+    for( ; (lp != elp) && (nn > 0) ; lp=meLineGetNext(lp))
+        nn--;
+    return (nn == 0);
+}
+#endif
+
 void
 setBufferContext(meBuffer *bp)
 {

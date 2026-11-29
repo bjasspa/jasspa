@@ -556,6 +556,9 @@ ffUrlGetInfo(meIo *io, meUByte **host, meUByte **port, meUByte **user, meUByte *
         if(*pass == NULL)
         {
             meUByte buff[meSBUF_SIZE_MAX];
+            /* an ipipe-find-file load cannot prompt once running, e.g. on a redirect */
+            if(io->urlOpts & meSOCKOPT_ASYNC)
+                return meFALSE;
             /* Always get the password from the user even when running a macro.
              * This is important for &stat which may trigger a password request */
             meStrcpy(buff,*user);
@@ -592,7 +595,7 @@ ffSUrlLogger(meIo *io, meUByte type,meUByte *txt)
 {
     if(io->urlBp != NULL)
         ffUrlConsoleAddText(io,txt,0);
-    if((type <= meSOCKOPT_LOG_ERROR) && ((io->urlOpts & meSOCKOPT_SHOW_STATUS) || (type == meSOCKOPT_LOG_ERROR)))
+    if((type <= meSOCKOPT_LOG_ERROR) && !(io->urlOpts & meSOCKOPT_ASYNC) && ((io->urlOpts & meSOCKOPT_SHOW_STATUS) || (type == meSOCKOPT_LOG_ERROR)))
         mlwrite((type == meSOCKOPT_LOG_ERROR) ? (MWABORT|MWPAUSE):MWCURSOR,(meUByte *) "[%s]",txt);
 }
 
@@ -854,6 +857,57 @@ ffFtpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
     return (rwflag & meRWFLAG_WRITE) ? -3:-2;
 }
 
+/* Splits an http url into urlBuff, setting the host, port, user and password, NULL if not given, and ups the start of a
+ * password in url. Returns the path in url or NULL if there is no '/' after the host */
+static meUByte *
+ffHttpUrlSplit(meUByte *url, meUByte *urlBuff, meUShort flags, meUByte **hstp, meUByte **prtp, meUByte **usrp, meUByte **pswp,
+               meUByte **upsp)
+{
+    meUByte *hst, *prt, *usr, *psw, *ups=NULL, *fl, *dd, cc;
+    
+    fl = url + ((flags & meSOCKFLG_USE_SSL) ? 8:7);
+    usr = psw = prt = NULL;
+    hst = dd = urlBuff;
+    while(((cc=*fl++) != '\0') && (cc != '/'))
+    {
+        if(cc == '@')
+        {
+            *dd++ = '\0';
+            if(usr != NULL)
+            {
+                /* already had an '@' which can't be part of URL so assume part of password or user name if no ':' encountered */
+                hst[-1] = '@';
+                if((psw == NULL) && ((psw = prt) != NULL))
+                    ups = fl-(dd-psw)-1;
+            }
+            else
+            {
+                usr = hst;
+                if((psw = prt) != NULL)
+                    ups = fl-(dd-psw)-1;
+            }
+            hst = dd;
+            prt = NULL;
+        }
+        else if((cc == ':') && (prt == NULL))
+        {
+            /* if prt != NULL then this is probably part of the password */
+            *dd++ = '\0';
+            prt = dd;
+        }
+        else
+            *dd++ = cc;
+    }
+    fl--;
+    *dd = '\0';
+    *hstp = hst;
+    *prtp = prt;
+    *usrp = usr;
+    *pswp = psw;
+    *upsp = ups;
+    return (cc == '\0') ? NULL:fl;
+}
+
 /* Works out where a redirect from url (fl its path, hst its host) to loc goes. Returns the new url, loc or in urlBuff, or NULL
  * with the error reported. A cookie is only sent to the same host and a redirect to the url itself is only followed once,
  * after a post */
@@ -931,59 +985,33 @@ ffHttpRedirect(meIo *io, meUInt rwflag, meUByte *url, meUByte *fl, meUByte *hst,
     return dd;
 }
 
+/* Returns url without the password at ups, put in buff, or url if there is none */
+static meUByte *
+ffHttpUrlName(meUByte *url, meUByte *ups, meUByte *buff)
+{
+    meInt ii;
+    if(ups == NULL)
+        return url;
+    ii = (meInt) (ups-url);
+    memcpy(buff,url,ii);
+    meStrcpy(buff+ii,meStrchr(ups,'@'));
+    return buff;
+}
+
 static int
 ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName,
                meUByte *postForm, meBuffer *bp)
 {
-    meUByte buff[meBUF_SOCK_SIZE_MAX], urlBuff[meBUF_SIZE_MAX], *hst, *prt, *usr, *psw, *ups=NULL, *fl, *dd, cc;
+    meUByte buff[meBUF_SOCK_SIZE_MAX], urlBuff[meBUF_SIZE_MAX], *hst, *prt, *usr, *psw, *ups, *fl, *dd;
     meUShort flags;
     meInt ii;
     
-    fl = url + 7;
-    flags = 0;
-    if(ffUrlTypeIsSecure(io->type))
-    {
-        flags |= meSOCKFLG_USE_SSL;
-        fl++;
-    }
-    usr = psw = prt = NULL;
-    hst = dd = urlBuff;
-    while(((cc=*fl++) != '\0') && (cc != '/'))
-    {
-        if(cc == '@')
-        {
-            *dd++ = '\0';
-            if(usr != NULL)
-            {
-                /* already had an '@' which can't be part of URL so assume part of password or user name if no ':' encountered */
-                hst[-1] = '@';
-                if((psw == NULL) && ((psw = prt) != NULL))
-                    ups = fl-(dd-psw)-1;
-            }
-            else
-            {
-                usr = hst;
-                if((psw = prt) != NULL)
-                    ups = fl-(dd-psw)-1;
-            }
-            hst = dd;
-            prt = NULL;
-        }
-        else if((cc == ':') && (prt == NULL))
-        {
-            /* if prt != NULL then this is probably part of the password */
-            *dd++ = '\0';
-            prt = dd;
-        }
-        else
-            *dd++ = cc;
-    }
-    fl--;
+    flags = (ffUrlTypeIsSecure(io->type)) ? meSOCKFLG_USE_SSL:0;
+    fl = ffHttpUrlSplit(url,urlBuff,flags,&hst,&prt,&usr,&psw,&ups);
     /* a failure sets $result to a meSOCKRES_* code, documented with find-file */
     meStrcpy(resultStr,meItoa(meSOCKRES_REQUEST));
-    if(cc == '\0')
+    if(fl == NULL)
         return mlwrite(MWABORT|MWPAUSE,(meUByte *)"[Invalid URL, missing '/' after host - %s]",url);
-    *dd = '\0';
     if((prt == NULL) || (prt[0] == '\0'))
     {
         ii = 0;
@@ -1016,13 +1044,7 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
     io->length = io->conn->urlLen;
     if(((rwflag & (meRWFLAG_READ|meRWFLAG_INSERT)) == meRWFLAG_READ) && (bp != NULL))
     {
-        if(ups != NULL)
-        {
-            ii = (meInt) (ups-url);
-            memcpy(buff,url,ii);
-            meStrcpy(buff+ii,meStrchr(ups,'@'));
-            url = buff;
-        }
+        url = ffHttpUrlName(url,ups,buff);
         if(fnamecmp(url,bp->fileName))
         {
             /* the original fname is freed in ffReadFile */
@@ -1080,6 +1102,39 @@ ffDictFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
     meStrcpy(resultStr,meItoa(ii));
     io->length = io->conn->urlLen;
     return meTRUE;
+}
+
+/* Gets the http request variables, the post data, file and form are taken and cleared so a redirect does not send them again,
+ * the caller frees them */
+static void
+ffHttpVars(meUByte **hdrp, meInt *s1lp, meUByte **s1p, meUByte **s2p, meUByte **s3p)
+{
+    meVariable *vp;
+    meUByte *s1, *s2, *s3, *hdr;
+    meInt s1l;
+    hdr = ((vp = getUsrLclCmdVarP((meUByte *)"http-header",usrVarList)) == NULL) ? NULL:vp->value;
+    if(((vp = getUsrLclCmdVarP((meUByte *)"http-post-data",usrVarList)) == NULL) || ((s1=vp->value) == NULL) || ((s1l=(meInt) meStrlen(s1)) == 0))
+    {
+        s1 = NULL;
+        s1l = 0;
+    }
+    else
+        /* clear the variable value now so the data does not get pushed again on a redirect */
+        vp->value = meStrdup((meUByte *)"");
+    if(((vp = getUsrLclCmdVarP((meUByte *)"http-post-file",usrVarList)) == NULL) || ((s2=vp->value) == NULL) || (*s2 == '\0'))
+        s2 = NULL;
+    else
+        /* clear the variable value now so the file does not get pushed again on a redirect */
+        vp->value = meStrdup((meUByte *)"");
+    if(((vp = getUsrLclCmdVarP((meUByte *)"http-post-form",usrVarList)) == NULL) || ((s3=vp->value) == NULL) || (*s3 == '\0'))
+        s3 = NULL;
+    else
+        vp->value = meStrdup((meUByte *)"");
+    *hdrp = hdr;
+    *s1lp = s1l;
+    *s1p = s1;
+    *s2p = s2;
+    *s3p = s3;
 }
 
 static void
@@ -1143,24 +1198,7 @@ ffUrlFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
         meVariable *vp;
         meUByte *s1, *s2, *s3, *cv, *hdr;
         meInt s1l;
-        hdr = ((vp = getUsrLclCmdVarP((meUByte *)"http-header",usrVarList)) == NULL) ? NULL:vp->value;
-        if(((vp = getUsrLclCmdVarP((meUByte *)"http-post-data",usrVarList)) == NULL) || ((s1=vp->value) == NULL) || ((s1l=(meInt) meStrlen(s1)) == 0))
-        {
-            s1 = NULL;
-            s1l = 0;
-        }
-        else
-            /* clear the variable value now so the data does not get pushed again on a redirect */
-            vp->value = meStrdup((meUByte *)"");
-        if(((vp = getUsrLclCmdVarP((meUByte *)"http-post-file",usrVarList)) == NULL) || ((s2=vp->value) == NULL) || (*s2 == '\0'))
-            s2 = NULL;
-        else
-            /* clear the variable value now so the file does not get pushed again on a redirect */
-            vp->value = meStrdup((meUByte *)"");
-        if(((vp = getUsrLclCmdVarP((meUByte *)"http-post-form",usrVarList)) == NULL) || ((s3=vp->value) == NULL) || (*s3 == '\0'))
-            s3 = NULL;
-        else
-            vp->value = meStrdup((meUByte *)"");
+        ffHttpVars(&hdr,&s1l,&s1,&s2,&s3);
         if(((vp = getUsrLclCmdVarP((meUByte *)"http-cookies",usrVarList)) == NULL) || ((cv=vp->value) == NULL))
             cookie = NULL;
         else
@@ -2522,6 +2560,7 @@ ffReadFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
 #endif
     ffremain = 0;
     ffread = 0;
+    io->flags |= meIOFLAG_OPEN;
     return meTRUE;
 }
 
@@ -2529,6 +2568,7 @@ ffReadFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
 void
 ffReadFileClose(meIo *io, meUInt flags)
 {
+    io->flags &= ~meIOFLAG_OPEN;
     /* Windows pipeCommand comes in as a pipe because the source file
      * has already been opened, but from now one treat it as a normal
      * file.
@@ -3199,6 +3239,638 @@ chunk_next:
         ffReadChunkFree(io);
     return (ss == meABORT) ? meABORT:nline;
 }
+
+#if MEOPT_IPIPES
+/* An ipipe-find-file load, an ipipe with no process: ffUrlIpipeStart makes the request, the event loop steps it when its socket
+ * is ready and the socket timer when a request wait times out or held data is due. Once the body flows a wait has no time limit,
+ * a long running server process may be silent for a while, ipipe-kill stops it. A step never prompts or pauses and a load is
+ * not stepped while a sync read or write is open, as both use ffbuf and the read globals */
+#define meURLST_REQUEST 1                       /* the request is running, want is what it waits for */
+#define meURLST_BODY    2                       /* reading the body */
+#define meURLST_END     3
+
+#define meURL_START     0                       /* the ways a load is stepped */
+#define meURL_READY     1
+#define meURL_TIMEOUT   2
+#define meURL_FLUSH     3
+
+#define meURL_READS     16                      /* body reads in a step before other loads get a turn */
+#define meURL_FLUSHTIME 500                     /* ms before data held to detect the encoding is decoded anyway */
+#define meURL_KILLED    -1009                   /* the $result of a killed load, as for a killed process */
+
+typedef struct meUrlLoad {
+    meIo           io;
+    meSockHttpReq *req;
+    meIPipe       *ipipe;
+    meUByte       *url;
+    meUByte       *hdr;
+    meCookie       cookie;
+    meTime         flush;                       /* when the held data is decoded anyway, 0 if none */
+    meInt          bodyLen;
+    int            want;
+    int            status;                      /* the HTTP status, the meSOCKRES_* error if it failed */
+    meUInt         pass;
+    meUByte        state;
+    meUByte        ready;                       /* has data without waiting, a step stopped short */
+    meUByte        busy;                        /* being stepped */
+    meUByte        notify;                      /* running its macros */
+    meUByte        kill;                        /* ipipe-kill while running its macros */
+    meUByte        useCookie;
+    meUByte        posted;                      /* the first request had a body */
+    meUByte        ctxDone;                     /* the major mode has been assessed */
+} meUrlLoad;
+
+static meUInt ffUrlPass;
+
+#define ffUrlIoOpen()  ((meior.flags | meiow.flags) & meIOFLAG_OPEN)
+
+/* Returns true if ipipe is still the running ipipe of load ld, a macro may have killed it */
+static int
+ffUrlIpipeValid(meIPipe *ipipe, meUrlLoad *ld)
+{
+    meIPipe *ip;
+    for(ip=ipipes ; ip != NULL ; ip=ip->next)
+        if(ip == ipipe)
+            return (ip->url == ld);
+    return 0;
+}
+
+/* Makes the request for ld->url, the post data only for the first. Returns as meSockHttpBegin */
+static int
+ffUrlIpipeRequest(meUrlLoad *ld, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm)
+{
+    meUByte urlBuff[meBUF_SIZE_MAX], *hst, *prt, *usr, *psw, *ups, *fl;
+    meIo *io=&ld->io;
+    meUShort flags;
+    meInt port;
+    
+    meSockHttpEnd(ld->req);
+    ld->req = NULL;
+    io->type = ffUrlGetType(ld->url);
+    flags = (ffUrlTypeIsSecure(io->type)) ? meSOCKFLG_USE_SSL:0;
+    if((meStrlen(ld->url) >= meBUF_SIZE_MAX) || ((fl = ffHttpUrlSplit(ld->url,urlBuff,flags,&hst,&prt,&usr,&psw,&ups)) == NULL))
+    {
+        if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Invalid URL, missing '/' after host");
+        return -1;
+    }
+    if((prt == NULL) || (prt[0] == '\0'))
+    {
+        port = 0;
+        prt = (meUByte *) ((flags & meSOCKFLG_USE_SSL) ? "443":"80");
+    }
+    else
+        port = atoi((char *) prt);
+    if(ffUrlGetInfo(io,&hst,&prt,&usr,&psw) <= 0)
+    {
+        if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: No password for the URL");
+        return -1;
+    }
+    return meSockHttpBegin(io,flags,hst,port,usr,psw,fl,(ld->useCookie) ? &ld->cookie:NULL,ld->hdr,fdLen,frmData,postFName,postForm,
+                           &ld->req);
+}
+
+/* Ends the load with the HTTP status, or a failure's meSOCKRES_* code */
+static void
+ffUrlIpipeEnd(meUrlLoad *ld, int status, int failed)
+{
+    meIo *io=&ld->io;
+    meBuffer *bp=ld->ipipe->bp;
+    
+    ld->state = meURLST_END;
+    ld->status = status;
+    ld->ready = 0;
+    ld->flush = 0;
+    meSockHttpEnd(ld->req);
+    ld->req = NULL;
+    if(io->flags & meIOFLAG_CHUNK)
+        ffReadChunkFree(io);
+    if(failed)
+    {
+        bp->ipipeFlags |= meBUFFER_IPIPE_FAIL;
+        ffCloseSockets(io,1);
+    }
+    else
+    {
+        bp->ipipeFlags |= meBUFFER_IPIPE_DONE;
+        ffread = ld->bodyLen;
+        ffUrlFileClose(io,meRWFLAG_READ);
+    }
+    if(io->conn != NULL)
+    {
+        meFree(io->conn);
+        io->conn = NULL;
+    }
+}
+
+/* The response header has been read, starts the body or follows a redirect. Returns the request's return for a redirect, 1 to
+ * read the body or 0 when it has ended */
+static int
+ffUrlIpipeHeader(meUrlLoad *ld)
+{
+    meUByte loc[meSOCK_BUFF_SIZE], urlBuff[meBUF_SIZE_MAX], rdBuff[meBUF_SIZE_MAX], nbuff[meBUF_SIZE_MAX], *hst, *prt, *usr, *psw, *ups;
+    meUByte *fl, *dd;
+    meIo *io=&ld->io;
+    meBuffer *bp=ld->ipipe->bp;
+    meCookie *cp;
+    meVariable *vp;
+    struct meTimeval tp;
+    int status;
+    
+    fl = ffHttpUrlSplit(ld->url,urlBuff,(ffUrlTypeIsSecure(io->type)) ? meSOCKFLG_USE_SSL:0,&hst,&prt,&usr,&psw,&ups);
+    if((status = meSockHttpStatus(ld->req,loc)) == 0)
+    {
+        /* the body is not read so the connection is only reusable if there is none */
+        meSockClose(io,(io->conn->urlLen != 0));
+        cp = (ld->useCookie) ? &ld->cookie:NULL;
+        meStrcpy(nbuff,resultStr);
+        dd = ffHttpRedirect(io,meRWFLAG_SILENT,ld->url,fl,hst,loc,rdBuff,&cp,ld->posted);
+        meStrcpy(resultStr,nbuff);
+        if(dd == NULL)
+        {
+            ffUrlIpipeEnd(ld,meSOCKRES_REDIRECT,1);
+            return 0;
+        }
+        if(cp == NULL)
+            ld->useCookie = 0;
+        meStrrep(&ld->url,dd);
+        bp->ipipeFlags &= ~meBUFFER_IPIPE_STAGES;
+        return ffUrlIpipeRequest(ld,0,NULL,NULL,NULL);
+    }
+    ld->status = status;
+    io->length = io->conn->urlLen;
+    meSockHttpEnd(ld->req);
+    ld->req = NULL;
+    bp->ipipeFlags |= meBUFFER_IPIPE_CONN|meBUFFER_IPIPE_SENT|meBUFFER_IPIPE_HEAD;
+    if(ld->useCookie && ((vp = getUsrLclCmdVarP((meUByte *)"http-cookies",usrVarList)) != NULL) && (vp->value != NULL) &&
+       (ld->cookie.value != NULL) && meStrcmp(vp->value,ld->cookie.value))
+        meStrrep(&vp->value,ld->cookie.value);
+    dd = ffHttpUrlName(ld->url,ups,loc);
+    if(fnamecmp(dd,bp->fileName))
+        resetBufferNames(bp,dd);
+    gettimeofday(&tp,NULL);
+    io->startTime = (tp.tv_sec * 1000) + (tp.tv_usec/1000);
+    if(ffReadChunkStart(io,0,bp) <= 0)
+    {
+        ffUrlIpipeEnd(ld,meSOCKRES_REQUEST,1);
+        return 0;
+    }
+    ld->state = meURLST_BODY;
+    return 1;
+}
+
+/* Reads and decodes the body until it would wait, ends or has had its turn. Returns 1 if text was added */
+static int
+ffUrlIpipeBody(meUrlLoad *ld, int how)
+{
+    meIo *io=&ld->io;
+    meBuffer *bp=ld->ipipe->bp;
+    meInt nn;
+    int ll, err, reads=0;
+    
+    if(how == meURL_FLUSH)
+    {
+        ld->flush = 0;
+        if(ffReadChunk(io,bp,0,meCHUNK_FLUSH) < 0)
+            ffUrlIpipeEnd(ld,meSOCKRES_REQUEST,1);
+        return 1;
+    }
+    for(;;)
+    {
+        ffReadChunkBuffer(io,&ll);
+        err = 0;
+        if((nn = meSockBodyRead(io,ll,ffbuf,io->holdLen,&err)) <= 0)
+            break;
+        ld->bodyLen += nn;
+        bp->ipipeFlags |= meBUFFER_IPIPE_BODY;
+        if(ffReadChunk(io,bp,nn,meCHUNK_NEXT) < 0)
+        {
+            ffUrlIpipeEnd(ld,meSOCKRES_REQUEST,1);
+            return 1;
+        }
+        if(++reads >= meURL_READS)
+        {
+            ld->ready = 1;
+            return 1;
+        }
+    }
+    if((nn == meSOCKRET_WANT_READ) || (nn == meSOCKRET_WANT_WRITE))
+    {
+        ld->want = nn;
+        return (reads > 0);
+    }
+    /* the end, or a failure which keeps what was read */
+    if(io->length == -1)
+        io->length = -2;
+    ffReadChunk(io,bp,0,meCHUNK_END);
+    if(nn == 0)
+        ffUrlIpipeEnd(ld,ld->status,0);
+    else
+        ffUrlIpipeEnd(ld,meSOCKRES_BODY,1);
+    return 1;
+}
+
+/* After a step: the major mode once there is enough to go on, the i and I marks around the new text, from line sLine offset sOff,
+ * and the $buffer-ipipe call if call. At the end the ipipe is removed and the call has an argument of 0. ld may be freed */
+static void
+ffUrlIpipeNotify(meUrlLoad *ld, meInt sLine, meUShort sOff, int call)
+{
+    meIPipe *ipipe=ld->ipipe;
+    meBuffer *bp=ipipe->bp;
+    meUByte rbuff[meBUF_SIZE_MAX];
+    meLine *lp;
+    meInt nn;
+    int status, func;
+    
+    ld->notify = 1;
+    if(!ld->ctxDone && ((ld->state == meURLST_END) || setBufferContextReady(bp)))
+    {
+        ld->ctxDone = 1;
+        if(!(bp->intFlag & BIFNOHOOK) && (bp->majorMode == NULL))
+        {
+            setBufferContext(bp);
+            if(!ffUrlIpipeValid(ipipe,ld))
+                return;
+        }
+    }
+    for(;;)
+    {
+        if(ld->kill && (ld->state != meURLST_END))
+        {
+            ffUrlIpipeEnd(ld,meURL_KILLED,1);
+            call = 1;
+        }
+        ld->kill = 0;
+        if((sLine < 0) || (sLine > bp->lineCount))
+        {
+            sLine = bp->lineCount;
+            sOff = 0;
+        }
+        lp = bp->baseLine;
+        for(nn=bp->lineCount ; nn > sLine ; nn--)
+            lp = meLineGetPrev(lp);
+        if(sOff > meLineGetLength(lp))
+            sOff = meLineGetLength(lp);
+        meAnchorSet(bp,'i',lp,sLine,sOff,1);
+        lp = meLineGetPrev(bp->baseLine);
+        if((lp != bp->baseLine) && (lp->flag & meLINE_NOEOL))
+            meAnchorSet(bp,'I',lp,bp->lineCount-1,meLineGetLength(lp),1);
+        else
+            meAnchorSet(bp,'I',bp->baseLine,bp->lineCount,0,1);
+        if(ld->state == meURLST_END)
+        {
+            status = ld->status;
+            func = bp->ipipeFunc;
+            if((bp->ipipeFlags & meBUFFER_IPIPE_FAIL) && (status != meURL_KILLED))
+                mlwrite(MWABORT,(meUByte *)"[Failed to read %s, error %d - see console]",bp->name,status);
+            ipipeRemove(ipipe);
+            if(func >= 0)
+            {
+                meStrcpy(rbuff,resultStr);
+                meStrcpy(resultStr,meItoa(status));
+                execBufferFunc(bp,func,(meEBF_ARG_GIVEN|meEBF_HIDDEN),0);
+                meStrcpy(resultStr,rbuff);
+            }
+            return;
+        }
+        if(!call || (bp->ipipeFunc < 0))
+            break;
+        meStrcpy(rbuff,resultStr);
+        if(bp->ipipeFlags & meBUFFER_IPIPE_HEAD)
+            meStrcpy(resultStr,meItoa(ld->status));
+        execBufferFunc(bp,bp->ipipeFunc,(meEBF_ARG_GIVEN|meEBF_HIDDEN),1);
+        meStrcpy(resultStr,rbuff);
+        if(!ffUrlIpipeValid(ipipe,ld))
+            return;
+        if(!ld->kill)
+            break;
+        /* killed by the call, the next call is the last, with no new text */
+        sLine = bp->lineCount;
+        sOff = 0;
+        if(((lp = meLineGetPrev(bp->baseLine)) != bp->baseLine) && (lp->flag & meLINE_NOEOL))
+        {
+            sLine--;
+            sOff = meLineGetLength(lp);
+        }
+    }
+    ld->notify = 0;
+}
+
+/* Steps load ld as given by how, then updates the buffer and makes its $buffer-ipipe call if anything changed */
+static void
+ffUrlIpipeStep(meUrlLoad *ld, int how)
+{
+    meIo *io=&ld->io;
+    meBuffer *bp=ld->ipipe->bp;
+    meLine *lp;
+    meInt sLine;
+    meUShort sOff=0, oflags=bp->ipipeFlags;
+    int ret, text=0, st;
+    
+    ld->busy = 1;
+    ld->ready = 0;
+    if((io->urlBp != NULL) && ((io->urlBp = bfind(ffUrlConsoleBName[0],0)) == NULL))
+        io->urlOpts &= ~(meSOCKOPT_LOG_STATUS|meSOCKOPT_LOG_ERROR|meSOCKOPT_LOG_WARNING|meSOCKOPT_LOG_DETAILS|meSOCKOPT_LOG_VERBOSE);
+    sLine = bp->lineCount;
+    if(((lp = meLineGetPrev(bp->baseLine)) != bp->baseLine) && (lp->flag & meLINE_NOEOL))
+    {
+        sLine--;
+        sOff = meLineGetLength(lp);
+    }
+    if(ld->state == meURLST_REQUEST)
+    {
+        ret = (how == meURL_START) ? ld->want:meSockHttpContinue(io,ld->req,ld->want,(how == meURL_READY));
+        for(;;)
+        {
+            if(ld->req != NULL)
+            {
+                if((st = meSockHttpState(ld->req)) >= meSOCKST_SEND)
+                    bp->ipipeFlags |= meBUFFER_IPIPE_CONN;
+                if(st >= meSOCKST_HEADER)
+                    bp->ipipeFlags |= meBUFFER_IPIPE_SENT;
+            }
+            if((ret == meSOCKRET_WANT_READ) || (ret == meSOCKRET_WANT_WRITE))
+            {
+                ld->want = ret;
+                break;
+            }
+            if(ret < 0)
+            {
+                if(ret != -1)
+                    ret = meSockHttpResult(ret);
+                ffUrlIpipeEnd(ld,ret,1);
+                break;
+            }
+            if((ret = ffUrlIpipeHeader(ld)) == 1)
+            {
+                text = ffUrlIpipeBody(ld,meURL_READY);
+                break;
+            }
+            if(ret == 0)
+                break;
+        }
+    }
+    else if(ld->state == meURLST_BODY)
+        text = ffUrlIpipeBody(ld,how);
+#if MEOPT_UNICODE
+    /* data held to detect the encoding is decoded anyway if no more comes */
+    if((ld->state == meURLST_BODY) && (io->holdLen > 0) && (io->encoding & (meENCODING_START|meENCODING_DETECT)))
+    {
+        if(ld->flush == 0)
+            ld->flush = meTimeOffsetNow() + meURL_FLUSHTIME;
+    }
+    else
+#endif
+        ld->flush = 0;
+    ld->busy = 0;
+    if(how != meURL_START)
+        ffUrlIpipeNotify(ld,sLine,sOff,(text || (bp->ipipeFlags != oflags) || (ld->state == meURLST_END)));
+}
+
+/* Starts an ipipe-find-file load of url into ipipe's buffer, the caller then shows the buffer and calls ffUrlIpipeStarted.
+ * Returns meTRUE */
+int
+ffUrlIpipeStart(meIPipe *ipipe, meUByte *url)
+{
+    meUrlLoad *ld;
+    meIo *io;
+    meVariable *vp;
+    meUByte *s1, *s2, *s3;
+    meInt s1l;
+    
+    if((ld = meMalloc(sizeof(meUrlLoad))) == NULL)
+        return meABORT;
+    memset(ld,0,sizeof(meUrlLoad));
+    if((ld->url = meStrdup(url)) == NULL)
+    {
+        meFree(ld);
+        return meABORT;
+    }
+    ipipe->url = ld;
+    ld->ipipe = ipipe;
+    io = &ld->io;
+    io->fp = meBadFile;
+    io->length = -1;
+    io->type = ffUrlGetType(url);
+    ffUrlFileSetupFlags(io,meRWFLAG_READ);
+    io->urlOpts &= ~(meSOCKOPT_SHOW_STATUS|meSOCKOPT_SHOW_CONSOLE|meSOCKOPT_SHOW_PROGRESS);
+    ffHttpVars(&ld->hdr,&s1l,&s1,&s2,&s3);
+    if(ld->hdr != NULL)
+        ld->hdr = meStrdup(ld->hdr);
+    if(((vp = getUsrLclCmdVarP((meUByte *)"http-cookies",usrVarList)) != NULL) && (vp->value != NULL) &&
+       ((ld->cookie.value = meStrdup(vp->value)) != NULL))
+    {
+        ld->useCookie = 1;
+        ld->cookie.buffLen = (meInt) meStrlen(ld->cookie.value);
+    }
+    ld->posted = ((s1l != 0) || (s2 != NULL) || (s3 != NULL));
+    ld->state = meURLST_REQUEST;
+    ld->want = ffUrlIpipeRequest(ld,s1l,s1,s2,s3);
+    meNullFree(s1);
+    meNullFree(s2);
+    meNullFree(s3);
+    io->urlOpts |= meSOCKOPT_ASYNC;
+    ffUrlIpipeStep(ld,meURL_START);
+    meSockConnectTimer();
+    return meTRUE;
+}
+
+/* The buffer is shown, makes the first $buffer-ipipe call and, if the load has already ended, the last. Returns the load's state
+ * as meTRUE if running or ended well, meFALSE if it failed, with $result set */
+int
+ffUrlIpipeStarted(meIPipe *ipipe)
+{
+    meUrlLoad *ld=ipipe->url;
+    meBuffer *bp=ipipe->bp;
+    int status=ld->status, ended=(ld->state == meURLST_END), failed=(bp->ipipeFlags & meBUFFER_IPIPE_FAIL);
+    
+    if((bp->ipipeFunc >= 0) && ended)
+    {
+        /* the first call, then the last */
+        execBufferFunc(bp,bp->ipipeFunc,(meEBF_ARG_GIVEN|meEBF_HIDDEN),1);
+        if(!ffUrlIpipeValid(ipipe,ld))
+            return meTRUE;
+    }
+    ffUrlIpipeNotify(ld,0,0,1);
+    if(!ended)
+        return meTRUE;
+    meStrcpy(resultStr,meItoa(status));
+    return (failed) ? meFALSE:meTRUE;
+}
+
+/* ipipe-kill of a load */
+void
+ffUrlIpipeKill(meIPipe *ipipe)
+{
+    meUrlLoad *ld=ipipe->url;
+    meBuffer *bp=ipipe->bp;
+    meInt sLine;
+    meUShort sOff=0;
+    meLine *lp;
+    
+    if(ld->notify || ld->busy)
+        ld->kill = 1;
+    else if(ld->state != meURLST_END)
+    {
+        sLine = bp->lineCount;
+        if(((lp = meLineGetPrev(bp->baseLine)) != bp->baseLine) && (lp->flag & meLINE_NOEOL))
+        {
+            sLine--;
+            sOff = meLineGetLength(lp);
+        }
+        ffUrlIpipeEnd(ld,meURL_KILLED,1);
+        ffUrlIpipeNotify(ld,sLine,sOff,1);
+    }
+}
+
+/* Frees ipipe's load, cancelling it if running */
+void
+ffUrlIpipeFree(meIPipe *ipipe, int cancel)
+{
+    meUrlLoad *ld=ipipe->url;
+    
+    ipipe->url = NULL;
+    if(ld->state != meURLST_END)
+    {
+        meSockHttpEnd(ld->req);
+        if(ld->io.flags & meIOFLAG_CHUNK)
+            ffReadChunkFree(&ld->io);
+        ffCloseSockets(&ld->io,1);
+    }
+    meNullFree(ld->io.conn);
+    meNullFree(ld->url);
+    meNullFree(ld->hdr);
+    meNullFree(ld->cookie.value);
+    meFree(ld);
+}
+
+/* The earliest deadline or flush of the loads, 0 if none */
+meTime
+ffUrlIpipeNext(void)
+{
+    meIPipe *ip;
+    meUrlLoad *ld;
+    meTime nxt=0, tt;
+    
+    for(ip=ipipes ; ip != NULL ; ip=ip->next)
+    {
+        if((ld = ip->url) == NULL)
+            continue;
+        tt = (ld->state == meURLST_REQUEST) ? meSockHttpDeadline(ld->req):0;
+        if((ld->flush != 0) && ((tt == 0) || (ld->flush < tt)))
+            tt = ld->flush;
+        if((tt != 0) && ((nxt == 0) || (tt < nxt)))
+            nxt = tt;
+    }
+    return nxt;
+}
+
+/* Steps the next load not stepped this pass which is due: one with data ready or whose socket is set in rfds or wfds, or for the
+ * timer one whose wait has timed out or held data is due. Returns 1 if one was stepped */
+static int
+ffUrlIpipeNextDue(meUInt pass, fd_set *rfds, fd_set *wfds, int timer, meTime now)
+{
+    meIPipe *ip;
+    meUrlLoad *ld;
+    meSOCKET sck;
+    meTime dl;
+    int how;
+    
+    for(ip=ipipes ; ip != NULL ; ip=ip->next)
+    {
+        if(((ld = ip->url) == NULL) || (ld->pass == pass) || ld->busy || ld->notify || (ld->state == meURLST_END))
+            continue;
+        how = -1;
+        if(!timer)
+        {
+            if(ld->ready)
+                how = meURL_READY;
+            else if((ld->io.conn != NULL) && ((sck = ld->io.conn->sck) != meBadSocket) &&
+                    FD_ISSET(sck,(ld->want == meSOCKRET_WANT_WRITE) ? wfds:rfds))
+                how = meURL_READY;
+        }
+        else
+        {
+            if((ld->state == meURLST_REQUEST) && ((dl = meSockHttpDeadline(ld->req)) != 0) && (now >= dl))
+                how = (meSockReady(&ld->io,ld->want)) ? meURL_READY:meURL_TIMEOUT;
+            else if((ld->flush != 0) && (now >= ld->flush))
+                how = meURL_FLUSH;
+        }
+        if(how >= 0)
+        {
+            ld->pass = pass;
+            ffUrlIpipeStep(ld,how);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The socket timer, steps the loads which have timed out or have held data due */
+void
+ffUrlIpipeTimer(void)
+{
+    meTime now;
+    int nn=0;
+    
+    if(ffUrlIoOpen())
+        return;
+    now = meTimeOffsetNow();
+    ++ffUrlPass;
+    while(ffUrlIpipeNextDue(ffUrlPass,NULL,NULL,1,now))
+        nn++;
+    if(nn)
+        update(meFALSE);
+}
+
+#ifndef _WIN32
+/* Adds the sockets of the loads to rfds or wfds for select, sets *poll if one has data ready. Returns the highest fd */
+int
+ffUrlIpipeFdSet(fd_set *rfds, fd_set *wfds, int maxfd, int *poll)
+{
+    meIPipe *ip;
+    meUrlLoad *ld;
+    meSOCKET sck;
+    
+    if(ffUrlIoOpen())
+        return maxfd;
+    for(ip=ipipes ; ip != NULL ; ip=ip->next)
+    {
+        if(((ld = ip->url) == NULL) || ld->busy || ld->notify || (ld->state == meURLST_END))
+            continue;
+        if(ld->ready)
+            *poll = 1;
+        else if((ld->io.conn != NULL) && ((sck = ld->io.conn->sck) != meBadSocket))
+        {
+            FD_SET(sck,(ld->want == meSOCKRET_WANT_WRITE) ? wfds:rfds);
+            if(sck > maxfd)
+                maxfd = sck;
+        }
+    }
+    return maxfd;
+}
+
+/* Steps the loads whose sockets select found ready or which have data ready. Returns the number stepped */
+int
+ffUrlIpipeService(fd_set *rfds, fd_set *wfds)
+{
+    int nn=0;
+    
+    if(ffUrlIoOpen())
+        return 0;
+    ++ffUrlPass;
+    while(ffUrlIpipeNextDue(ffUrlPass,rfds,wfds,0,0))
+        nn++;
+    if(nn)
+    {
+        meSockConnectTimer();
+        update(meFALSE);
+    }
+    return nn;
+}
+#endif
+#endif
 #endif
 
 int
@@ -3816,6 +4488,7 @@ ffWriteFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
        ffputUni(io,0xfeff))
         return meABORT;
 #endif
+    io->flags |= meIOFLAG_OPEN;
     return meTRUE;
 }
 
@@ -3923,6 +4596,7 @@ ffWriteFileClose(meIo *io, meUInt flags, meBuffer *bp)
 {
     int ret;
     
+    io->flags &= ~meIOFLAG_OPEN;
     /* add a ^Z at the end of the file if needed */
     ret = meABORT;
     if(!(io->flags & meIOFLAG_ERROR) && (!(io->flags & meIOFLAG_CTRLZ) || !ffputc(io,26)))
@@ -4241,6 +4915,10 @@ ffFileOp(meUByte *sfname, meUByte *dfname, meUInt dFlags, meInt fileMode)
     if((rr > 0) && (dFlags & meRWFLAG_SOCKCLOSE))
     {
         timerClearExpired(SOCKET_TIMER_ID);
+#if MEOPT_IPIPES
+        if(!(dFlags & meRWFLAG_ATEXIT))
+            ffUrlIpipeTimer();
+#endif
 #ifdef _UNIX
         meSigHold();
 #endif

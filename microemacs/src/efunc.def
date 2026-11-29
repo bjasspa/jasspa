@@ -218,6 +218,7 @@ DEFFUNC ("insert-space",                0x04, 0xaf8b840e, bufferInsertSpace,    
 DEFFUNC ("insert-string",               0x04, 0xa14dd559, bufferInsertString,   CK_INSSTR, &__cmdArray[CK_INSSTR+1], 0)
 DEFFUNC ("insert-tab",                  0x04, 0x485487b9, bufferInsertTab,      CK_INSTAB, &__cmdArray[CK_INSTAB+1], 0)
 #if MEOPT_CMDHASH || MEOPT_IPIPES
+DEFFUNC ("ipipe-find-file",             0x42, 0x810f5b32, ipipeFindFile,        CK_IPIPFIL, &__cmdArray[CK_IPIPFIL+1], 0)
 DEFFUNC ("ipipe-kill",                  0x42, 0x2245ab70, ipipeKill,            CK_IPIPKLL, &__cmdArray[CK_IPIPKLL+1], 0)
 DEFFUNC ("ipipe-shell-command",         0x42, 0x73a79728, ipipeCommand,         CK_IPIPCMD, &__cmdArray[CK_IPIPCMD+1], 0)
 DEFFUNC ("ipipe-write",                 0x42, 0x6bd9238f, ipipeWrite,           CK_IPIPWRT, &__cmdArray[CK_IPIPWRT+1], 0)

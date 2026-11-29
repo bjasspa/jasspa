@@ -1113,7 +1113,7 @@ waitForEvent(int mode)
             while(ip)
             {
                 meIPipe *next = ip->next;
-                if(ip->pid < 0)
+                if((ip->pid < 0) && !meIPipeIsUrl(ip))
                 {
                     ipipeRead(ip);
                     ipipeEvent = 1;
@@ -1133,6 +1133,10 @@ waitForEvent(int mode)
         /* ---- Build fd_set: self-pipe + active ipipe read fds ---- */
         {
             fd_set rset;
+#if MEOPT_IPIPES && MEOPT_SOCKET
+            fd_set wset;
+            int urlPoll=0;
+#endif
             struct timeval tv;
             int maxfd = gWakePipe[0];
             int rc;
@@ -1145,7 +1149,7 @@ waitForEvent(int mode)
                 meIPipe *ip = ipipes;
                 while(ip)
                 {
-                    if(ip->pid >= 0)
+                    if((ip->pid >= 0) && !meIPipeIsUrl(ip))
                     {
                         FD_SET(ip->rfd, &rset);
                         if(ip->rfd > maxfd)
@@ -1158,11 +1162,24 @@ waitForEvent(int mode)
 
             tv.tv_sec  = 0;
             tv.tv_usec = (long)ME_MAX_WAIT_MS * 1000L;
+#if MEOPT_IPIPES && MEOPT_SOCKET
+            /* ipipe-find-file loads wait to read or write, one with data ready is polled */
+            FD_ZERO(&wset);
+            maxfd = ffUrlIpipeFdSet(&rset,&wset,maxfd,&urlPoll);
+            if(urlPoll)
+                tv.tv_usec = 0;
+            rc = select(maxfd + 1, &rset, &wset, NULL, &tv);
+#else
             rc = select(maxfd + 1, &rset, NULL, NULL, &tv);
+#endif
 
             drainWakePipe();
             drainQueue();
 
+#if MEOPT_IPIPES && MEOPT_SOCKET
+            if((rc >= 0) && ffUrlIpipeService(&rset,&wset) && mode)
+                return;
+#endif
 #if MEOPT_IPIPES
             if (rc > 0)
             {
@@ -1171,7 +1188,9 @@ waitForEvent(int mode)
                 while(ip)
                 {
                     meIPipe *next = ip->next;
-                    if(ip->pid < 0 || FD_ISSET(ip->rfd, &rset))
+                    if(meIPipeIsUrl(ip))
+                        ;
+                    else if(ip->pid < 0 || FD_ISSET(ip->rfd, &rset))
                     {
                         ipipeRead(ip);
                         ipipeEvent = 1;
@@ -1821,6 +1840,7 @@ TTopenClientServer(void)
         }
         meModeCopy(globMode,sglobMode);
         bp->intFlag |= BIFNODEL;
+        memset(ipipe,0,sizeof(meIPipe));
         ipipe->next = ipipes;
         ipipe->pid = 0;
         ipipe->rfd = meCSSock;

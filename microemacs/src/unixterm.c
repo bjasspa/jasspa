@@ -767,6 +767,11 @@ waitForEvent(int mode)
     int ipipeEvent ;
 #endif
     fd_set select_set;
+#if MEOPT_IPIPES && MEOPT_SOCKET
+    fd_set write_set;
+    struct timeval tv, *tvp;
+    int urlPoll;
+#endif
     int pfd ;
     
     /* While no input keys and ipipe or alarm signals. */
@@ -798,7 +803,9 @@ waitForEvent(int mode)
         while(ipipe != NULL)
         {
             pp = ipipe->next ;
-            if(ipipe->pid < 0)
+            if(meIPipeIsUrl(ipipe))
+                ;
+            else if(ipipe->pid < 0)
             {
                 ipipeRead(ipipe) ;
                 ipipeEvent = 1 ;
@@ -814,17 +821,40 @@ waitForEvent(int mode)
         if(ipipeEvent && mode)
             return ;
 #endif
+#if MEOPT_IPIPES && MEOPT_SOCKET
+        /* ipipe-find-file loads wait to read or write, one with data ready is polled */
+        FD_ZERO(&write_set);
+        urlPoll = 0;
+        pfd = ffUrlIpipeFdSet(&select_set,&write_set,pfd,&urlPoll);
+        tvp = NULL;
+        if(urlPoll)
+        {
+            tv.tv_sec = 0;
+            tv.tv_usec = 0;
+            tvp = &tv;
+        }
+#endif
         pfd++ ;
+#if MEOPT_IPIPES && MEOPT_SOCKET
+        if(select(pfd,&select_set,&write_set,NULL,tvp) >= 0)
+#else
         if(select(pfd,&select_set,NULL,NULL,NULL) >= 0)
+#endif
         {
             int ii;
+#if MEOPT_IPIPES && MEOPT_SOCKET
+            if(ffUrlIpipeService(&select_set,&write_set))
+                ipipeEvent = 1;
+#endif
 #if MEOPT_IPIPES
             ipipe = ipipes ;
             while(ipipe != NULL)
             {
                 pp = ipipe->next ;
                 /* See if theres anything to read, if so read it */
-                if(FD_ISSET(ipipe->rfd,&select_set) || (ipipe->pid < 0))
+                if(meIPipeIsUrl(ipipe))
+                    ;
+                else if(FD_ISSET(ipipe->rfd,&select_set) || (ipipe->pid < 0))
                 {
                     /* reset the lost */
                     lost = 0 ;
@@ -6275,6 +6305,7 @@ TTopenClientServer (void)
         }
         meModeCopy(globMode,sglobMode);
         bp->intFlag |= BIFNODEL;
+        memset(ipipe,0,sizeof(meIPipe));
         ipipe->next = ipipes;
         ipipe->pid = 0;
         ipipe->rfd = meCSSock;

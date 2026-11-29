@@ -523,6 +523,7 @@ TTopenClientServer(void)
         }
         meModeCopy(globMode,sglobMode);
         bp->intFlag |= BIFNODEL;
+        memset(ipipe,0,sizeof(meIPipe));
         ipipe->next = ipipes;
         ipipe->pid = 0;
         ipipe->rfd = serverHandle;
@@ -5540,6 +5541,9 @@ meGetMessage(MSG *msg, int mode)
             {
                 DWORD doRead;
                 pp = ipipe->next;
+                if(meIPipeIsUrl(ipipe))
+                    ;
+                else
 #if MEOPT_CLIENTSERVER
                 if(ipipe->pid == 0)
                 {
@@ -5616,6 +5620,9 @@ meGetMessage(MSG *msg, int mode)
             ipipe = ipipes;
             while(ipipe != NULL)
             {
+                if(meIPipeIsUrl(ipipe))
+                    ;
+                else
 #if MEOPT_CLIENTSERVER
                 if(ipipe->pid > 0)
 #endif

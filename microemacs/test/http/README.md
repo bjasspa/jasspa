@@ -27,13 +27,22 @@ root, with the upload files in the current directory:
 
     test/http/run.sh [group ...]
 
-The groups are `apache tls auth limit slow 8081 timeout raw`, all by default, each in a fresh mec
-with a scratch `HOME`. It prints PASS or FAIL for each test, and the http console for a failure.
+The groups are `apache tls auth limit slow 8081 timeout raw ipipe`, all by default, each in a fresh
+mec with a scratch `HOME`. It prints PASS or FAIL for each test, and the http console for a failure.
 `MEC` selects the binary, the default is the debug mec in `src/`. It starts `rawserver.php` on 8080
 if nothing is listening there.
 
 The tests check `$result`, the HTTP status or a negative error code as documented with `find-file`,
 and that `find-file` fails when the request does.
+
+The `ipipe` group, and the `ipipe` tests in `tls` and `timeout`, load with `ipipe-find-file` and wait
+for the last `$buffer-ipipe` call with `0 command-wait`, up to 30 seconds. The wait runs the event
+loop, which takes the end of stdin as the terminal gone, so `run.sh` holds stdin open. Besides each
+load's text, `$result` and `$buffer-ipipe-flags`, they check that the command returns before the load
+ends, several loads at once, `ipipe-kill`, killing the buffer while it loads, a second
+`ipipe-find-file` of a loading URL, that the `i` and `I` marks of every call hold the new text, and
+that a load saves the same bytes with the same line count, line ends, encoding and file hook as
+`find-file` of the same URL.
 
 ## Scripts
 
@@ -75,7 +84,7 @@ and that `find-file` fails when the request does.
 | Many headers | `headers.php?len=3000&count=20` | `headers ok`, 60KB of header lines over several reads |
 | Header line too long | `headers.php?len=70000` | fails -28, "Response header line too long" |
 | Recv timeout, header | `slow.php?before=5`, `%sock-recv-timeout` 2 | fails after 2s, "Timed out waiting to read" |
-| Recv timeout, body | `slow.php?beats=5&interval=3000`, `%sock-recv-timeout` 2 | fails after the first beat |
+| Recv timeout, body | `slow.php?beats=5&interval=3000`, `%sock-recv-timeout` 2 | fails after the first beat, an `ipipe-find-file` load completes as a body wait has no limit |
 | Heartbeat | `slow.php?beats=10` | `..........` then `slow page ok` after 10s |
 | Form data | `echo.php`, `%http-post-data` `a=1&b=hello` | `method: POST`, `post a: ..., value 1`, `post b: ..., value hello` |
 | Post file | `echo.php`, `%http-post-file` each upload file | `header Content-Type: application/octet-stream`, `raw body: <n> bytes` and the file's md5 |
@@ -120,6 +129,7 @@ every connection. Paths take `n`, a line count (20), the lines are as `lines.php
 | Form format | `/echo`, a form with text, `f` with `;filename=x"y.txt;type=text/plain` and `p` parts | the request as sent: the boundary header, `name="doc"; filename="x%22y.txt"`, the part types, values without their final line end |
 | No retry with form data | as Retry with `%http-post-data` `a=1` | fails -25, form data is not sent twice |
 | Recv timeout | `/hold?s=5`, `%sock-recv-timeout` 2 | fails after 2s, "Timed out waiting to read" |
+| Ready while busy | `ipipe-find-file` of `/hold?s=1` then a 2.7s `find-file`, `%sock-send-timeout` 2 | `hold page ok`, the late timer finds the connect done |
 
 ## Apache config
 
