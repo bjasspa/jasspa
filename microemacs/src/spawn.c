@@ -3683,7 +3683,7 @@ int
 ipipeFindFile(int f, int n)
 {
     meUByte fname[meBUF_SIZE_MAX], pbuf[meBUF_SIZE_MAX], *bn;
-#ifndef _WIN32
+#if (!defined _WIN32) || (defined _WINSOCK2)
     meBuffer *bp;
     meIPipe *ipipe=NULL;
 #endif
@@ -3699,8 +3699,8 @@ ipipeFindFile(int f, int n)
         ipipeFunc = decode_fncname(pbuf,1);
     }
     bflag = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK)) | BFND_MKNAM | ((n & 0x40) ? BFND_READMSG:0);
-#ifdef _WIN32
-    /* loaded by find-file until Windows steps loads in its event loop */
+#if (defined _WIN32) && (!defined _WINSOCK2)
+    /* winsock 1 has no WSAEventSelect to wake the event loop */
     return findSwapFileList(fname,bflag,0,0);
 #else
     /* binary, rbin and crypt are loaded by find-file for now */

@@ -4,7 +4,8 @@
 # Groups: apache tls auth limit slow 8081 timeout raw ipipe (default all). MEC selects the binary, the
 # upload-*.bin files are looked for in the current directory. Uses a scratch HOME so the user's
 # own setup is not loaded or changed, and starts rawserver.php on 8080 if nothing listens there.
-# HTTEST_HOST is the Apache server's host (localhost), rawserver.php always runs locally.
+# HTTEST_HOST is the Apache server's host (localhost). HTTEST_RAW is the rawserver.php host:port
+# (127.0.0.1:8080), when set it is not started, run it there with: php rawserver.php 8080 0.0.0.0
 
 dir=$(cd "$(dirname "$0")" && pwd)
 mec=${MEC:-$dir/../../src/.linux6-intel64-gcc14-debug-utf8-mec/mec}
@@ -23,7 +24,12 @@ printf 'hello world' > "$home/p-none.txt"
 printf 'hello\n\n' > "$home/p-two.txt"
 
 raw=
-if ! (exec 3<>/dev/tcp/127.0.0.1/8080) 2>/dev/null; then
+rawaddr=${HTTEST_RAW:-127.0.0.1:8080}
+if (exec 3<>/dev/tcp/${rawaddr%:*}/${rawaddr##*:}) 2>/dev/null; then
+    :
+elif [ -n "$HTTEST_RAW" ]; then
+    echo "nothing listening on $rawaddr, the raw tests will fail"
+else
     php "$dir/rawserver.php" 8080 > "$home/rawserver.log" 2>&1 &
     raw=$!
     sleep 1
@@ -32,6 +38,6 @@ fi
 for g in $groups; do
     extra=
     [ "$g" = timeout ] && extra="-v %sock-recv-timeout=2 -v %sock-send-timeout=2"
-    HOME=$home timeout -s KILL 600 "$mec" -v %httest-group=$g -v %httest-dir=$PWD -v %httest-tmp=$home -v %httest-host=$host $extra \
+    HOME=$home timeout -s KILL 600 "$mec" -v %httest-group=$g -v %httest-dir=$PWD -v %httest-tmp=$home -v %httest-host=$host -v %httest-raw=$rawaddr $extra \
         -p "@$dir/httptest" <&3 2>&1 | tr '\r' '\n' | grep -v '^$'
 done

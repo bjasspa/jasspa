@@ -1293,7 +1293,11 @@ meSockSetup(meIo *io, meUShort flags)
 #ifdef _WIN32
         {
             WSADATA wsaData;
+#ifdef _WINSOCK2
+            if(WSAStartup(MAKEWORD(2,2),&wsaData))
+#else
             if(WSAStartup(MAKEWORD(1,1),&wsaData))
+#endif
             {
                 ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: WSAStartup failed");
                 return -1;
@@ -1713,6 +1717,11 @@ meSockConnectPark(meIo *io)
         meSockClose(io,1);
         return;
     }
+#if (defined _WINSOCK2) && MEOPT_IPIPES
+    /* an ipipe-find-file load's event select, its next user may be a sync read */
+    if(cn->sck != meBadSocket)
+        WSAEventSelect(cn->sck,NULL,0);
+#endif
     cn->logOpts = io->urlOpts;
     cn->expire = meTimeOffsetNow() + cn->timeout;
     cn->next = meSockPool;

@@ -481,7 +481,7 @@ extern void ffUrlIpipeKill(meIPipe *ipipe);
 extern void ffUrlIpipeFree(meIPipe *ipipe, int cancel);
 extern meTime ffUrlIpipeNext(void);
 extern void ffUrlIpipeTimer(void);
-#ifndef _WIN32
+#if (!defined _WIN32) || (defined _WINSOCK2)
 extern int  ffUrlIpipeFdSet(fd_set *rfds, fd_set *wfds, int maxfd, int *poll);
 extern int  ffUrlIpipeService(fd_set *rfds, fd_set *wfds);
 #endif

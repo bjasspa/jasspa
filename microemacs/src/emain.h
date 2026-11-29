@@ -296,6 +296,7 @@
 #include <winsock.h>
 #else
 #include <winsock2.h>
+#define _WINSOCK2      1                /* WSAEventSelect, ipipe-find-file loads in the background */
 #endif
 #endif
 #include <windows.h>                    /* Standard windows API          */

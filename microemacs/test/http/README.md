@@ -32,6 +32,8 @@ mec with a scratch `HOME`. It prints PASS or FAIL for each test, and the http co
 `MEC` selects the binary, the default is the debug mec in `src/`. `HTTEST_HOST` is the Apache
 server's host, default `localhost`, e.g. `HTTEST_HOST=shelob test/http/run.sh`. It starts
 `rawserver.php` on 127.0.0.1:8080 if nothing is listening there, so the raw tests need a local PHP.
+To use one on another machine instead, start it there with `php rawserver.php 8080 0.0.0.0` and set
+`HTTEST_RAW`, e.g. `HTTEST_RAW=shelob:8080`; the refused connection tests still use 127.0.0.1.
 
 The tests check `$result`, the HTTP status or a negative error code as documented with `find-file`,
 and that `find-file` fails when the request does.
@@ -108,9 +110,9 @@ that a load saves the same bytes with the same line count, line ends, encoding a
 Apache always answers an HTTP/1.1 request with a length or chunks, and keeps its packets tidy.
 `rawserver.php` produces the responses it will not. Run it from a shell, it logs each request:
 
-    php test/http/rawserver.php [port]
+    php test/http/rawserver.php [port [address]]
 
-It listens on `127.0.0.1:8080` by default and serves one request at a time, so `/hold` stalls
+It listens on `127.0.0.1:8080` by default, `0.0.0.0` as the address accepts other machines, and serves one request at a time, so `/hold` stalls
 every connection. Paths take `n`, a line count (20), the lines are as `lines.php`.
 
 | Test | URL (after `http://127.0.0.1:8080`) and settings | Expect |

@@ -3824,7 +3824,7 @@ ffUrlIpipeTimer(void)
         update(meFALSE);
 }
 
-#ifndef _WIN32
+#if (!defined _WIN32) || (defined _WINSOCK2)
 /* Adds the sockets of the loads to rfds or wfds for select, sets *poll if one has data ready. Returns the highest fd */
 int
 ffUrlIpipeFdSet(fd_set *rfds, fd_set *wfds, int maxfd, int *poll)
@@ -3844,8 +3844,8 @@ ffUrlIpipeFdSet(fd_set *rfds, fd_set *wfds, int maxfd, int *poll)
         else if((ld->io.conn != NULL) && ((sck = ld->io.conn->sck) != meBadSocket))
         {
             FD_SET(sck,(ld->want == meSOCKRET_WANT_WRITE) ? wfds:rfds);
-            if(sck > maxfd)
-                maxfd = sck;
+            if((int) sck > maxfd)
+                maxfd = (int) sck;
         }
     }
     return maxfd;

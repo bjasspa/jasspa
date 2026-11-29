@@ -6350,7 +6350,7 @@ TTkillClientServer(void)
         ipipe = ipipes;
         while(ipipe != NULL)
         {
-            if(ipipe->pid == 0)
+            if((ipipe->pid == 0) && !meIPipeIsUrl(ipipe))
                 break;
             ipipe = ipipe->next;
         }

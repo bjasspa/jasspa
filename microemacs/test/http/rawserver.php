@@ -1,5 +1,6 @@
 <?php
-// A raw HTTP/1.1 server for responses Apache will not produce, run: php rawserver.php [port (8080)]
+// A raw HTTP/1.1 server for responses Apache will not produce, run:
+//   php rawserver.php [port (8080)] [address (127.0.0.1), 0.0.0.0 for tests run from another machine]
 // Paths, n is a line count (20), lines are as lines.php:
 //   /            keep-alive page reporting the request count on the connection and the body size
 //   /close?n=    no length, Connection: close, the body ends when the server closes
@@ -21,11 +22,12 @@
 // Each request is logged to stdout.
 
 $port = (int) ($argv[1] ?? 8080);
+$addr = $argv[2] ?? '127.0.0.1';
 $ctx = stream_context_create(['socket' => ['tcp_nodelay' => true]]);
-$srv = stream_socket_server("tcp://127.0.0.1:$port",$errno,$errstr,STREAM_SERVER_BIND|STREAM_SERVER_LISTEN,$ctx);
+$srv = stream_socket_server("tcp://$addr:$port",$errno,$errstr,STREAM_SERVER_BIND|STREAM_SERVER_LISTEN,$ctx);
 if(!$srv)
     die("listen failed: $errstr\n");
-echo "listening on http://127.0.0.1:$port/\n";
+echo "listening on http://$addr:$port/\n";
 
 function lines($n)
 {
