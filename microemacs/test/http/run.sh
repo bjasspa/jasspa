@@ -11,6 +11,12 @@ groups=${*:-apache tls auth limit slow 8081 timeout raw}
 home=$(mktemp -d)
 trap 'rm -rf "$home"; [ -n "$raw" ] && kill $raw' EXIT
 
+# text files for post form values, the final line end is not part of a p value
+printf 'hello world\n' > "$home/p-lf.txt"
+printf 'hello world\r\n' > "$home/p-crlf.txt"
+printf 'hello world' > "$home/p-none.txt"
+printf 'hello\n\n' > "$home/p-two.txt"
+
 raw=
 if ! (exec 3<>/dev/tcp/127.0.0.1/8080) 2>/dev/null; then
     php "$dir/rawserver.php" 8080 > "$home/rawserver.log" 2>&1 &
@@ -21,6 +27,6 @@ fi
 for g in $groups; do
     extra=
     [ "$g" = timeout ] && extra="-v %sock-recv-timeout=2 -v %sock-send-timeout=2"
-    HOME=$home timeout -s KILL 600 "$mec" -v %httest-group=$g -v %httest-dir=$PWD $extra \
+    HOME=$home timeout -s KILL 600 "$mec" -v %httest-group=$g -v %httest-dir=$PWD -v %httest-tmp=$home $extra \
         -p "@$dir/httptest" < /dev/null 2>&1 | tr '\r' '\n' | grep -v '^$'
 done

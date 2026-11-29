@@ -8,7 +8,8 @@ drop the `Authorization` header before PHP sees it, failures that are Apache's, 
 
 Restart ME before changing `%sock-send-timeout` or `%sock-recv-timeout`, they are read once.
 
-Upload tests need local files, any content, given to `%http-post-file` as an absolute path:
+Upload tests need local files, any content, given to `%http-post-file` or `%http-post-form` as an
+absolute path:
 
 | File | Size |
 |---|---|
@@ -32,8 +33,7 @@ with a scratch `HOME`. It prints PASS or FAIL for each test, and the http consol
 if nothing is listening there.
 
 The tests check `$result`, the HTTP status or a negative error code as documented with `find-file`,
-and that `find-file` fails when the request does. The three multipart upload tests fail, ME
-sends no `Content-Type: multipart/form-data` header with the boundary, deferred.
+and that `find-file` fails when the request does.
 
 ## Scripts
 
@@ -78,15 +78,20 @@ sends no `Content-Type: multipart/form-data` header with the boundary, deferred.
 | Recv timeout, body | `slow.php?beats=5&interval=3000`, `%sock-recv-timeout` 2 | fails after the first beat |
 | Heartbeat | `slow.php?beats=10` | `..........` then `slow page ok` after 10s |
 | Form data | `echo.php`, `%http-post-data` `a=1&b=hello` | `method: POST`, `post a: ..., value 1`, `post b: ..., value hello` |
-| Upload | `echo.php`, `%http-post-file` each upload file | `file file: ... size <n>` and the md5 of the file |
-| Empty upload | `echo.php`, `%http-post-file` `upload-empty.bin` | `method: GET`, the current behaviour for an empty file |
+| Post file | `echo.php`, `%http-post-file` each upload file | `header Content-Type: application/octet-stream`, `raw body: <n> bytes` and the file's md5 |
+| Empty post file | `echo.php`, `%http-post-file` `upload-empty.bin` | `method: POST`, `raw body: 0 bytes` |
+| Post file type | as above with `%http-header` `content-type: text/plain` | that header, matched in any case |
+| Form text | `echo.php`, `%http-post-form` `\|tpurpose=assistants\|tnote=a;b=c\|` | `post purpose: ..., value assistants`, `value a;b=c` |
+| Form files | `echo.php`, `%http-post-form` `\|tpurpose=x\|fdoc=upload-1m.bin;filename=curriculum.txt;type=text/plain\|fe=upload-empty.bin\|` | `file doc: name curriculum.txt, size 1048576` and its md5, `file e: ... size 0` |
+| Form p values | `echo.php`, `p` items from files ending LF, CRLF, nothing and two LFs (`run.sh` makes them) | 11, 11, 11 and 6 bytes |
+| Form errors | an unknown type, no `=`, an unknown option, a `*` name, with `%http-post-data`, with a `Content-Type` in `%http-header`, a missing file | `$result` -1, or -7 for the file |
 | Whole body upload | `echo.php`, `%http-header` `:PUT:Content-Type: application/octet-stream`, `%http-post-file` `upload-1m.bin` | `method: PUT`, `raw body: 1048576 bytes` and the file's md5 |
 | Custom method | `echo.php`, `%http-header` `:DELETE:` | `method: DELETE` |
 | Extra header | `echo.php`, `%http-header` `X-Me-Test: 1` | `header X-Me-Test: 1` |
 | Basic auth | `http://me:secret@localhost/metest/echo.php` | `header Authorization: Basic bWU6c2VjcmV0` |
 | Close option | `echo.php`, `%http-flags` containing `C` | `header Connection: close`, console: Closing |
 | Cookies | `cookie.php` twice, `%http-cookies` set to `""` first | second load receives `count=1`, `%http-cookies` holds `count=2` |
-| Upload loop | `echo.php` with `upload-100k.bin`, repeated 200 times | all succeed, Apache closes after 100 requests per connection (`MaxKeepAliveRequests`) and ME opens a new one |
+| Upload loop | `echo.php` with `upload-100k.bin`, repeated 200 times, as a post file and as a form | all succeed, Apache closes after 100 requests per connection (`MaxKeepAliveRequests`) and ME opens a new one |
 
 ## Raw server
 
@@ -111,7 +116,8 @@ every connection. Paths take `n`, a line count (20), the lines are as `lines.php
 | Short body | `/short` | fails, "File socket read error" |
 | Extra bytes | `/extra`, then `/` | `extra page ok`, the second load is on a new connection |
 | Retry | `/drop` twice within 4.5s | second: console Reusing, "Reconnecting as server closed the connection" (details logging), New, `request 1 on this connection` |
-| Retry upload | as Retry with `%http-post-file` `upload-100k.bin` | `body <n> bytes`, a little over 102400 with the multipart wrapping, sent again on the new connection |
+| Retry upload | as Retry with `%http-post-file` `upload-100k.bin`, then with a form | the body sent again on the new connection |
+| Form format | `/echo`, a form with text, `f` with `;filename=x"y.txt;type=text/plain` and `p` parts | the request as sent: the boundary header, `name="doc"; filename="x%22y.txt"`, the part types, values without their final line end |
 | No retry with form data | as Retry with `%http-post-data` `a=1` | fails -25, form data is not sent twice |
 | Recv timeout | `/hold?s=5`, `%sock-recv-timeout` 2 | fails after 2s, "Timed out waiting to read" |
 

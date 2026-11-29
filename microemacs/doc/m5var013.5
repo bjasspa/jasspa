@@ -55,14 +55,15 @@ its value using macro code.
 \*(mS cookie support is minimal, it does not support  domains,  expires, paths etc. it is up to the user or supporting
 macros to implement any additional features required.
 .PP
-\fB%http-header\fR can effect how a file is submitted using 
-.Ht %http-post-file 5 ,
-see help for the variable for more information.
+A "\fCContent-Type:\fR" in \fB%http-header\fR sets the type of a file submitted with
+.Ht %http-post-file 5
+and cannot be used with \fB%http-post-form\fR, see help for the variables for more information.
 .SH "SEE ALSO"
 .na
 .Ht %http-flags 5 ,
 .Ht %http-post-data 5 ,
 .Ht %http-post-file 5 ,
+.Ht %http-post-form 5 ,
 .Ht find-file 2 ,
 .Ht ftp 3 .
 .ad

@@ -845,7 +845,8 @@ ffFtpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
 }
 
 static int
-ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meBuffer *bp)
+ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName,
+               meUByte *postForm, meBuffer *bp)
 {
     meUByte buff[meBUF_SOCK_SIZE_MAX], urlBuff[meBUF_SIZE_MAX], *hst, *prt, *usr, *psw, *ups=NULL, *fl, *dd, cc;
     meUShort flags;
@@ -907,7 +908,7 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
     if(ffUrlGetInfo(io,&hst,&prt,&usr,&psw) <= 0)
         return meFALSE;
     
-    if((ii=meSockHttpOpen(io,flags,hst,ii,usr,psw,fl,cookie,hdr,fdLen,frmData,postFName,buff)) < 0)
+    if((ii=meSockHttpOpen(io,flags,hst,ii,usr,psw,fl,cookie,hdr,fdLen,frmData,postFName,postForm,buff)) < 0)
     {
         ii = meSockHttpResult(ii);
         meStrcpy(resultStr,meItoa(ii));
@@ -964,13 +965,13 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
                 return meABORT;
             return mlwrite(MWABORT|MWPAUSE,(meUByte *) "[Following redirections disabled - see console]");
         }
-        else if(!meStrcmp(url,dd) && ((io->redirect > 1) || ((fdLen == 0) && (postFName == NULL))))
+        else if(!meStrcmp(url,dd) && ((io->redirect > 1) || ((fdLen == 0) && (postFName == NULL) && (postForm == NULL))))
         {
             if(rwflag & meRWFLAG_SILENT)
                 return meABORT;
             return mlwrite(MWABORT|MWPAUSE,(meUByte *)"[Redirection loop to %s]",buff);
         }
-        return ffHttpFileOpen(io,rwflag,dd,cookie,hdr,0,NULL,NULL,bp);
+        return ffHttpFileOpen(io,rwflag,dd,cookie,hdr,0,NULL,NULL,NULL,bp);
     }
     meStrcpy(resultStr,meItoa(ii));
     io->length = io->conn->urlLen;
@@ -1101,7 +1102,7 @@ ffUrlFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
     {
         meCookie *cookie;
         meVariable *vp;
-        meUByte *s1, *s2, *cv, *hdr;
+        meUByte *s1, *s2, *s3, *cv, *hdr;
         meInt s1l;
         hdr = ((vp = getUsrLclCmdVarP((meUByte *)"http-header",usrVarList)) == NULL) ? NULL:vp->value;
         if(((vp = getUsrLclCmdVarP((meUByte *)"http-post-data",usrVarList)) == NULL) || ((s1=vp->value) == NULL) || ((s1l=(meInt) meStrlen(s1)) == 0))
@@ -1117,6 +1118,10 @@ ffUrlFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
         else
             /* clear the variable value now so the file does not get pushed again on a redirect */
             vp->value = meStrdup((meUByte *)"");
+        if(((vp = getUsrLclCmdVarP((meUByte *)"http-post-form",usrVarList)) == NULL) || ((s3=vp->value) == NULL) || (*s3 == '\0'))
+            s3 = NULL;
+        else
+            vp->value = meStrdup((meUByte *)"");
         if(((vp = getUsrLclCmdVarP((meUByte *)"http-cookies",usrVarList)) == NULL) || ((cv=vp->value) == NULL))
             cookie = NULL;
         else
@@ -1128,13 +1133,15 @@ ffUrlFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
                 ffUrlCookie.buffLen = (meInt) meStrlen(cv);
             }
         }
-        ii = ffHttpFileOpen(io,rwflag,url,cookie,hdr,s1l,s1,s2,bp);
+        ii = ffHttpFileOpen(io,rwflag,url,cookie,hdr,s1l,s1,s2,s3,bp);
         if((cookie != NULL) && (ffUrlCookie.value != cv))
             vp->value = ffUrlCookie.value;
         if(s1 != NULL)
             free(s1);
         if(s2 != NULL)
             free(s2);
+        if(s3 != NULL)
+            free(s3);
     }
     else
     {

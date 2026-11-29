@@ -16,6 +16,7 @@
 //   /extra       a Content-Length body followed by bytes that are not part of it
 //   /drop        keep-alive page, a later request on the same connection is closed unanswered
 //   /hold?s=     reads the request then sends nothing for s seconds (10)
+//   /echo        the request, header and body, exactly as received
 // Each request is logged to stdout.
 
 $port = (int) ($argv[1] ?? 8080);
@@ -58,7 +59,7 @@ function put($s,$data,$delay=0)
 }
 
 // Writes the response, returns true to keep the connection
-function respond($s,$target,$nreq,$blen)
+function respond($s,$target,$nreq,$blen,$req)
 {
     $u = parse_url($target);
     $q = [];
@@ -130,6 +131,9 @@ function respond($s,$target,$nreq,$blen)
         $b = "extra page ok\n";
         put($s,head('200 OK',"Content-Length: ".strlen($b)."\r\n$ka").$b."EXTRA BYTES NOT IN THE BODY\n");
         return true;
+    case '/echo':
+        put($s,head('200 OK',"Content-Length: ".strlen($req)."\r\n$ka").$req);
+        return true;
     case '/hold':
         sleep(max(0,(int) ($q['s'] ?? 10)));
         $b = "hold page ok\n";
@@ -177,12 +181,13 @@ for(;;)
             $blen = preg_match('/^content-length:\s*(\d+)/mi',$hdr,$m) ? (int) $m[1]:0;
             if(strlen($conns[$id]['buf']) < ($p+4+$blen))
                 break;
+            $req = substr($conns[$id]['buf'],0,$p+4+$blen);
             $conns[$id]['buf'] = substr($conns[$id]['buf'],$p+4+$blen);
             $nreq = ++$conns[$id]['reqs'];
             $parts = explode(' ',strtok($hdr,"\r\n"));
             $target = $parts[1] ?? '/';
             echo "conn $id request $nreq: ".($parts[0] ?? '?')." $target, body $blen bytes\n";
-            if(!respond($s,$target,$nreq,$blen))
+            if(!respond($s,$target,$nreq,$blen,$req))
             {
                 echo "conn $id closed by server\n";
                 fclose($s);

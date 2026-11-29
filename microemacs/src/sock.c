@@ -1760,30 +1760,6 @@ meSockConnectExpire(int all)
 }
 
 
-/* Appends the next block of the post file at ss, up to se less room for the closing boundary bnd which follows the last block.
- * Returns NULL on a read error */
-static meUByte *
-meSockPostFill(FILE *pfp, meInt *remain, meUByte *ss, meUByte *se, meUByte *bnd, int bndLen)
-{
-    meInt ll=(meInt) (se-64-ss);
-    
-    if(ll > *remain)
-        ll = *remain;
-    if(ll > 0)
-    {
-        if((ll = (meInt) fread(ss,1,ll,pfp)) <= 0)
-            return NULL;
-        ss += ll;
-        *remain -= ll;
-    }
-    if((*remain == 0) && (bndLen > 0))
-    {
-        memcpy(ss,bnd,bndLen);
-        ss += bndLen;
-    }
-    return ss;
-}
-
 /* Chunked body decoder states, meConnect.chkState */
 #define meCHK_SIZE  1                           /* chunk size, chkLen the value or -1 before a digit */
 #define meCHK_EXT   2                           /* chunk extension, up to the end of the size line */
@@ -1805,25 +1781,32 @@ meSockPostFill(FILE *pfp, meInt *remain, meUByte *ss, meUByte *se, meUByte *bnd,
 
 /* An http request, it owns copies of its strings and post data and its own send buffer so it can be stepped from the main loop
  * while ffbuf and the caller's buffers are used for other things */
+/* A piece of a request body, in memory or a file read in blocks when sent */
+typedef struct {
+    meUByte  *data;                             /* a memory piece's bytes, NULL for a file */
+    meUByte  *fname;                            /* a file piece's file name */
+    meInt     len;                              /* bytes sent */
+    meInt     size;                             /* a file's size when the request was made, len plus a stripped line end */
+} meSockPiece;
+
 typedef struct meSockHttpReq {
     meUByte  *host;
     meUByte  *user;
     meUByte  *pass;
     meUByte  *file;
     meUByte  *hdr;
-    meUByte  *frmData;
-    meUByte  *postFName;
+    meSockPiece *pcs;                           /* the body, pcCount pieces of bodyLen bytes in all */
     meCookie *cookie;
     meCookie *rcookie;                          /* the cookie the response updates, NULL if none */
     FILE     *pfp;
     meUByte  *sndBase;                          /* the send buffer of sndSize bytes */
-    meUByte  *sndBuf;                           /* what is being sent, sndBase or the form data */
-    meUByte  *sndNext;                          /* form data too big for sndBuf, sent after the header */
+    meUByte  *sndBuf;                           /* what is being sent */
     meTime    deadline;                         /* when a wait for the socket times out, 0 for never */
     meInt     port;
-    meInt     fdLen;
-    meInt     pfr;                              /* post file bytes still to read */
-    meInt     pbndLen;
+    meInt     pcCount;
+    meInt     pcCur;                            /* the piece being copied to sndBase and the bytes done */
+    meInt     pcPos;
+    meInt     bodyLen;
     meInt     sndSize;
     meInt     sndPos;
     meInt     sndLen;
@@ -1833,7 +1816,9 @@ typedef struct meSockHttpReq {
     meUByte   kept;                             /* sent on a kept connection, which the server may have closed */
     meUByte   body;                             /* the first write, the header, has been sent */
     meUByte   head;                             /* a HEAD request, the response has no body */
-    meUByte   pbnd[64];
+    meUByte   hasBody;                          /* a POST unless the header gives the method */
+    meUByte   noRetry;                          /* form data is not sent again, the server may have acted on it */
+    meUByte   ctype[80];                        /* the body's Content-Type, "" for the one in hdr */
 #if MEOPT_OPENSSL
     meUByte   sni[meSOCK_HOST_SIZE];
 #endif
@@ -1870,7 +1855,7 @@ meSockHttpFail(meIo *io, meSockHttpReq *req, meInt ret, int err)
                 snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read response header - %d,%d",ret,err);
             else
                 snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: %s write error %d,%d",
-                         (!req->body) ? "HTTP header":((req->pfp != NULL) ? "Post file":"Form data"),ret,err);
+                         (!req->body) ? "HTTP header":"Request body",ret,err);
             ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
         }
 #if MEOPT_OPENSSL
@@ -1889,12 +1874,68 @@ meSockHttpFail(meIo *io, meSockHttpReq *req, meInt ret, int err)
     return rr;
 }
 
+/* Copies the body from the current piece to sndBase from ss, up to the end of the buffer or the body. A file piece is opened
+ * when reached and must still be the size it was when the request was made. Returns the end or NULL on an error, logged */
+static meUByte *
+meSockHttpFill(meIo *io, meSockHttpReq *req, meUByte *ss)
+{
+    meUByte *se=req->sndBase+req->sndSize, bb[4];
+    meSockPiece *pc;
+    meInt ll;
+    
+    while((ss < se) && (req->pcCur < req->pcCount))
+    {
+        pc = req->pcs + req->pcCur;
+        if((ll = pc->len - req->pcPos) > (se-ss))
+            ll = (meInt) (se-ss);
+        if(pc->data != NULL)
+            memcpy(ss,pc->data+req->pcPos,ll);
+        else
+        {
+            if((req->pfp == NULL) && ((req->pfp = fopen((char *) pc->fname,"rb")) == NULL))
+                goto fill_error;
+            if((ll > 0) && (fread(ss,1,ll,req->pfp) != (size_t) ll))
+                goto fill_error;
+        }
+        ss += ll;
+        if((req->pcPos += ll) == pc->len)
+        {
+            if(pc->data == NULL)
+            {
+                /* skip a stripped line end, then the file must end */
+                if(((ll = pc->size - pc->len) > 0) && (fread(bb,1,ll,req->pfp) != (size_t) ll))
+                    goto fill_error;
+                if(fgetc(req->pfp) != EOF)
+                    goto fill_error;
+                fclose(req->pfp);
+                req->pfp = NULL;
+            }
+            req->pcCur++;
+            req->pcPos = 0;
+        }
+    }
+    return ss;
+fill_error:
+    if(req->pfp != NULL)
+    {
+        fclose(req->pfp);
+        req->pfp = NULL;
+    }
+    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+    {
+        snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read post file, or it has changed size [%s]",
+                 req->pcs[req->pcCur].fname);
+        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+    }
+    return NULL;
+}
+
 /* Builds the request in sndBuf with as much of the body as fits, so a small upload is a single write */
 static int
 meSockHttpRequest(meIo *io, meSockHttpReq *req)
 {
     meUByte *ss, *hdr=req->hdr, *rbuff=req->rbuff;
-    meInt fdLen=req->fdLen, pfs=0, ll;
+    meInt ll;
     
     if(io->urlOpts & meSOCKOPT_LOG_STATUS)
     {
@@ -1906,32 +1947,9 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
         strcpy((char *) (rbuff+24+ll),"...");
         ffSUrlLogger(io,meSOCKOPT_LOG_STATUS,rbuff);
     }
-    req->pfr = 0;
-    req->pbndLen = 0;
-    req->sndNext = NULL;
     req->body = 0;
+    req->pcCur = req->pcPos = 0;
     ss = req->sndBuf = req->sndBase;
-    if(req->postFName != NULL)
-    {
-        if((req->pfp=fopen((char *) req->postFName,"rb")) == NULL)
-        {
-            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-            {
-                snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to open post file [%s]",req->postFName);
-                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-            }
-            meSockClose(io,1);
-            return -19;
-        }
-        fseek(req->pfp,0,SEEK_END);
-        if((req->pfr = fdLen = ftell(req->pfp)) <= 0)
-        {
-            fclose(req->pfp);
-            req->pfp = NULL;
-        }
-        else
-            fseek(req->pfp,0,SEEK_SET);
-    }
     req->head = 0;
     if((hdr != NULL) && (hdr[0] == ':'))
     {
@@ -1943,7 +1961,7 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
         req->head = (((ss-req->sndBuf) == 4) && !meStrnicmp(req->sndBuf,(meUByte *) "HEAD",4));
         *ss++ = ' ';
     }
-    else if(fdLen > 0)
+    else if(req->hasBody)
     {
         /* send POST message to http */
         strcpy((char *) ss,"POST ");
@@ -1983,29 +2001,11 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
         strncpy((char *) io->conn->urlUsr,(char *) req->user,meSOCK_USER_SIZE-1);
         io->conn->urlUsr[meSOCK_USER_SIZE-1] = '\0';
     }
-    if(fdLen > 0)
+    if(req->hasBody)
     {
-        pfs = ((hdr == NULL) || (strstr((char *) hdr,"Content-Type:") == NULL));
-        if(req->pfp != NULL)
-        {
-            if(pfs)
-            {
-                meUByte *s1, *s2;
-                if((s1 = (meUByte *) strrchr((char *) req->postFName,'/')) == NULL)
-                    s1 = req->postFName;
-                if((s2 = (meUByte *) strrchr((char *) s1,'\\')) == NULL)
-                    s2 = s1;
-                pfs = sprintf((char *) rbuff,"\r\n----5Iz6dTINmxNFw6S42Ryf98IBXX1NCe%x",(meUInt) meClock());
-                ll = sprintf((char *) rbuff+pfs,"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"%s\"\r\nContent-Type: application/octet-stream\r\n\r\n",s2);
-                fdLen += pfs-2+ll+pfs+4;
-            }
-        }
-        else if(pfs)
-        {
-            strcpy((char *) ss,"\r\nContent-Type: application/x-www-form-urlencoded");
-            ss += 49;
-        }
-        ss += sprintf((char *) ss,"\r\nContent-Length: %d",fdLen);
+        if(req->ctype[0] != '\0')
+            ss += sprintf((char *) ss,"\r\nContent-Type: %s",req->ctype);
+        ss += sprintf((char *) ss,"\r\nContent-Length: %d",req->bodyLen);
     }
     if((req->rcookie = req->cookie) != NULL)
     {
@@ -2030,39 +2030,10 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
     }
     strcpy((char *) ss,"\r\n\r\n");
     ss += 4;
-    if(fdLen > 0)
+    if((ss = meSockHttpFill(io,req,ss)) == NULL)
     {
-        if(req->pfp != NULL)
-        {
-            if(pfs)
-            {
-                ll = (meInt) strlen((char *) rbuff+2);
-                memcpy(ss,rbuff+2,ll);
-                ss += ll;
-                memcpy(req->pbnd,rbuff,pfs);
-                memcpy(req->pbnd+pfs,"--\r\n",4);
-                req->pbndLen = pfs+4;
-            }
-            if((ss = meSockPostFill(req->pfp,&req->pfr,ss,req->sndBuf+req->sndSize,req->pbnd,req->pbndLen)) == NULL)
-            {
-                fclose(req->pfp);
-                req->pfp = NULL;
-                if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-                {
-                    snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read post file [%s]",req->postFName);
-                    ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-                }
-                meSockClose(io,1);
-                return -22;
-            }
-        }
-        else if(((ss-req->sndBuf)+fdLen) <= req->sndSize)
-        {
-            memcpy(ss,req->frmData,fdLen);
-            ss += fdLen;
-        }
-        else
-            req->sndNext = req->frmData;
+        meSockClose(io,1);
+        return -22;
     }
     req->sndPos = 0;
     req->sndLen = (meInt) (ss-req->sndBuf);
@@ -2425,31 +2396,15 @@ meSockHttpStep(meIo *io, meSockHttpReq *req)
                 req->sndPos += ret;
             }
             req->body = 1;
-            if((req->pfp != NULL) && (req->pfr > 0))
-            {
-                if((ss = meSockPostFill(req->pfp,&req->pfr,req->sndBase,req->sndBase+req->sndSize,req->pbnd,req->pbndLen)) == NULL)
-                {
-                    fclose(req->pfp);
-                    req->pfp = NULL;
-                    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-                    {
-                        snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read post file [%s]",req->postFName);
-                        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
-                    }
-                    meSockClose(io,1);
-                    return -22;
-                }
-                req->sndBuf = req->sndBase;
-                req->sndLen = (meInt) (ss-req->sndBuf);
-            }
-            else if(req->sndNext != NULL)
-            {
-                req->sndBuf = req->sndNext;
-                req->sndNext = NULL;
-                req->sndLen = req->fdLen;
-            }
-            else
+            if(req->pcCur >= req->pcCount)
                 break;
+            if((ss = meSockHttpFill(io,req,req->sndBase)) == NULL)
+            {
+                meSockClose(io,1);
+                return -22;
+            }
+            req->sndBuf = req->sndBase;
+            req->sndLen = (meInt) (ss-req->sndBuf);
             req->sndPos = 0;
         }
         if(req->pfp != NULL)
@@ -2522,7 +2477,7 @@ meSockHttpStep(meIo *io, meSockHttpReq *req)
             else if(ret < -1)
                 return ret;
             /* a request with form data is not sent again as the server may have acted on it */
-            else if(req->kept && (req->fdLen <= 0))
+            else if(req->kept && !req->noRetry)
             {
                 if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
                     ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,(meUByte *) "meSock Info: Reconnecting as server closed the connection");
@@ -2763,6 +2718,7 @@ meSockHttpDrive(meIo *io, meSockHttpReq *req, int ret)
 static void
 meSockHttpFree(meSockHttpReq *req)
 {
+    meInt ii;
     if(req->pfp != NULL)
         fclose(req->pfp);
     meNullFree(req->host);
@@ -2770,8 +2726,15 @@ meSockHttpFree(meSockHttpReq *req)
     meNullFree(req->pass);
     meNullFree(req->file);
     meNullFree(req->hdr);
-    meNullFree(req->frmData);
-    meNullFree(req->postFName);
+    if(req->pcs != NULL)
+    {
+        for(ii=0 ; ii<req->pcCount ; ii++)
+        {
+            meNullFree(req->pcs[ii].data);
+            meNullFree(req->pcs[ii].fname);
+        }
+        meFree(req->pcs);
+    }
     meNullFree(req->sndBase);
     meFree(req);
 }
@@ -2787,26 +2750,247 @@ meSockStrdup(meUByte *ss, int *err)
     return dd;
 }
 
-/* Creates a request with copies of its strings and post data, the send buffer has room for the header and a block of post data */
+/* Adds a memory piece of len bytes (copied) or a file piece, len < 0 strips the file's final line end. Returns 0, -1 on a
+ * malloc failure or -19 if the file cannot be read */
+static int
+meSockPieceAdd(meSockHttpReq *req, meUByte *data, meInt len, meUByte *fname)
+{
+    meSockPiece *pc;
+    if((req->pcCount & 7) == 0)
+    {
+        if((pc = meRealloc(req->pcs,(req->pcCount+8)*sizeof(meSockPiece))) == NULL)
+            return -1;
+        req->pcs = pc;
+    }
+    pc = req->pcs + req->pcCount;
+    memset(pc,0,sizeof(meSockPiece));
+    if(fname == NULL)
+    {
+        if((pc->data = meMalloc(len+1)) == NULL)
+            return -1;
+        memcpy(pc->data,data,len);
+        pc->len = len;
+    }
+    else
+    {
+        FILE *fp;
+        meUByte bb[2];
+        long ll;
+        if((pc->fname = meStrdup(fname)) == NULL)
+            return -1;
+        req->pcCount++;
+        if((fp = fopen((char *) fname,"rb")) == NULL)
+            return -19;
+        fseek(fp,0,SEEK_END);
+        if((ll = ftell(fp)) < 0)
+            ll = -1;
+        else if((len < 0) && (ll > 0))
+        {
+            /* a text value from a file, the end of its last line is not part of it */
+            meInt ss=(ll > 1) ? 2:1;
+            fseek(fp,-ss,SEEK_END);
+            if(fread(bb,1,ss,fp) != (size_t) ss)
+                ll = -1;
+            else if((ss == 2) && (bb[0] == '\r') && (bb[1] == '\n'))
+                len = 2;
+            else if((bb[ss-1] == '\n') || (bb[ss-1] == '\r'))
+                len = 1;
+            else
+                len = 0;
+        }
+        fclose(fp);
+        if((ll < 0) || (ll > 0x7fffffff))
+            return -19;
+        pc->size = (meInt) ll;
+        pc->len = pc->size - ((len > 0) ? len:0);
+        req->bodyLen += pc->len;
+        return 0;
+    }
+    req->bodyLen += pc->len;
+    req->pcCount++;
+    return 0;
+}
+
+/* Copies len bytes of ss to dd as a Content-Disposition quoted value, a " CR or LF is encoded as in an HTML form. Returns the end */
+static meUByte *
+meSockDispQuote(meUByte *dd, meUByte *ss, meInt len)
+{
+    meUByte cc;
+    *dd++ = '"';
+    while(--len >= 0)
+    {
+        if((cc = *ss++) == '"')
+            dd += sprintf((char *) dd,"%%22");
+        else if(cc == '\r')
+            dd += sprintf((char *) dd,"%%0D");
+        else if(cc == '\n')
+            dd += sprintf((char *) dd,"%%0A");
+        else
+            *dd++ = cc;
+    }
+    *dd++ = '"';
+    return dd;
+}
+
+/* Splits %http-post-form into its parts, see the http-post-form documentation. Returns 0, -21 for an invalid form, which is
+ * logged, -19 for a file that cannot be read or -1 on a malloc failure */
+static int
+meSockHttpForm(meIo *io, meSockHttpReq *req, meUByte *form)
+{
+    meUByte *pp, *ie, *nm, *ne, *vv, *ve, *fn, *fe, *ty, *te, *op, *oe, *hh, *dd, sep, tt;
+    meInt ll;
+    int ret;
+    
+    if(((sep = *form) == '\0') || (form[1] == '\0'))
+        goto form_error;
+    for(pp=form+1 ; *pp != '\0' ; pp = (*ie == '\0') ? ie:ie+1)
+    {
+        if((ie = (meUByte *) strchr((char *) pp,sep)) == NULL)
+            ie = pp + strlen((char *) pp);
+        if(ie == pp)
+            continue;
+        tt = *pp;
+        nm = pp+1;
+        for(ne=nm ; (ne < ie) && (*ne != '=') ; ne++)
+            ;
+        if((ne == nm) || (ne == ie) || ((tt != 't') && (tt != 'f') && (tt != 'p')))
+            goto form_error;
+        vv = ne+1;
+        ve = ie;
+        fn = ty = NULL;
+        fe = te = NULL;
+        if(tt != 't')
+        {
+            for(ve=vv ; (ve < ie) && (*ve != ';') ; ve++)
+                ;
+            /* *name for a buffer is reserved */
+            if((ve == vv) || (*vv == '*'))
+                goto form_error;
+            for(op=ve ; op < ie ; op=oe)
+            {
+                for(oe=op+1 ; (oe < ie) && (*oe != ';') ; oe++)
+                    ;
+                if((tt == 'f') && ((oe-op) > 10) && !strncmp((char *) op,";filename=",10))
+                {
+                    fn = op+10;
+                    fe = oe;
+                }
+                else if(((oe-op) > 6) && !strncmp((char *) op,";type=",6))
+                {
+                    ty = op+6;
+                    te = oe;
+                }
+                else
+                    goto form_error;
+            }
+            if((tt == 'f') && (fn == NULL))
+            {
+                for(fn=fe=ve ; (fn > vv) && (fn[-1] != '/') && (fn[-1] != '\\') ; fn--)
+                    ;
+            }
+        }
+        /* the part header, a CR LF ends the previous part's content */
+        ll = (meInt) (256 + 3*(ne-nm) + ((fn == NULL) ? 0:3*(fe-fn)) + ((ty == NULL) ? 0:(te-ty)));
+        if((hh = meMalloc(ll)) == NULL)
+            return -1;
+        dd = hh;
+        if(req->pcCount)
+        {
+            *dd++ = '\r';
+            *dd++ = '\n';
+        }
+        dd += sprintf((char *) dd,"--%s\r\nContent-Disposition: form-data; name=",req->ctype+30);
+        dd = meSockDispQuote(dd,nm,(meInt) (ne-nm));
+        if(fn != NULL)
+        {
+            strcpy((char *) dd,"; filename=");
+            dd = meSockDispQuote(dd+11,fn,(meInt) (fe-fn));
+        }
+        if(ty != NULL)
+            dd += sprintf((char *) dd,"\r\nContent-Type: %.*s",(int) (te-ty),ty);
+        else if(tt == 'f')
+            dd += sprintf((char *) dd,"\r\nContent-Type: application/octet-stream");
+        memcpy(dd,"\r\n\r\n",4);
+        dd += 4;
+        ret = meSockPieceAdd(req,hh,(meInt) (dd-hh),NULL);
+        meFree(hh);
+        if(ret < 0)
+            return ret;
+        if(tt == 't')
+            ret = meSockPieceAdd(req,vv,(meInt) (ve-vv),NULL);
+        else if((ve-vv) >= meSOCK_BUFF_SIZE)
+            goto form_error;
+        else
+        {
+            memcpy(req->rbuff,vv,ve-vv);
+            req->rbuff[ve-vv] = '\0';
+            ret = meSockPieceAdd(req,NULL,(tt == 'p') ? -1:0,req->rbuff);
+        }
+        if(ret < 0)
+        {
+            if((ret == -19) && (io->urlOpts & meSOCKOPT_LOG_ERROR))
+            {
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to open post form file [%s]",req->pcs[req->pcCount-1].fname);
+                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+            }
+            return ret;
+        }
+    }
+    if(req->pcCount == 0)
+        goto form_error;
+    dd = req->rbuff;
+    dd += sprintf((char *) dd,"\r\n--%s--\r\n",req->ctype+30);
+    return meSockPieceAdd(req,req->rbuff,(meInt) (dd-req->rbuff),NULL);
+form_error:
+    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+    {
+        snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Invalid %%http-post-form [%s]",form);
+        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+    }
+    return -21;
+}
+
+/* Tests for a Content-Type header in hdr, case insensitively */
+static int
+meSockHdrHasCType(meUByte *hdr)
+{
+    meUByte *ss;
+    if(hdr == NULL)
+        return 0;
+    if(*hdr == ':')
+    {
+        /* skip the :VERB: */
+        if((ss = (meUByte *) strchr((char *) hdr+1,':')) == NULL)
+            return 0;
+        hdr = ss+1;
+    }
+    for(ss=hdr ; *ss != '\0' ; ss++)
+        if(((ss == hdr) || (ss[-1] == '\n')) && !meStrnicmp(ss,(meUByte *) "Content-Type:",13))
+            return 1;
+    return 0;
+}
+
+/* Creates a request with copies of its strings and the body as pieces, the send buffer has room for the header and a block of
+ * the body. At most one of fdLen form data, postFName and postForm may be given. Returns NULL with *rr the error */
 static meSockHttpReq *
-meSockHttpNew(meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
-              meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName)
+meSockHttpNew(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
+              meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, int *rr)
 {
     meSockHttpReq *req;
     meInt ll;
-    int err=0;
+    int err=0, hasCType;
     
     if((req = meMalloc(sizeof(meSockHttpReq))) == NULL)
+    {
+        *rr = -1;
         return NULL;
+    }
     memset(req,0,sizeof(meSockHttpReq));
     req->host = meSockStrdup(host,&err);
     req->user = meSockStrdup(user,&err);
     req->pass = meSockStrdup(pass,&err);
     req->file = meSockStrdup(file,&err);
     req->hdr = meSockStrdup(hdr,&err);
-    req->postFName = meSockStrdup(postFName,&err);
-    if((fdLen > 0) && ((req->frmData = meMalloc(fdLen)) != NULL))
-        memcpy(req->frmData,frmData,fdLen);
     ll = meFIOBUFSIZ + 1024 + (meInt) strlen((char *) file) + (meInt) strlen((char *) host);
     if(hdr != NULL)
         ll += (meInt) strlen((char *) hdr);
@@ -2816,18 +3000,76 @@ meSockHttpNew(meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte 
         ll += 2 * (meInt) strlen((char *) user);
     if(pass != NULL)
         ll += 2 * (meInt) strlen((char *) pass);
-    if(postFName != NULL)
-        ll += 2 * (meInt) strlen((char *) postFName);
     req->sndSize = ll;
-    if(err || ((fdLen > 0) && (req->frmData == NULL)) || ((req->sndBase = meMalloc(ll)) == NULL))
+    if(err || ((req->sndBase = meMalloc(ll)) == NULL))
     {
+        *rr = -1;
         meSockHttpFree(req);
         return NULL;
     }
     req->cookie = cookie;
     req->port = port;
-    req->fdLen = fdLen;
     req->flags = flags;
+    
+    hasCType = meSockHdrHasCType(hdr);
+    err = 0;
+    if(((fdLen > 0) + (postFName != NULL) + (postForm != NULL)) > 1)
+    {
+        if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Only one of %http-post-data, %http-post-file and %http-post-form may be set");
+        err = -21;
+    }
+    else if(fdLen > 0)
+    {
+        req->hasBody = req->noRetry = 1;
+        if(!hasCType)
+            strcpy((char *) req->ctype,"application/x-www-form-urlencoded");
+        err = meSockPieceAdd(req,frmData,fdLen,NULL);
+    }
+    else if(postFName != NULL)
+    {
+        req->hasBody = 1;
+        if(!hasCType)
+            strcpy((char *) req->ctype,"application/octet-stream");
+        /* *name for a buffer is reserved */
+        if(*postFName == '*')
+        {
+            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: A buffer cannot be posted yet");
+            err = -21;
+        }
+        else
+            err = meSockPieceAdd(req,NULL,0,postFName);
+        if((err == -19) && (io->urlOpts & meSOCKOPT_LOG_ERROR))
+        {
+            snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to open post file [%s]",postFName);
+            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+        }
+    }
+    else if(postForm != NULL)
+    {
+        req->hasBody = 1;
+        if(hasCType)
+        {
+            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: %http-post-form cannot be used with a Content-Type in %http-header");
+            err = -21;
+        }
+        else
+        {
+            if(meRndSeed[0] == 0)
+                meXoshiro128Seed();
+            sprintf((char *) req->ctype,"multipart/form-data; boundary=----meBoundary%08x%08x%08x%08x",meXoshiro128Next(),
+                    meXoshiro128Next(),meXoshiro128Next(),meXoshiro128Next());
+            err = meSockHttpForm(io,req,postForm);
+        }
+    }
+    if(err < 0)
+    {
+        *rr = err;
+        meSockHttpFree(req);
+        return NULL;
+    }
     return req;
 }
 
@@ -2864,7 +3106,7 @@ meSockHttpResult(int err)
 
 int
 meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
-               meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *rbuff)
+               meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meUByte *rbuff)
 {
     meSockHttpReq *req;
     int ret;
@@ -2872,18 +3114,12 @@ meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *use
     /* once the sockets are set up a failure is loading OpenSSL */
     if(meSockSetup(io,flags) < 0)
         return ((flags & meSOCKFLG_USE_SSL) && meSockHasInit) ? -24:-1;
-    if((fdLen > 0) && (postFName != NULL))
+    if((req = meSockHttpNew(io,flags | (io->urlOpts & meSOCKOPT_CLOSE) | meSOCKFLG_INUSE,host,port,user,pass,file,cookie,hdr,
+                            fdLen,frmData,postFName,postForm,&ret)) == NULL)
     {
-        if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Cannot use http form data and post file at the same time");
-        return -21;
-    }
-    if((req = meSockHttpNew(flags | (io->urlOpts & meSOCKOPT_CLOSE) | meSOCKFLG_INUSE,host,port,user,pass,file,cookie,hdr,
-                            fdLen,frmData,postFName)) == NULL)
-    {
-        if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+        if((ret == -1) && (io->urlOpts & meSOCKOPT_LOG_ERROR))
             ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Failed to allocate the request");
-        return -1;
+        return ret;
     }
     if((ret = meSockHttpDrive(io,req,meSockHttpStart(io,req))) >= 0)
     {
