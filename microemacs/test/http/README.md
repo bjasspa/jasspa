@@ -29,8 +29,9 @@ root, with the upload files in the current directory:
 
 The groups are `apache tls auth limit slow 8081 timeout raw ipipe`, all by default, each in a fresh
 mec with a scratch `HOME`. It prints PASS or FAIL for each test, and the http console for a failure.
-`MEC` selects the binary, the default is the debug mec in `src/`. It starts `rawserver.php` on 8080
-if nothing is listening there.
+`MEC` selects the binary, the default is the debug mec in `src/`. `HTTEST_HOST` is the Apache
+server's host, default `localhost`, e.g. `HTTEST_HOST=shelob test/http/run.sh`. It starts
+`rawserver.php` on 127.0.0.1:8080 if nothing is listening there, so the raw tests need a local PHP.
 
 The tests check `$result`, the HTTP status or a negative error code as documented with `find-file`,
 and that `find-file` fails when the request does.

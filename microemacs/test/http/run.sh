@@ -4,10 +4,12 @@
 # Groups: apache tls auth limit slow 8081 timeout raw ipipe (default all). MEC selects the binary, the
 # upload-*.bin files are looked for in the current directory. Uses a scratch HOME so the user's
 # own setup is not loaded or changed, and starts rawserver.php on 8080 if nothing listens there.
+# HTTEST_HOST is the Apache server's host (localhost), rawserver.php always runs locally.
 
 dir=$(cd "$(dirname "$0")" && pwd)
 mec=${MEC:-$dir/../../src/.linux6-intel64-gcc14-debug-utf8-mec/mec}
 groups=${*:-apache tls auth limit slow 8081 timeout raw ipipe}
+host=${HTTEST_HOST:-localhost}
 home=$(mktemp -d)
 # stdin is held open, ipipe-find-file tests wait in the event loop which treats the end of stdin as the terminal gone
 exec 3< <(exec sleep 3600)
@@ -30,6 +32,6 @@ fi
 for g in $groups; do
     extra=
     [ "$g" = timeout ] && extra="-v %sock-recv-timeout=2 -v %sock-send-timeout=2"
-    HOME=$home timeout -s KILL 600 "$mec" -v %httest-group=$g -v %httest-dir=$PWD -v %httest-tmp=$home $extra \
+    HOME=$home timeout -s KILL 600 "$mec" -v %httest-group=$g -v %httest-dir=$PWD -v %httest-tmp=$home -v %httest-host=$host $extra \
         -p "@$dir/httptest" <&3 2>&1 | tr '\r' '\n' | grep -v '^$'
 done
