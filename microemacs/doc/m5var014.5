@@ -37,8 +37,8 @@ Only one of the variables can be used at a time.
 When \fB%http-post-data\fR is set its value is submitted as URL encoded form data with a "\fCContent-Type:
 application/x-www-form-urlencoded\fR" header.
 .PP
-When \fB%http-post-file\fR is set its value must be the path of an existing local file, the file is submitted as the
-whole request body. The "\fCContent-Type:\fR" is the one given in
+When \fB%http-post-file\fR is set its value must be the path of an existing local file or a buffer name (see below),
+which is submitted as the whole request body. The "\fCContent-Type:\fR" is the one given in
 .Ht %http-header 5 ,
 otherwise "\fCapplication/octet-stream\fR". The header name is matched in any case.
 .PP
@@ -50,8 +50,8 @@ with a character giving its type, followed by the field name, an '\fC=\fR' and t
 A text field, the value is sent exactly as given.
 .IP "\fBf\fR\fIname\fR\fB=\fR\fIfile-name\fR[\fB;filename=\fR\fIname\fR][\fB;type=\fR\fImime-type\fR]"
 A file, sent exactly as it is. The \fBfilename\fR option sets the file name given to the server, the default is the
-base name of \fIfile-name\fR, and the \fBtype\fR option its content type, the default is
-"\fCapplication/octet-stream\fR".
+base name of \fIfile-name\fR, or for a buffer the base name of its file or, if it has none, the buffer name, and the
+\fBtype\fR option its content type, the default is "\fCapplication/octet-stream\fR".
 .IP "\fBp\fR\fIname\fR\fB=\fR\fIfile-name\fR[\fB;type=\fR\fImime-type\fR]"
 A text field whose value is the content of the file, less the line ending at the end of its last line if it has one
 (to keep a final line ending the file must end with an empty line).
@@ -66,12 +66,22 @@ set-variable %http-post-form "|tpurpose=assistants|ffile=/data/xc1.txt;filename=
 find-file "https://api.example.com/v1/files"
 .CE
 .PP
-A file name starting with a '\fC*\fR' is reserved for posting a buffer, a file whose name does start with a '\fC*\fR'
-can be given as "\fC./*name\fR". A file must be the same size when it is sent as when the request is started.
+A file name starting with a '\fC*\fR' is a buffer, the '\fC*\fR' is dropped and the rest is the buffer's name, e.g.
+"\fC**req*\fR" is buffer \fC*req*\fR. The buffer's content is sent exactly as
+.Ht write-buffer 2
+would save it, in the buffer's line ending style and encoding, with
+.Ht binary 2m
+or
+.Ht rbin 2m
+data converted back to bytes and the hidden text of any
+.Ht narrow 2m
+included, so a binary file can be posted from a buffer in \fBrbin\fR mode. The buffer is copied when the request is
+started and is not changed. A file whose name does start with a '\fC*\fR' can be given as "\fC./*name\fR". A file must
+be the same size when it is sent as when the request is started.
 .PP
 If the request cannot be made because a variable is invalid, or more than one is set,
 .Ht $result 5
-is set to \fC-1\fR, and to \fC-7\fR if a file cannot be read, see
+is set to \fC-1\fR, and to \fC-7\fR if a file cannot be read or a buffer does not exist, see
 .Ht find-file 2 .
 .SH "SEE ALSO"
 .na

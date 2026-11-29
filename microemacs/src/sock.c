@@ -2750,8 +2750,9 @@ meSockStrdup(meUByte *ss, int *err)
     return dd;
 }
 
-/* Adds a memory piece of len bytes (copied) or a file piece, len < 0 strips the file's final line end. Returns 0, -1 on a
- * malloc failure or -19 if the file cannot be read */
+/* Adds a memory piece of len bytes (copied) or a file piece, a file name starting with a '*' is the buffer named by the rest,
+ * which is copied as write-buffer would save it. len < 0 strips the file's or buffer's final line end. Returns 0, -1 on a
+ * malloc failure or -19 if the file or buffer cannot be read */
 static int
 meSockPieceAdd(meSockHttpReq *req, meUByte *data, meInt len, meUByte *fname)
 {
@@ -2779,6 +2780,14 @@ meSockPieceAdd(meSockHttpReq *req, meUByte *data, meInt len, meUByte *fname)
         if((pc->fname = meStrdup(fname)) == NULL)
             return -1;
         req->pcCount++;
+        if(*fname == '*')
+        {
+            meBuffer *bp;
+            if(((bp = bfind(fname+1,0)) == NULL) || ((pc->data = ffWriteBufferMemory(bp,&pc->len,(len < 0))) == NULL))
+                return -19;
+            req->bodyLen += pc->len;
+            return 0;
+        }
         if((fp = fopen((char *) fname,"rb")) == NULL)
             return -19;
         fseek(fp,0,SEEK_END);
@@ -2863,8 +2872,7 @@ meSockHttpForm(meIo *io, meSockHttpReq *req, meUByte *form)
         {
             for(ve=vv ; (ve < ie) && (*ve != ';') ; ve++)
                 ;
-            /* *name for a buffer is reserved */
-            if((ve == vv) || (*vv == '*'))
+            if((ve == vv) || ((*vv == '*') && (ve == vv+1)))
                 goto form_error;
             for(op=ve ; op < ie ; op=oe)
             {
@@ -2885,8 +2893,30 @@ meSockHttpForm(meIo *io, meSockHttpReq *req, meUByte *form)
             }
             if((tt == 'f') && (fn == NULL))
             {
-                for(fn=fe=ve ; (fn > vv) && (fn[-1] != '/') && (fn[-1] != '\\') ; fn--)
-                    ;
+                if(*vv == '*')
+                {
+                    /* a buffer's file name, or the buffer name */
+                    meBuffer *bp;
+                    meUByte cc=*ve;
+                    *ve = '\0';
+                    bp = bfind(vv+1,0);
+                    *ve = cc;
+                    if((bp != NULL) && (bp->fileName != NULL))
+                    {
+                        fn = getFileBaseName(bp->fileName);
+                        fe = fn + strlen((char *) fn);
+                    }
+                    else
+                    {
+                        fn = vv+1;
+                        fe = ve;
+                    }
+                }
+                else
+                {
+                    for(fn=fe=ve ; (fn > vv) && (fn[-1] != '/') && (fn[-1] != '\\') ; fn--)
+                        ;
+                }
             }
         }
         /* the part header, a CR LF ends the previous part's content */
@@ -2930,7 +2960,7 @@ meSockHttpForm(meIo *io, meSockHttpReq *req, meUByte *form)
         {
             if((ret == -19) && (io->urlOpts & meSOCKOPT_LOG_ERROR))
             {
-                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to open post form file [%s]",req->pcs[req->pcCount-1].fname);
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read post form file or buffer [%s]",req->pcs[req->pcCount-1].fname);
                 ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
             }
             return ret;
@@ -3031,18 +3061,10 @@ meSockHttpNew(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user
         req->hasBody = 1;
         if(!hasCType)
             strcpy((char *) req->ctype,"application/octet-stream");
-        /* *name for a buffer is reserved */
-        if(*postFName == '*')
-        {
-            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: A buffer cannot be posted yet");
-            err = -21;
-        }
-        else
-            err = meSockPieceAdd(req,NULL,0,postFName);
+        err = meSockPieceAdd(req,NULL,0,postFName);
         if((err == -19) && (io->urlOpts & meSOCKOPT_LOG_ERROR))
         {
-            snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to open post file [%s]",postFName);
+            snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read post file or buffer [%s]",postFName);
             ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
         }
     }

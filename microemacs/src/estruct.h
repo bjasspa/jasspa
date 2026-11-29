@@ -1721,6 +1721,9 @@ typedef struct meIo {
 
     meUShort   urlOpts;                 /* Option flags such as logging etc */
     meConnect *conn;
+    meUByte   *memBuf;                  /* a write to memory, memLen bytes of memSize, see ffWriteBufferMemory */
+    meInt      memLen;
+    meInt      memSize;
 #endif
 #ifdef MEOPT_TFS
     tfsFile   *tfsp;                    /* The tack-on file system handle */

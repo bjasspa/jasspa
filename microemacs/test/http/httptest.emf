@@ -12,6 +12,7 @@ set-variable .httest.fail 0
   set-variable .miss ""
   set-variable #l0 @1
   !iif &not &seq &lef #l0 1 "|"  set-variable #l0 &spr "|%s|" #l0
+  -1 buffer-mode "magic"
   beginning-of-buffer
   set-variable #l1 0
   !while &not &seq &set #l2 &lget #l0 &inc #l1 1 ""
@@ -106,6 +107,7 @@ set-variable .httest.fail 0
   !endif
   !if &and &seq .why "" &not &seq .ncon ""
     !force find-buffer "*http-console*"
+    -1 buffer-mode "magic"
     beginning-of-buffer
     !force search-forward .ncon
     !iif $status  set-variable .why &cat "console has: " .ncon
@@ -118,6 +120,39 @@ set-variable .httest.fail 0
 ; httest-check "name" condition "detail shown on failure"
 0 define-macro httest-check
   httest-report @1 &cond @2 "" @3
+!emacro
+
+; httest-buffers - buffers to post, LF and CRLF ends, UTF-16 with a BOM, one narrowed and the 1MB file in rbin
+0 define-macro httest-buffers
+  !force 0 delete-buffer "*post-lf*"
+  find-buffer "*post-lf*"
+  -1 buffer-mode "cr"
+  1 buffer-mode "lf"
+  insert-string "hello world"
+  !force 0 delete-buffer "*post-crlf*"
+  find-buffer "*post-crlf*"
+  1 buffer-mode "cr"
+  1 buffer-mode "lf"
+  insert-string "hello world"
+  !force 0 delete-buffer "*post-u16*"
+  find-buffer "*post-u16*"
+  -1 buffer-mode "cr"
+  1 buffer-mode "lf"
+  set-variable $buffer-encoding "utf16le-bom"
+  insert-string "hello world"
+  !force 0 delete-buffer "*post-nar*"
+  find-buffer "*post-nar*"
+  -1 buffer-mode "cr"
+  1 buffer-mode "lf"
+  insert-string "a\nb\nc"
+  beginning-of-buffer
+  forward-line
+  set-mark
+  forward-line
+  4 narrow-buffer
+  !force 0 delete-buffer "upload-1m.bin"
+  9 find-file %httest-u1m
+  find-buffer "*scratch*"
 !emacro
 
 ; httest-wait seconds
@@ -166,7 +201,24 @@ define-macro httest-apache
   set-variable %http-header "content-type: text/plain"
   httest-run "post file own type" &cat #l9 "echo.php" "|header content-type: text/plain|raw body: 102400 bytes|" "200" "" "" "" %httest-u100 ""
   unset-variable %http-header
-  httest-run "post file buffer reserved" &cat #l9 "echo.php" "" "-1" "" "" "" "*buf" ""
+  httest-run "post missing buffer" &cat #l9 "echo.php" "" "-7" "" "" "" "**no-such*" ""
+  httest-buffers
+  httest-run "post buffer lf" &cat #l9 "echo.php" "raw body: 12 bytes, md5 6f5902ac237024bdd0c176cb93063dc4" "200" "" "" "" "**post-lf*" ""
+  httest-run "post buffer crlf" &cat #l9 "echo.php" "raw body: 13 bytes, md5 a0f2a3c1dcd5b1cac71bf0c03f2ff1bd" "200" "" "" "" "**post-crlf*" ""
+  httest-run "post buffer utf-16" &cat #l9 "echo.php" "raw body: 26 bytes, md5 2b71528636595cdb43684fa683751113" "200" "" "" "" "**post-u16*" ""
+  httest-run "post narrowed buffer" &cat #l9 "echo.php" "raw body: 6 bytes, md5 40c53c58fdafacc83cfff6ee3d2f6d69" "200" "" "" "" "**post-nar*" ""
+  find-buffer "*post-nar*"
+  set-variable #l0 &bmod "narrow"
+  find-buffer "*scratch*"
+  httest-check "narrowed buffer still narrowed" #l0 "narrow mode lost"
+  httest-run "post rbin buffer" &cat #l9 "echo.php" "raw body: 1048576 bytes, md5 ac36225e52ba96a8c30778a7fab1e972" "200" "" "" "" "*upload-1m.bin" ""
+  find-buffer "upload-1m.bin"
+  set-variable #l0 &bmod "edit"
+  find-buffer "*scratch*"
+  httest-check "posted buffer unchanged" &not #l0 "buffer changed"
+  set-variable %httest-form "|fdoc=**post-lf*|fbin=*upload-1m.bin|pv=**post-crlf*|pw=**post-u16*|px=**post-nar*|"
+  httest-run "form buffers" &cat #l9 "echo.php" "|post v: 11 bytes|post w: 24 bytes|post x: 5 bytes|file doc: name *post-lf*, size 12|file bin: name upload-1m.bin, size 1048576, error 0, md5 ac36225e52ba96a8c30778a7fab1e972|" "200" "" "" "" "" ""
+  set-variable %httest-form ""
   set-variable %httest-form "|tpurpose=assistants|tnote=a;b=c|"
   httest-run "form text" &cat #l9 "echo.php" "|method: POST|post purpose: 10 bytes|value assistants|post note: 5 bytes|value a;b=c|" "200" "" "" "" "" ""
   set-variable %httest-form &spr "|ffile=%s|" %httest-u100
@@ -183,8 +235,8 @@ define-macro httest-apache
   httest-run "form no =" &cat #l9 "echo.php" "" "-1" "" "" "" "" ""
   set-variable %httest-form &spr "|ff=%s;foo=x|" %httest-u0
   httest-run "form unknown option" &cat #l9 "echo.php" "" "-1" "" "" "" "" ""
-  set-variable %httest-form "|ff=*buf|"
-  httest-run "form buffer reserved" &cat #l9 "echo.php" "" "-1" "" "" "" "" ""
+  set-variable %httest-form "|ff=**no-such*|"
+  httest-run "form missing buffer" &cat #l9 "echo.php" "" "-7" "" "" "" "" ""
   set-variable %httest-form "|ta=1|"
   httest-run "form with post data" &cat #l9 "echo.php" "" "-1" "" "" "" "" "b=2"
   set-variable %http-header "Content-Type: x/y"

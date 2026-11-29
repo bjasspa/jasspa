@@ -464,6 +464,7 @@ extern meUByte ffUrlGetType(meUByte *url);
 extern void ffSUrlLogger(meIo *io, meUByte type, meUByte *txt);
 extern void ffCloseSockets(meIo *io, int force);
 extern int  meSockHttpResult(int err);
+extern meUByte *ffWriteBufferMemory(meBuffer *bp, meInt *len, int noFinalEol);
 #define ffUrlTypeIsSecure(ft)   ((ft) & meIOTYPE_SSL)
 #define ffUrlTypeIsPipe(ft)     ((ft) & meIOTYPE_PIPE)
 #define ffUrlTypeIsFile(ft)     ((ft) & meIOTYPE_FILE)
@@ -512,6 +513,8 @@ void ffReadFileClose(meIo *io, meUInt flags);
 /* read as single byte in io->codePage, set by the caller */
 #define meRWFLAG_CODEPAGE   0x100000
 #endif
+/* write to io->memBuf, see ffWriteBufferMemory */
+#define meRWFLAG_MEMORY     0x200000
 
 extern int      ffReadFile(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp, meLine *hlp,
                            meUInt uoffset, meUInt loffset, meInt length);

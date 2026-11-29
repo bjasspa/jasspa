@@ -2737,7 +2737,26 @@ ffputBuf(meIo *io)
         meEncrypt(ffbuf,ffremain);
 #endif
 #if MEOPT_SOCKET
-    if(ffUrlTypeIsFtp(io->type))
+    if(io->memBuf != NULL)
+    {
+        if((io->memLen + ffremain) > io->memSize)
+        {
+            meUByte *mb;
+            meInt ss=io->memSize;
+            while((io->memLen + ffremain) > ss)
+                ss <<= 1;
+            if((mb = meRealloc(io->memBuf,ss)) == NULL)
+            {
+                io->flags |= meIOFLAG_ERROR;
+                return meABORT;
+            }
+            io->memBuf = mb;
+            io->memSize = ss;
+        }
+        memcpy(io->memBuf+io->memLen,ffbuf,ffremain);
+        io->memLen += ffremain;
+    }
+    else if(ffUrlTypeIsFtp(io->type))
     {
         if(meSockWrite(io,ffremain,ffbuf,0) < 0)
         {
@@ -2964,8 +2983,10 @@ ffWriteFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
     if((bp != NULL) && meModeTest(bp->mode,MDCRYPT) && (meCryptBufferInit(bp) <= 0))
        return meFALSE;
 #endif
-    io->type = ffUrlGetType(fname);
-    if(ffUrlTypeIsPipe(io->type))
+    if(flags & meRWFLAG_MEMORY)
+        /* io->memBuf receives the data, there is no file */
+        io->type = meIOTYPE_NONE;
+    else if(ffUrlTypeIsPipe(io->type = ffUrlGetType(fname)))
     {
 #ifdef _WIN32
         io->fp = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -3428,7 +3449,9 @@ ffWriteFileClose(meIo *io, meUInt flags, meBuffer *bp)
     }
     
 #if MEOPT_SOCKET
-    if(ffUrlTypeIsHttpFtpDict(io->type))
+    if(flags & meRWFLAG_MEMORY)
+        ;
+    else if(ffUrlTypeIsHttpFtpDict(io->type))
     {
         if(ffUrlFileClose(io,flags) <= 0)
             ret = meABORT;
@@ -3508,6 +3531,53 @@ ffWriteFile(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
     }
     return meFALSE;
 }
+
+#if MEOPT_SOCKET
+/* Writes buffer bp to memory exactly as write-buffer would save it, but quietly and without a backup or time stamp, for an http
+ * request body, noFinalEol drops the last line's line end. Returns the malloc'd data with its length in *len, or NULL. The
+ * globals of a file being read are kept */
+meUByte *
+ffWriteBufferMemory(meBuffer *bp, meInt *len, int noFinalEol)
+{
+    meIo mio;
+    meLine *lp, *llp;
+    int ok=0, ofr=ffremain;
+    
+    memset(&mio,0,sizeof(meIo));
+    mio.fp = meBadFile;
+    if((mio.memBuf = meMalloc(mio.memSize = 4096)) == NULL)
+        return NULL;
+    if(ffWriteFileOpen(&mio,NULL,meRWFLAG_WRITE|meRWFLAG_MEMORY|meRWFLAG_AUTOSAVE|meRWFLAG_SILENT,bp) > 0)
+    {
+        llp = meLineGetPrev(bp->baseLine);
+#if MEOPT_EXTENDED
+        while((llp != bp->baseLine) && (llp->flag & meLINE_MARKUP))
+            llp = meLineGetPrev(llp);
+#endif
+        for(lp = meLineGetNext(bp->baseLine) ; lp != bp->baseLine ; lp = meLineGetNext(lp))
+        {
+#if MEOPT_EXTENDED
+            if(lp->flag & meLINE_MARKUP)
+                continue;
+#endif
+            if(ffWriteFileWrite(&mio,meLineGetLength(lp),meLineGetText(lp),
+                                ((lp == llp) && noFinalEol) ? 0:meLineGetEolFlag(bp,lp)) <= 0)
+                break;
+        }
+        ok = (lp == bp->baseLine);
+        if(ffWriteFileClose(&mio,meRWFLAG_WRITE|meRWFLAG_MEMORY,bp) <= 0)
+            ok = 0;
+    }
+    ffremain = ofr;
+    if(!ok)
+    {
+        meFree(mio.memBuf);
+        return NULL;
+    }
+    *len = mio.memLen;
+    return mio.memBuf;
+}
+#endif
 
 #if MEOPT_EXTENDED
 int
