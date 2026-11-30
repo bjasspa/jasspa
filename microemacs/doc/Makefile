@@ -511,6 +511,7 @@ clean::
 	$(RMDIR) htm
 	$(RM) $(MEHTMZIP)
 	$(RM) me.hhp
+	$(RM) jasspa-mehtm-[0-9]*.zip
 # Tar 8.4 HTML (.html) archive
 $(MEHTMLTGZ): me.hts
 	$(RMDIR) html
@@ -524,6 +525,7 @@ $(MEHTMLTGZ): me.hts
 clean::
 	$(RMDIR) html
 	$(RM) $(MEHTMLTGZ)
+	$(RM) jasspa-mehtml-[0-9]*.tar.gz
 # Github pages docs (.html) dir
 web_pages/me/index.html: me.hts
 	$(RMDIR) web_pages
