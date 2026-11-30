@@ -25,6 +25,7 @@ jobs:
         run: |
            echo INFO: uname -a
            uname -a
+           sudo apt install -y libxpm-dev
            sudo apt install -y libxft-dev
            echo ncurses version
            pkg-config --modversion ncurses

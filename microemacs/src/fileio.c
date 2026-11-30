@@ -1953,21 +1953,17 @@ ffDecideEncoding(meUByte *ss, int len, int *valid, int *invalid)
     return 0;
 }
 
-/* Converts a UTF-8 or legacy line read from the file to internal text. The choice between
- * UTF-8 and legacy is made at the first non-ASCII byte as everything before it reads the same
- * either way, using the rest of the line and the current block */
+/* Converts a UTF-8 or legacy line read from the file to internal text from ss, its first non-ASCII or NUL byte. The choice
+ * between UTF-8 and legacy is made at the first non-ASCII byte as everything before it reads the same either way, using the
+ * rest of the line and the current block */
 static meLine *
-ffDecodeLine(meIo *io, meLine *lp)
+ffDecodeLineRest(meIo *io, meLine *lp, meUByte *ss)
 {
-    meUByte *ss=lp->text, *se=ss+lp->length, *dd, cc=0;
+    meUByte *se=lp->text+lp->length, *dd, cc=*ss;
     meLine *nlp, *flp=NULL, *plp=NULL;
     meUInt uc;
     int ll, cl, utf8;
 
-    while((ss < se) && ((cc=*ss) != 0) && (cc < 0x80))
-        ss++;
-    if(ss == se)
-        return lp;
     if(io->encoding & meENCODING_DETECT)
     {
         /* decided at the first non-ASCII byte, a NUL before it does not count; UTF-8 only if the
@@ -2081,6 +2077,24 @@ ffDecodeLine(meIo *io, meLine *lp)
     meFree(lp);
     ffpending = flp->next;
     return flp;
+}
+
+/* A line all ASCII with no NUL, nearly every line, is returned as it is, checked 8 bytes at a time and inlined */
+static meLine *
+ffDecodeLine(meIo *io, meLine *lp)
+{
+    meUByte *ss=lp->text, *se=ss+lp->length;
+    meULong ww;
+    while((se - ss) >= 8)
+    {
+        memcpy(&ww,ss,8);
+        if(ffWordHigh(ww) || ffWordZero(ww))
+            break;
+        ss += 8;
+    }
+    while((ss < se) && (*ss != 0) && (*ss < 0x80))
+        ss++;
+    return (ss == se) ? lp:ffDecodeLineRest(io,lp,ss);
 }
 #endif
 
