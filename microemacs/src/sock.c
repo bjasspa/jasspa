@@ -66,7 +66,6 @@
 #endif
 
 #ifdef _WIN32
-#define meBadSocket        INVALID_SOCKET
 #define meSockLibGetFunc   GetProcAddress
 #define meSockGetError()   ((int) GetLastError())
 #define meSocketGetError() ((int) WSAGetLastError())
@@ -90,10 +89,10 @@
 #include <dlfcn.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <fcntl.h>
 #include <netdb.h>
 #include <arpa/inet.h>
 #include <sys/un.h>
-#define meBadSocket        -1
 #define meSockLibGetFunc   dlsym
 #define meSockGetError()   ((int) (errno))
 #define meSocketGetError() ((int) (errno))
@@ -1294,7 +1293,11 @@ meSockSetup(meIo *io, meUShort flags)
 #ifdef _WIN32
         {
             WSADATA wsaData;
+#ifdef _WINSOCK2
+            if(WSAStartup(MAKEWORD(2,2),&wsaData))
+#else
             if(WSAStartup(MAKEWORD(1,1),&wsaData))
+#endif
             {
                 ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: WSAStartup failed");
                 return -1;
@@ -1320,27 +1323,230 @@ meSockSetup(meIo *io, meUShort flags)
 }
 
 
+#ifdef _WIN32
+#define meSocketWouldBlock(e)  ((e) == WSAEWOULDBLOCK)
+#define meSocketInterrupted(e) ((e) == WSAEINTR)
+#define meSocketInProgress(e)  ((e) == WSAEWOULDBLOCK)
+#else
+#define meSocketWouldBlock(e)  (((e) == EAGAIN) || ((e) == EWOULDBLOCK))
+#define meSocketInterrupted(e) ((e) == EINTR)
+#define meSocketInProgress(e)  (((e) == EINPROGRESS) || ((e) == EINTR))
+#endif
+
+static int
+meSockSetNonBlock(meSOCKET sck)
+{
+#ifdef _WIN32
+    u_long on=1;
+    return (ioctlsocket(sck,FIONBIO,&on) == 0) ? 0:-1;
+#else
+    int ff;
+    return (((ff = fcntl(sck,F_GETFL,0)) >= 0) && (fcntl(sck,F_SETFL,ff|O_NONBLOCK) >= 0)) ? 0:-1;
+#endif
+}
+
+/* The deadline for a wait in the direction want, from the send or recv timeout, 0 if there is no limit */
+static meTime
+meSockDeadline(meInt want)
+{
+    meInt to=((want == meSOCKRET_WANT_WRITE) ? timeoutSnd:timeoutRcv) * (1000/MESOCK_TIMEO_MULT);
+    return (to > 0) ? meTimeOffsetNow()+to:0;
+}
+
+/* Waits until deadline (0 for no limit, -1 to poll) for sck to be readable, or writable if wr. Returns 1 when ready, 0 on
+ * timeout, -1 on error. A failed connect is only reported in the except set on Windows, on UNIX that is out of band data so is
+ * not used. */
+static int
+meSockWait(meSOCKET sck, int wr, meTime deadline)
+{
+    fd_set fds;
+#ifdef _WIN32
+    fd_set efds;
+#endif
+    struct timeval tv, *tvp=NULL;
+    meTime now;
+    int ret;
+    
+    for(;;)
+    {
+        if(deadline > 0)
+        {
+            if((now = meTimeOffsetNow()) >= deadline)
+                return 0;
+            tv.tv_sec = (long) ((deadline-now)/1000);
+            tv.tv_usec = (long) (((deadline-now)%1000)*1000);
+            tvp = &tv;
+        }
+        else if(deadline < 0)
+        {
+            tv.tv_sec = tv.tv_usec = 0;
+            tvp = &tv;
+        }
+        FD_ZERO(&fds);
+        FD_SET(sck,&fds);
+#ifdef _WIN32
+        FD_ZERO(&efds);
+        if(wr)
+            FD_SET(sck,&efds);
+        ret = select((int) sck+1,(wr) ? NULL:&fds,(wr) ? &fds:NULL,&efds,tvp);
+#else
+        ret = select((int) sck+1,(wr) ? NULL:&fds,(wr) ? &fds:NULL,NULL,tvp);
+#endif
+        if(ret > 0)
+            return 1;
+        if((ret < 0) && !meSocketInterrupted(meSocketGetError()))
+            return -1;
+        if((ret == 0) && (deadline < 0))
+            return 0;
+    }
+}
+
+static void
+meSockTimeoutLog(meIo *io, meInt want)
+{
+    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+    {
+        meUByte buff[meSOCK_BUFF_SIZE];
+        int wr=(want == meSOCKRET_WANT_WRITE);
+        snprintf((char *) buff,meSOCK_BUFF_SIZE,"meSock Error: Timed out waiting to %s after %ds",(wr) ? "write":"read",
+                 ((wr) ? timeoutSnd:timeoutRcv)/MESOCK_TIMEO_MULT);
+        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,buff);
+    }
+}
+
+/* Waits until deadline for the direction a primitive returned (want). Returns 1 to retry or -1 with *err set */
+static int
+meSockWaitFor(meIo *io, meSOCKET sck, meInt want, meTime deadline, int *err)
+{
+    int ret;
+    
+    if((ret = meSockWait(sck,(want == meSOCKRET_WANT_WRITE),deadline)) > 0)
+        return 1;
+    if(ret < 0)
+        *err = meSocketGetError();
+    else
+    {
+        *err = 0;
+        meSockTimeoutLog(io,want);
+    }
+    return -1;
+}
+
+/* Reads from the socket without waiting. Returns the count, 0 at the end, a meSOCKRET_WANT_* or -1 on error, *err is set when
+ * not a count */
+static meInt
+meSockRecvRaw(meIo *io, meUByte *buff, meInt len, int *err)
+{
+    meConnect *cn=io->conn;
+    meInt ret;
+#if MEOPT_OPENSSL
+    if(cn->urlFlags & meSOCKFLG_USE_SSL)
+    {
+        if((ret = OPENSSLFunc(SSL_read)(cn->ssl,buff,len)) > 0)
+            return ret;
+        switch(*err = OPENSSLFunc(SSL_get_error)(cn->ssl,ret))
+        {
+        case SSL_ERROR_WANT_READ:
+            return meSOCKRET_WANT_READ;
+        case SSL_ERROR_WANT_WRITE:
+            return meSOCKRET_WANT_WRITE;
+        case SSL_ERROR_ZERO_RETURN:
+            return 0;
+        case SSL_ERROR_SYSCALL:
+        case SSL_ERROR_SSL:
+            cn->urlFlags &= ~meSOCKFLG_SHUTDOWN;
+        }
+        return -1;
+    }
+#endif
+    for(;;)
+    {
+        if((ret = meSocketRead(cn->sck,(char *) buff,len,0)) >= 0)
+        {
+            *err = 0;
+            return ret;
+        }
+        if(!meSocketInterrupted(*err = meSocketGetError()))
+            return (meSocketWouldBlock(*err)) ? meSOCKRET_WANT_READ:-1;
+    }
+}
+
+/* As meSockRecvRaw but first returns what is left in the read buffer */
+static meInt
+meSockRecv(meIo *io, meUByte *buff, meInt len, int *err)
+{
+    meConnect *cn=io->conn;
+    meInt ll;
+    if((ll = cn->rbufLen - cn->rbufPos) > 0)
+    {
+        if(ll > len)
+            ll = len;
+        memcpy(buff,cn->rbuf+cn->rbufPos,ll);
+        cn->rbufPos += ll;
+        return ll;
+    }
+    return meSockRecvRaw(io,buff,len,err);
+}
+
+/* Writes without waiting, as meSockRecvRaw. After a want SSL requires the retry to pass the same buffer and length */
+static meInt
+meSockSend(meIo *io, meUByte *buff, meInt len, int *err)
+{
+    meConnect *cn=io->conn;
+    meInt ret;
+#if MEOPT_OPENSSL
+    if(cn->urlFlags & meSOCKFLG_USE_SSL)
+    {
+        if((ret = OPENSSLFunc(SSL_write)(cn->ssl,buff,len)) > 0)
+            return ret;
+        switch(*err = OPENSSLFunc(SSL_get_error)(cn->ssl,ret))
+        {
+        case SSL_ERROR_WANT_READ:
+            return meSOCKRET_WANT_READ;
+        case SSL_ERROR_WANT_WRITE:
+            return meSOCKRET_WANT_WRITE;
+        case SSL_ERROR_SYSCALL:
+        case SSL_ERROR_SSL:
+            cn->urlFlags &= ~meSOCKFLG_SHUTDOWN;
+        }
+        return -1;
+    }
+#endif
+    for(;;)
+    {
+        if((ret = meSocketWrite(cn->sck,(char *) buff,len,0)) > 0)
+            return ret;
+        if(ret == 0)
+        {
+            *err = 0;
+            return -1;
+        }
+        if(!meSocketInterrupted(*err = meSocketGetError()))
+            return (meSocketWouldBlock(*err)) ? meSOCKRET_WANT_WRITE:-1;
+    }
+}
+
+/* Sync read, waits on a non-blocking connection. A blocking one (ftp, dict) would block only on its SO_RCVTIMEO, an error */
+static meInt
+meSockRecvWait(meIo *io, meUByte *buff, meInt len, int *err)
+{
+    meInt ret;
+    while(((ret = meSockRecv(io,buff,len,err)) < -1) && (io->conn->urlFlags & meSOCKFLG_NONBLOCK))
+        if(meSockWaitFor(io,io->conn->sck,ret,meSockDeadline(ret),err) < 0)
+            return -1;
+    return (ret < -1) ? -1:ret;
+}
+
 static int
 meSockReadLine(meIo *io, meUByte *buff)
 {
     meUByte *dd=buff, cc;
-    meInt ret, err;
+    meInt ret;
+    int err;
     for(;;)
     {
-#if MEOPT_OPENSSL
-        if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-            ret = OPENSSLFunc(SSL_read)(io->conn->ssl,dd,1);
-        else
-#endif
-            ret = meSocketRead(io->conn->sck,(char *) dd,1,0);
-        if(ret <= 0)
+        if((ret = meSockRecvWait(io,dd,1,&err)) <= 0)
         {
-#if MEOPT_OPENSSL
-            if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-                err = OPENSSLFunc(SSL_get_error)(io->conn->ssl,ret);
-            else
-#endif
-                err = (ret == 0) ? 0:meSocketGetError();
             if(io->urlOpts & meSOCKOPT_LOG_ERROR)
             {
                 snprintf((char *) buff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read line - %d,%d",ret,err);
@@ -1348,11 +1554,7 @@ meSockReadLine(meIo *io, meUByte *buff)
             }
 #if MEOPT_OPENSSL
             if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-            {
-                if((err == SSL_ERROR_SYSCALL) || (err == SSL_ERROR_SSL))
-                    io->conn->urlFlags &= ~meSOCKFLG_SHUTDOWN;
                 meSockGetSSLErrors(io,buff);
-            }
 #endif
             io->conn->urlFlags |= meSOCKFLG_CLOSE;
             return -1;
@@ -1413,20 +1615,30 @@ meSockLogConnect(meIo *io, const char *what, const char *extra)
     ffSUrlLogger(io,meSOCKOPT_LOG_STATUS,buff);
 }
 
-static void
+/* Sets the socket timer for the first pooled connection to expire or ipipe-find-file deadline */
+void
 meSockConnectTimer(void)
 {
     meConnect *cn;
     meTime now, nxt;
     
-    if((cn = meSockPool) != NULL)
+#if MEOPT_IPIPES
+    nxt = ffUrlIpipeNext();
+#else
+    nxt = 0;
+#endif
+    for(cn=meSockPool ; cn != NULL ; cn=cn->next)
+        if((nxt == 0) || (cn->expire < nxt))
+            nxt = cn->expire;
+    if(nxt != 0)
     {
-        nxt = cn->expire;
-        while((cn = cn->next) != NULL)
-            if(cn->expire < nxt)
-                nxt = cn->expire;
         now = meTimeOffsetNow();
-        timerSet(SOCKET_TIMER_ID,-1,(nxt > now) ? (meInt) (nxt-now):0);
+        if(nxt < now+TIMER_MIN)
+            nxt = now+TIMER_MIN;
+        /* called after every load step, an alarm already due by nxt, or fired and not yet handled, must stand or a load
+         * stepped more often than TIMER_MIN would push it back for ever */
+        if(!isTimerExpired(SOCKET_TIMER_ID) && (!isTimerSet(SOCKET_TIMER_ID) || (meTimerTime[SOCKET_TIMER_ID] > nxt)))
+            timerSet(SOCKET_TIMER_ID,0,(meInt) (nxt-now));
     }
 }
 
@@ -1505,11 +1717,16 @@ meSockConnectPark(meIo *io)
         return;
     if((cn->urlFlags & meSOCKFLG_DICT) ||
        ((cn->urlFlags & meSOCKFLG_CTRL_INUSE) ? ((cn->urlFlags & meSOCKFLG_INUSE) || (cn->ctrlSck == meBadSocket)):
-        ((cn->urlFlags & meSOCKFLG_CLOSE) || (cn->sck == meBadSocket) || (cn->urlLen < 0))))
+        ((cn->urlFlags & meSOCKFLG_CLOSE) || (cn->sck == meBadSocket) || (cn->urlLen < 0) || (cn->rbufPos < cn->rbufLen))))
     {
         meSockClose(io,1);
         return;
     }
+#if (defined _WINSOCK2) && MEOPT_IPIPES
+    /* an ipipe-find-file load's event select, its next user may be a sync read */
+    if(cn->sck != meBadSocket)
+        WSAEventSelect(cn->sck,NULL,0);
+#endif
     cn->logOpts = io->urlOpts;
     cn->expire = meTimeOffsetNow() + cn->timeout;
     cn->next = meSockPool;
@@ -1571,72 +1788,748 @@ meSockConnectExpire(int all)
 }
 
 
-/* Appends the next block of the post file at ss, up to the end of ffbuf less room for the closing boundary bnd which follows the
- * last block. Returns NULL on a read error */
-static meUByte *
-meSockPostFill(FILE *pfp, meInt *remain, meUByte *ss, meUByte *bnd, int bndLen)
+/* Chunked body decoder states, meConnect.chkState */
+#define meCHK_SIZE  1                           /* chunk size, chkLen the value or -1 before a digit */
+#define meCHK_EXT   2                           /* chunk extension, up to the end of the size line */
+#define meCHK_DATA  3                           /* chunk data, chkLen bytes left */
+#define meCHK_CR    4                           /* the CR LF after the chunk data */
+#define meCHK_LF    5
+#define meCHK_TRAIL 6                           /* trailer lines after the last chunk, chkLen the line length */
+#define meCHK_DONE  7
+
+#define meSOCK_RBUF_SIZE 4096                   /* initial read buffer, doubled for a longer header line */
+#define meSOCK_RBUF_MAX  65536
+
+/* An http request, it owns copies of its strings and post data and its own send buffer so it can be stepped from the main loop
+ * while ffbuf and the caller's buffers are used for other things */
+/* A piece of a request body, in memory or a file read in blocks when sent */
+typedef struct {
+    meUByte  *data;                             /* a memory piece's bytes, NULL for a file */
+    meUByte  *fname;                            /* a file piece's file name */
+    meInt     len;                              /* bytes sent */
+    meInt     size;                             /* a file's size when the request was made, len plus a stripped line end */
+} meSockPiece;
+
+struct meSockHttpReq {
+    meUByte  *host;
+    meUByte  *user;
+    meUByte  *pass;
+    meUByte  *file;
+    meUByte  *hdr;
+    meSockPiece *pcs;                           /* the body, pcCount pieces of bodyLen bytes in all */
+    meCookie *cookie;
+    meCookie *rcookie;                          /* the cookie the response updates, NULL if none */
+    FILE     *pfp;
+    meUByte  *sndBase;                          /* the send buffer of sndSize bytes */
+    meUByte  *sndBuf;                           /* what is being sent */
+    meTime    deadline;                         /* when a wait for the socket times out, 0 for never */
+    meInt     port;
+    meInt     pcCount;
+    meInt     pcCur;                            /* the piece being copied to sndBase and the bytes done */
+    meInt     pcPos;
+    meInt     bodyLen;
+    meInt     sndSize;
+    meInt     sndPos;
+    meInt     sndLen;
+    int       status;                           /* HTTP status, 1 if none or 0 for a redirect, the location is in rbuff */
+    meUShort  flags;
+    meUByte   state;
+    meUByte   kept;                             /* sent on a kept connection, which the server may have closed */
+    meUByte   body;                             /* the first write, the header, has been sent */
+    meUByte   head;                             /* a HEAD request, the response has no body */
+    meUByte   hasBody;                          /* a POST unless the header gives the method */
+    meUByte   noRetry;                          /* form data is not sent again, the server may have acted on it */
+    meUByte   ctype[80];                        /* the body's Content-Type, "" for the one in hdr */
+#if MEOPT_OPENSSL
+    meUByte   sni[meSOCK_HOST_SIZE];
+#endif
+    meUByte   rbuff[meSOCK_BUFF_SIZE];          /* messages, and a redirect's location */
+};
+
+/* Logs the failure of the current state given the failed call's ret and err, closes the connection and returns the error code */
+static int
+meSockHttpFail(meIo *io, meSockHttpReq *req, meInt ret, int err)
 {
-    meInt ll=meFIOBUFSIZ-64-((meInt) (ss-ffbuf));
-    
-    if(ll > *remain)
-        ll = *remain;
-    if(ll > 0)
+    int rr;
+    if(req->state == meSOCKST_CONNECT)
     {
-        if((ll = (meInt) fread(ss,1,ll,pfp)) <= 0)
-            return NULL;
-        ss += ll;
-        *remain -= ll;
+        rr = -16;
+        if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+        {
+            snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to connect socket - error %d",err);
+            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+        }
     }
-    if((*remain == 0) && (bndLen > 0))
+    else
     {
-        memcpy(ss,bnd,bndLen);
-        ss += bndLen;
+        if(req->state == meSOCKST_TLS)
+            rr = -17;
+        else if(req->state == meSOCKST_HEADER)
+            rr = -25;
+        else
+            rr = -20;
+        if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+        {
+            if(rr == -17)
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to connect SSL - error %d,%d",ret,err);
+            else if(rr == -25)
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read response header - %d,%d",ret,err);
+            else
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: %s write error %d,%d",
+                         (!req->body) ? "HTTP header":"Request body",ret,err);
+            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+        }
+#if MEOPT_OPENSSL
+        if(req->flags & meSOCKFLG_USE_SSL)
+            meSockGetSSLErrors(io,req->rbuff);
+#endif
+    }
+    if(req->pfp != NULL)
+    {
+        fclose(req->pfp);
+        req->pfp = NULL;
+    }
+    meSockClose(io,1);
+    if(rr == -25)
+        io->conn->urlLen = 0;
+    return rr;
+}
+
+/* Copies the body from the current piece to sndBase from ss, up to the end of the buffer or the body. A file piece is opened
+ * when reached and must still be the size it was when the request was made. Returns the end or NULL on an error, logged */
+static meUByte *
+meSockHttpFill(meIo *io, meSockHttpReq *req, meUByte *ss)
+{
+    meUByte *se=req->sndBase+req->sndSize, bb[4];
+    meSockPiece *pc;
+    meInt ll;
+    
+    while((ss < se) && (req->pcCur < req->pcCount))
+    {
+        pc = req->pcs + req->pcCur;
+        if((ll = pc->len - req->pcPos) > (se-ss))
+            ll = (meInt) (se-ss);
+        if(pc->data != NULL)
+            memcpy(ss,pc->data+req->pcPos,ll);
+        else
+        {
+            if((req->pfp == NULL) && ((req->pfp = fopen((char *) pc->fname,"rb")) == NULL))
+                goto fill_error;
+            if((ll > 0) && (fread(ss,1,ll,req->pfp) != (size_t) ll))
+                goto fill_error;
+        }
+        ss += ll;
+        if((req->pcPos += ll) == pc->len)
+        {
+            if(pc->data == NULL)
+            {
+                /* skip a stripped line end, then the file must end */
+                if(((ll = pc->size - pc->len) > 0) && (fread(bb,1,ll,req->pfp) != (size_t) ll))
+                    goto fill_error;
+                if(fgetc(req->pfp) != EOF)
+                    goto fill_error;
+                fclose(req->pfp);
+                req->pfp = NULL;
+            }
+            req->pcCur++;
+            req->pcPos = 0;
+        }
     }
     return ss;
-}
-
-static int
-meSockWriteAll(meIo *io, meUByte *ss, meInt ll)
-{
-    int ret;
-    for(;;)
+fill_error:
+    if(req->pfp != NULL)
     {
-#if MEOPT_OPENSSL
-        if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-            ret = OPENSSLFunc(SSL_write)((SSL *) io->conn->ssl,ss,ll);
-        else
-#endif
-            ret = meSocketWrite(io->conn->sck,(char *) ss,ll,0);
-        if((ret <= 0) || ((ll -= ret) <= 0))
-            return ret;
-        ss += ret;
+        fclose(req->pfp);
+        req->pfp = NULL;
     }
+    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+    {
+        snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read post file, or it has changed size [%s]",
+                 req->pcs[req->pcCur].fname);
+        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+    }
+    return NULL;
 }
 
-int
-meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
-               meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *rbuff)
+/* Builds the request in sndBuf with as much of the body as fits, so a small upload is a single write */
+static int
+meSockHttpRequest(meIo *io, meSockHttpReq *req)
 {
-    meUByte *ss, pbnd[64];
-    meInt pfs, pfr=0, ret, err, ll;
-    FILE *pfp=NULL;
-    meSOCKET sck;
-    meCookie *ocookie=cookie;
-    int reused=0, pdone;
-#if MEOPT_OPENSSL
-    SSL *ssl;
-#endif
-    if((meSockSetup(io,flags) < 0) || (meSockConnectGet(io,flags,host,port,user) < 0))
-        return -1;
+    meUByte *ss, *hdr=req->hdr, *rbuff=req->rbuff;
+    meInt ll;
     
-    flags |= (io->urlOpts & meSOCKOPT_CLOSE) | meSOCKFLG_INUSE;
+    if(io->urlOpts & meSOCKOPT_LOG_STATUS)
+    {
+        memcpy(rbuff,"Connected - downloading ",24);
+        ll = (meInt) strlen((char *) req->file);
+        if(ll > 132)
+            ll = 132;
+        memcpy(rbuff+24,req->file,ll);
+        strcpy((char *) (rbuff+24+ll),"...");
+        ffSUrlLogger(io,meSOCKOPT_LOG_STATUS,rbuff);
+    }
+    req->body = 0;
+    req->pcCur = req->pcPos = 0;
+    ss = req->sndBuf = req->sndBase;
+    req->head = 0;
+    if((hdr != NULL) && (hdr[0] == ':'))
+    {
+        meUByte cc;
+        while(((cc=*++hdr) != '\0') && (cc != ':'))
+            *ss++ = cc;
+        if(cc != '\0')
+            hdr++;
+        req->head = (((ss-req->sndBuf) == 4) && !meStrnicmp(req->sndBuf,(meUByte *) "HEAD",4));
+        *ss++ = ' ';
+    }
+    else if(req->hasBody)
+    {
+        /* send POST message to http */
+        strcpy((char *) ss,"POST ");
+        ss += 5;
+    }
+    else
+    {
+        /* send GET message to http */
+        strcpy((char *) ss,"GET ");
+        ss += 4;
+    }
+    strcpy((char *) ss,(char *) req->file);
+    ss += strlen((char *) ss);
+    strcpy((char *) ss," HTTP/1.1\r\nHost: ");
+    ss += 17;
+    strcpy((char *) ss,(char *) req->host);
+    ss += strlen((char *) ss);
+    if(req->port)
+        ss += sprintf((char *) ss,":%d",req->port);
+    if(io->conn->urlFlags & meSOCKFLG_CLOSE)
+    {
+        strcpy((char *) ss,"\r\nConnection: close");
+        ss += 19;
+    }
+    else
+    {
+        strcpy((char *) ss,"\r\nConnection: keep-alive");
+        ss += 24;
+    }
+    if(req->user != NULL)
+    {
+        /* password supplied, encode */
+        strcpy((char *) ss,"\r\nAuthorization: Basic ");
+        ss += 23;
+        snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"%s:%s",req->user,req->pass);
+        ss = strBase64Encode(ss,rbuff);
+        strncpy((char *) io->conn->urlUsr,(char *) req->user,meSOCK_USER_SIZE-1);
+        io->conn->urlUsr[meSOCK_USER_SIZE-1] = '\0';
+    }
+    if(req->hasBody)
+    {
+        if(req->ctype[0] != '\0')
+            ss += sprintf((char *) ss,"\r\nContent-Type: %s",req->ctype);
+        ss += sprintf((char *) ss,"\r\nContent-Length: %d",req->bodyLen);
+    }
+    if((req->rcookie = req->cookie) != NULL)
+    {
+        if((req->cookie->value != NULL) && (req->cookie->value[0] != '\0'))
+        {
+            strcpy((char *) ss,"\r\nCookie: ");
+            ss += 10;
+            strcpy((char *) ss,(char *) req->cookie->value);
+            ss += strlen((char *) ss);
+        }
+        if(req->cookie->buffLen < 0)
+            req->rcookie = NULL;
+    }
+    if((hdr != NULL) && (hdr[0] != '\0'))
+        ss += sprintf((char *) ss,"\r\n%s",hdr);
+    if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
+    {
+        ss[0] = '\n';
+        ss[1] = '\0';
+        ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,(meUByte *) "HTTP Request header:");
+        ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,req->sndBuf);
+    }
+    strcpy((char *) ss,"\r\n\r\n");
+    ss += 4;
+    if((ss = meSockHttpFill(io,req,ss)) == NULL)
+    {
+        meSockClose(io,1);
+        return -22;
+    }
+    req->sndPos = 0;
+    req->sndLen = (meInt) (ss-req->sndBuf);
+    req->state = meSOCKST_SEND;
+    return 0;
+}
 
+/* Parses a response header line, returns 1 at the blank line ending the header, 0 for more or a negative error code */
+static int
+meSockHttpHeaderLine(meIo *io, meSockHttpReq *req, meUByte *ln)
+{
+    meUByte *ss, cc;
+    meInt ll;
+    
+    if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
+        ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,ln);
+    if(ln[0] == '\0')
+    {
+        if((req->status >= 100) && (req->status < 200) && (req->status != 101))
+        {
+            /* an interim response such as 100 Continue, the final response follows */
+            req->status = 1;
+            io->conn->urlLen = -1;
+            io->conn->chkState = 0;
+            io->conn->urlFlags &= ~meSOCKFLG_CHUNKED;
+            return 0;
+        }
+        if(req->head || (req->status == 204) || (req->status == 304))
+        {
+            /* no body whatever the header says */
+            io->conn->urlLen = 0;
+            io->conn->chkState = 0;
+            io->conn->urlFlags &= ~meSOCKFLG_CHUNKED;
+        }
+        if((io->conn->urlFlags & meSOCKFLG_CHUNKED) && (io->conn->urlLen >= 0))
+        {
+            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+            {
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Invalid response, length set for chunked: %d",io->conn->urlLen);
+                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+            }
+            return -27;
+        }
+        return 1;
+    }
+    cc = (ln[0]|0x20);
+    if(cc == 'h')
+    {
+        if(((ln[1]|0x20) == 't') && ((ln[2]|0x20) == 't') && ((ln[3]|0x20) == 'p') &&
+           (ln[4] == '/') && (ln[5] >= '1') && (ln[5] <= '9'))
+        {
+            if((ln[5] == '1') && (ln[6] == '.') && (ln[7] == '0'))
+                /* HTTP/1.0 closes the connection after its reply */
+                io->conn->urlFlags |= meSOCKFLG_CLOSE;
+            ss = ln+5;
+            while(((cc=*++ss) != '\0') && (cc != ' ') && (cc != '\t'))
+                ;
+            if((req->status = atoi((char *) ss)) <= 0)
+                req->status = 1;
+        }
+    }
+    else if(cc == 'c')
+    {
+        if(((ln[1]|0x20) == 'o') && ((ln[2]|0x20) == 'n'))
+        {
+            if(((ln[3]|0x20) == 't') && ((ln[4]|0x20) == 'e') && ((ln[5]|0x20) == 'n') && ((ln[6]|0x20) == 't') && (ln[7] == '-') && ((ln[8]|0x20) == 'l') &&
+               ((ln[9]|0x20) == 'e') && ((ln[10]|0x20) == 'n') && ((ln[11]|0x20) == 'g') && ((ln[12]|0x20) == 't') && ((ln[13]|0x20) == 'h') && (ln[14] == ':'))
+                io->conn->urlLen = atoi((char *) ln+15);
+            else if(((ln[3]|0x20) == 'n') && ((ln[4]|0x20) == 'e') && ((ln[5]|0x20) == 'c') && ((ln[6]|0x20) == 't') && ((ln[7]|0x20) == 'i') &&
+                    ((ln[8]|0x20) == 'o') && ((ln[9]|0x20) == 'n') && (ln[10] == ':'))
+            {
+                ss = ln+11;
+                while(((cc=*ss++) == ' ') || (cc == '\t'))
+                    ;
+                if((cc|0x20) == 'c')
+                    /* Connection: close */
+                    io->conn->urlFlags |= meSOCKFLG_CLOSE;
+            }
+        }
+    }
+    else if(cc == 'k')
+    {
+        if(((ln[1]|0x20) == 'e') && ((ln[2]|0x20) == 'e') && ((ln[3]|0x20) == 'p') && (ln[4] == '-') &&
+           ((ln[5]|0x20) == 'a') && ((ln[6]|0x20) == 'l') && ((ln[7]|0x20) == 'i') && ((ln[8]|0x20) == 'v') &&
+           ((ln[9]|0x20) == 'e') && (ln[10] == ':'))
+        {
+            ss = ln+11;
+            while((cc=*ss++) != '\0')
+            {
+                if(((cc|0x20) == 't') && ((ss[0]|0x20) == 'i') && ((ss[1]|0x20) == 'm') && ((ss[2]|0x20) == 'e') &&
+                   ((ss[3]|0x20) == 'o') && ((ss[4]|0x20) == 'u') && ((ss[5]|0x20) == 't') && (ss[6] == '='))
+                {
+                    ll = atoi((char *) ss+7);
+                    if(ll <= 0)
+                        io->conn->urlFlags |= meSOCKFLG_CLOSE;
+                    else
+                        io->conn->timeout = (ll * 1000) - 500;
+                    break;
+                }
+            }
+        }
+    }
+    else if(cc == 'l')
+    {
+        if(((ln[1]|0x20) == 'o') && ((ln[2]|0x20) == 'c') && ((ln[3]|0x20) == 'a') && ((ln[4]|0x20) == 't') &&
+            ((ln[5]|0x20) == 'i') && ((ln[6]|0x20) == 'o') && ((ln[7]|0x20) == 'n') && (ln[8] == ':'))
+        {
+            /* The requested file is not here, its at the given location - could/should check the http return code (stored in req->status) to check its a 3?? */
+            ss = ln+9;
+            while(((cc=*ss) == ' ') || (cc == '\t'))
+                ss++;
+            if(cc != '\0')
+            {
+                if(strlen((char *) ss) >= meSOCK_BUFF_SIZE)
+                {
+                    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+                        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Redirect location too long");
+                    return -29;
+                }
+                strcpy((char *) req->rbuff,(char *) ss);
+                /* This is only a redirection if the HTTP response status code returned is 3##, e.g. if its 201 created, 
+                 * then this URL is the location of the new resource and not to be redirected to. */
+                if((req->status == 1) || ((req->status >= 300) && (req->status < 400)))
+                    req->status = 0;
+            }
+        }
+    }
+    else if(cc == 't')
+    {
+        if(((ln[1]|0x20) == 'r') && ((ln[2]|0x20) == 'a') && ((ln[3]|0x20) == 'n') && ((ln[4]|0x20) == 's') &&
+           ((ln[5]|0x20) == 'f') && ((ln[6]|0x20) == 'e') && ((ln[7]|0x20) == 'r') && (ln[8] == '-') && ((ln[9]|0x20) == 'e') &&
+           ((ln[10]|0x20) == 'n') && ((ln[11]|0x20) == 'c') && ((ln[12]|0x20) == 'o') && ((ln[13]|0x20) == 'd') && ((ln[14]|0x20) == 'i') &&
+           ((ln[15]|0x20) == 'n') && ((ln[16]|0x20) == 'g') && (ln[17] == ':'))
+        {
+            ss = ln+18;
+            while(((cc=*ss++) == ' ') || (cc == '\t'))
+                ;
+            if((cc == 'c') && ((ss[0]|0x20) == 'h') && ((ss[1]|0x20) == 'u') && ((ss[2]|0x20) == 'n') && ((ss[3]|0x20) == 'k') && ((ss[4]|0x20) == 'e') && ((ss[5]|0x20) == 'd'))
+            {
+                io->conn->urlFlags |= meSOCKFLG_CHUNKED;
+                io->conn->chkState = meCHK_SIZE;
+                io->conn->chkLen = -1;
+                ss += 6;
+                while(((cc=*ss++) == ' ') || (cc == '\t'))
+                    ;
+            }
+            if(cc != '\0')
+            {
+                if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+                {
+                    snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Unsupported transfer encoding: %s",ss-1);
+                    ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+                }
+                return -26;
+            }
+        }
+    }
+    else if(cc == 's')
+    {
+        if((req->rcookie != NULL) && ((ln[1]|0x20) == 'e') && ((ln[2]|0x20) == 't') && (ln[3] == '-') && ((ln[4]|0x20) == 'c') &&
+           ((ln[5]|0x20) == 'o') && ((ln[6]|0x20) == 'o') && ((ln[7]|0x20) == 'k') && ((ln[8]|0x20) == 'i') && ((ln[9]|0x20) == 'e') && (ln[10] == ':'))
+        {
+            meUByte *vv, *ee, *dd, *de;
+            ss = ln+11;
+            while(((cc=*ss) == ' ') || (cc == '\t'))
+                ss++;
+            if((cc != '\0') && (cc != '=') && ((vv = (meUByte *) strchr((char *) ss,'=')) != NULL) && ((ee = (meUByte *) strchr((char *) vv,';')) != NULL))
+            {
+                vv++;
+                *ee = '\0';
+                if((req->rcookie->value != NULL) && (req->rcookie->value[0] != '\0'))
+                {
+                    ll = (meInt) (vv - ss);
+                    if(strncmp((char *) req->rcookie->value,(char *) ss,ll))
+                    {
+                        cc = *vv;
+                        *vv = '\0';
+                        ss[-2] = ';';
+                        ss[-1] = ' ';
+                        if((dd=(meUByte *) strstr((char *) req->rcookie->value,(char *) (ss-2))) != NULL)
+                        {
+                            if((de = (meUByte *) strchr((char *) (dd+ll+2),';')) != NULL)
+                            {
+                                while((*dd++ = *de++) != '\0')
+                                    ;
+                            }
+                            else
+                                *dd = '\0';
+                        }
+                        *vv = cc;
+                        de = req->rcookie->value;
+                    }
+                    else if((de = (meUByte *) strchr((char *) (req->rcookie->value+ll),';')) != NULL)
+                        de += 2;
+                }
+                else
+                    de = NULL;
+                if(*vv != '\0')
+                {
+                    meUByte *ov=NULL;
+                    ll = (meInt) strlen((char *) ss)+1;
+                    if(de != NULL)
+                        ll += (meInt) strlen((char *) de)+2;
+                    if(ll > req->rcookie->buffLen)
+                    {
+                        ov = req->rcookie->value;
+                        ll = ((ll + 256) & ~15);
+                        if((req->rcookie->value = (meUByte *) malloc(ll)) == NULL)
+                        {
+                            if(io->urlOpts & meSOCKOPT_LOG_WARNING)
+                                ffSUrlLogger(io,meSOCKOPT_LOG_WARNING,(meUByte *) "meSock Error: Cookie malloc failure");
+                            ll = 0;
+                        }
+                        req->rcookie->buffLen = ll;
+                    }
+                    if((dd = req->rcookie->value) != NULL)
+                    {
+                        if(de != NULL)
+                        {
+                            if(de == dd)
+                            {
+                                while(*dd++ != '\0')
+                                    ;
+                            }
+                            else
+                            {
+                                while((*dd++ = *de++) != '\0')
+                                    ;
+                            }
+                            dd[-1] = ';';
+                            *dd++ = ' ';
+                        }
+                        while((*dd++ = *ss++) != '\0')
+                            ;
+                    }
+                    if(ov != NULL)
+                        free(ov);
+                }
+                else if(de == NULL)
+                    req->rcookie->value[0] = '\0';
+                else if(de != req->rcookie->value)
+                {
+                    dd = req->rcookie->value;
+                    while((*dd++ = *de++) != '\0')
+                        ;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+/* A new connection is up, records what it is for reuse and builds the request */
+static int
+meSockHttpConnected(meIo *io, meSockHttpReq *req)
+{
+    io->conn->urlPrt = req->port;
+    strncpy((char *) io->conn->urlHst,(char *) req->host,meSOCK_HOST_SIZE-1);
+    io->conn->urlHst[meSOCK_HOST_SIZE-1] = '\0';
+    io->conn->urlUsr[0] = '\0';
+    meSockLogConnect(io,"New","");
+    return meSockHttpRequest(io,req);
+}
+
+static int meSockHttpRetry(meIo *io, meSockHttpReq *req);
+
+/* Runs the request until it would block, returns a meSOCKRET_WANT_* to wait for, 0 when the header is read or a negative
+ * error code */
+static int
+meSockHttpStep(meIo *io, meSockHttpReq *req)
+{
+    meConnect *cn=io->conn;
+    meUByte *ss;
+    meInt ret;
+    int err;
+    
+    if(req->state == meSOCKST_CONNECT)
+    {
+#ifdef _WIN32
+        int ll=sizeof(err);
+#else
+        socklen_t ll=sizeof(err);
+#endif
+        if(getsockopt(cn->sck,SOL_SOCKET,SO_ERROR,(char *) &err,&ll) < 0)
+            err = meSocketGetError();
+        if(err != 0)
+            return meSockHttpFail(io,req,-1,err);
+        if(req->flags & meSOCKFLG_USE_SSL)
+            req->state = meSOCKST_TLS;
+        else
+        {
+            if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
+            {
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"Connected on socket %x",(unsigned int) cn->sck);
+                ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,req->rbuff);
+            }
+            if((ret = meSockHttpConnected(io,req)) < 0)
+                return ret;
+        }
+    }
+#if MEOPT_OPENSSL
+    if(req->state == meSOCKST_TLS)
+    {
+        SSL *ssl=(SSL *) cn->ssl;
+        if((ret=OPENSSLFunc(SSL_connect)(ssl)) < 1)
+        {
+            if((err = OPENSSLFunc(SSL_get_error)(ssl,ret)) == SSL_ERROR_WANT_READ)
+                return meSOCKRET_WANT_READ;
+            if(err == SSL_ERROR_WANT_WRITE)
+                return meSOCKRET_WANT_WRITE;
+            return meSockHttpFail(io,req,ret,err);
+        }
+        if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
+        {
+            snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"SSL connected on socket %x, version: %s, cipher: %s",(unsigned int) cn->sck,OPENSSLFunc(SSL_get_version)(ssl),
+                     OPENSSLFunc(SSL_CIPHER_get_name)(OPENSSLFunc(SSL_get_current_cipher)(ssl)));
+            ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,req->rbuff);
+        }
+        if(!meSockCheckCertificate(io,(char *) req->sni,req->rbuff))
+        {
+            meSockClose(io,1);
+            return -18;
+        }
+        cn->urlFlags |= meSOCKFLG_SHUTDOWN;
+        if((ret = meSockHttpConnected(io,req)) < 0)
+            return ret;
+    }
+#endif
+    if(req->state == meSOCKST_SEND)
+    {
+        for(;;)
+        {
+            while(req->sndPos < req->sndLen)
+            {
+                /* after a want the retry must pass the same buffer and length, as sndPos is unchanged */
+                if((ret = meSockSend(io,req->sndBuf+req->sndPos,req->sndLen-req->sndPos,&err)) < -1)
+                    return ret;
+                if(ret < 0)
+                {
+#ifndef _WIN32
+#if MEOPT_OPENSSL
+                    if(req->flags & meSOCKFLG_USE_SSL)
+                    {
+                        if((err == SSL_ERROR_SYSCALL) && (meSocketGetError() == EPIPE))
+                            err = EPIPE;
+                        else if(err == EPIPE)
+                            /* this should never be the case as EPIPE == 32 and highest ssl err is 11, but better safe */
+                            err = -1;
+                    }
+#endif
+                    if((err == EPIPE) && req->kept)
+                    {
+                        if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
+                            ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,(meUByte *) "meSock Info: Closing connection as server shutdown");
+                        return meSockHttpRetry(io,req);
+                    }
+#endif
+                    return meSockHttpFail(io,req,ret,err);
+                }
+                req->sndPos += ret;
+            }
+            req->body = 1;
+            if(req->pcCur >= req->pcCount)
+                break;
+            if((ss = meSockHttpFill(io,req,req->sndBase)) == NULL)
+            {
+                meSockClose(io,1);
+                return -22;
+            }
+            req->sndBuf = req->sndBase;
+            req->sndLen = (meInt) (ss-req->sndBuf);
+            req->sndPos = 0;
+        }
+        if(req->pfp != NULL)
+        {
+            fclose(req->pfp);
+            req->pfp = NULL;
+        }
+        if(cn->rbuf == NULL)
+        {
+            if((cn->rbuf = meMalloc(meSOCK_RBUF_SIZE)) == NULL)
+            {
+                meSockClose(io,1);
+                return -28;
+            }
+            cn->rbufSize = meSOCK_RBUF_SIZE;
+        }
+        cn->rbufPos = cn->rbufLen = 0;
+        req->status = 1;
+        req->state = meSOCKST_HEADER;
+        if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
+            ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,(meUByte *) "HTTP Response header:");
+    }
+    if(req->state == meSOCKST_HEADER)
+    {
+        meUByte *ee;
+        for(;;)
+        {
+            /* read in blocks, a partial line is carried to the next read and the body read with the header is left for meSockRead */
+            while((cn->rbufPos < cn->rbufLen) && ((ee = (meUByte *) memchr(cn->rbuf+cn->rbufPos,'\n',cn->rbufLen-cn->rbufPos)) != NULL))
+            {
+                ss = cn->rbuf+cn->rbufPos;
+                cn->rbufPos = (meInt) (ee+1-cn->rbuf);
+                if((ee > ss) && (ee[-1] == '\r'))
+                    ee--;
+                *ee = '\0';
+                req->kept = 0;
+                if((ret = meSockHttpHeaderLine(io,req,ss)) < 0)
+                {
+                    meSockClose(io,1);
+                    io->conn->urlLen = 0;
+                    return ret;
+                }
+                if(ret > 0)
+                {
+                    req->state = meSOCKST_BODY;
+                    return 0;
+                }
+            }
+            if(cn->rbufPos > 0)
+            {
+                cn->rbufLen -= cn->rbufPos;
+                memmove(cn->rbuf,cn->rbuf+cn->rbufPos,cn->rbufLen);
+                cn->rbufPos = 0;
+            }
+            if(cn->rbufLen == cn->rbufSize)
+            {
+                if((cn->rbufSize >= meSOCK_RBUF_MAX) || ((ee = meRealloc(cn->rbuf,cn->rbufSize*2)) == NULL))
+                {
+                    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+                        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Response header line too long");
+                    meSockClose(io,1);
+                    io->conn->urlLen = 0;
+                    return -28;
+                }
+                cn->rbuf = ee;
+                cn->rbufSize *= 2;
+            }
+            if((ret = meSockRecvRaw(io,cn->rbuf+cn->rbufLen,cn->rbufSize-cn->rbufLen,&err)) > 0)
+                cn->rbufLen += ret;
+            else if(ret < -1)
+                return ret;
+            /* a request with form data is not sent again as the server may have acted on it */
+            else if(req->kept && !req->noRetry)
+            {
+                if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
+                    ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,(meUByte *) "meSock Info: Reconnecting as server closed the connection");
+                return meSockHttpRetry(io,req);
+            }
+            else
+                return meSockHttpFail(io,req,ret,err);
+        }
+    }
+    return 0;
+}
+
+/* Gets a kept connection or starts a new one, then steps the request */
+static int
+meSockHttpStart(meIo *io, meSockHttpReq *req)
+{
+    meSOCKET sck;
+    meInt ret;
+    int err;
+    
+    req->kept = 0;
+    req->pfp = NULL;
+    if(meSockConnectGet(io,req->flags,req->host,req->port,req->user) < 0)
+        return -1;
     if(meSockIsInUse(io))
     {
-        if((io->conn->urlFlags & meSOCKFLG_CLOSE) || (io->conn->urlPrt != port) || (io->conn->urlLen < 0) || ((sck=io->conn->sck) == meBadSocket) ||
-           ((io->conn->urlFlags & (meSOCKFLG_USE_SSL|meSOCKFLG_CTRL_INUSE)) != (flags & (meSOCKFLG_USE_SSL|meSOCKFLG_CTRL_INUSE))) ||
-           strcmp((char *) io->conn->urlHst,(char *) host) ||
-           strcmp((char *) io->conn->urlUsr,((user == NULL) ? "":(char *) user)))
+        if((io->conn->urlFlags & meSOCKFLG_CLOSE) || (io->conn->urlPrt != req->port) || (io->conn->urlLen < 0) || ((sck=io->conn->sck) == meBadSocket) ||
+           (io->conn->rbufPos < io->conn->rbufLen) ||
+           ((io->conn->urlFlags & (meSOCKFLG_USE_SSL|meSOCKFLG_CTRL_INUSE)) != (req->flags & (meSOCKFLG_USE_SSL|meSOCKFLG_CTRL_INUSE))) ||
+           strcmp((char *) io->conn->urlHst,(char *) req->host) ||
+           strcmp((char *) io->conn->urlUsr,((req->user == NULL) ? "":(char *) req->user)))
             meSockClose(io,1);
         else
         {
@@ -1660,18 +2553,18 @@ meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *use
     }
     io->conn->urlLen = -1;
     io->conn->chkLen = 0;
+    io->conn->chkState = 0;
     io->conn->timeout = meSOCKET_TIMEOUT;
     if(meSockIsInUse(io))
     {
         meSockLogConnect(io,"Reusing","");
-        /* the server may still close a kept connection before reading the request, a request without data is then sent again */
-        reused = (fdLen <= 0);
-        io->conn->urlFlags = (io->conn->urlFlags & meSOCKFLG_CTRL_SHUTDOWN) | flags;
-#if MEOPT_OPENSSL
-        ssl = io->conn->ssl;
-#else
+        req->kept = 1;
+        io->conn->urlFlags = (io->conn->urlFlags & (meSOCKFLG_SHUTDOWN|meSOCKFLG_NONBLOCK)) | req->flags;
+        if((ret = meSockHttpRequest(io,req)) < 0)
+            return ret;
+#if MEOPT_OPENSSL == 0
     }
-    else if(flags & meSOCKFLG_USE_SSL)
+    else if(req->flags & meSOCKFLG_USE_SSL)
     {
         if(io->urlOpts & meSOCKOPT_LOG_ERROR)
             ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: HTTPS not supported in this build");
@@ -1681,55 +2574,51 @@ meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *use
     else
     {
         struct sockaddr_in sa;
-        struct hostent *hp;
-
+        struct hostent *hp=NULL;
+#if MEOPT_OPENSSL
+        SSL *ssl=NULL;
+#endif
+        
+        req->state = meSOCKST_CONNECT;
         io->conn->urlHome = NULL;
         io->conn->sck = meBadSocket;
         io->conn->ctrlSck = meBadSocket;
 #if MEOPT_OPENSSL
         io->conn->ssl = NULL;
         io->conn->ctrlSsl = NULL;
-        ssl = NULL;
-#endif
-        io->conn->urlPrt = -1;
-        if((fdLen > 0) && (postFName != NULL))
-        {
-            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Cannot use http form data and post file at the same time");
-            return -21;
-        }
-#if MEOPT_OPENSSL
-        if(flags & meSOCKFLG_USE_SSL)
+        if(req->flags & meSOCKFLG_USE_SSL)
             OPENSSLFunc(ERR_clear_error)();
 #endif
+        io->conn->urlPrt = -1;
         if(io->urlOpts & meSOCKOPT_LOG_STATUS)
         {
-            snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"Connecting to %s:%d",host,(port) ? port:((flags & meSOCKFLG_USE_SSL) ? 443:80));
-            ffSUrlLogger(io,meSOCKOPT_LOG_STATUS,rbuff);
+            snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"Connecting to %s:%d",req->host,(req->port) ? req->port:((req->flags & meSOCKFLG_USE_SSL) ? 443:80));
+            ffSUrlLogger(io,meSOCKOPT_LOG_STATUS,req->rbuff);
         }
-        if(((hp = gethostbyname((char *) host)) == NULL) ||
+        if((strlen((char *) req->host) >= meSOCK_HOST_SIZE) ||
+           ((hp = gethostbyname((char *) req->host)) == NULL) ||
            (hp->h_length > ((int) sizeof(struct in_addr))) ||
            (hp->h_addrtype != AF_INET))
         {
             if(io->urlOpts & meSOCKOPT_LOG_ERROR)
             {
-                snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to get host [%s] %d",host,(hp == NULL) ? meSocketGetError():-1);
-                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to get host [%s] %d",req->host,(hp == NULL) ? meSocketGetError():-1);
+                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
             }
             return -11;
         }
         memset(&sa,0,sizeof(sa));
         sa.sin_family = AF_INET;
         memcpy(&sa.sin_addr.s_addr,hp->h_addr,hp->h_length);
-        if(port)
-            sa.sin_port=htons(port);
-        else if(flags & meSOCKFLG_USE_SSL)
+        if(req->port)
+            sa.sin_port=htons(req->port);
+        else if(req->flags & meSOCKFLG_USE_SSL)
             sa.sin_port=htons(443);
         else
             sa.sin_port=htons(80);
 
 #if MEOPT_OPENSSL
-        if(flags & meSOCKFLG_USE_SSL)
+        if(req->flags & meSOCKFLG_USE_SSL)
         {
             if((ssl=OPENSSLFunc(SSL_new)(meSockCtx)) == NULL)
             {
@@ -1737,11 +2626,12 @@ meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *use
                     ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSockHttp Error: Failed to create new SSL");
                 return -12;
             }
-            meSockHostnameGetSni((char *) host,(char *) ffbuf);
-            if(!meSockIsValidIpAddress((char *) ffbuf))
+            /* kept for the certificate check once the handshake completes */
+            meSockHostnameGetSni((char *) req->host,(char *) req->sni);
+            if(!meSockIsValidIpAddress((char *) req->sni))
             {
-                // SSL_set_tlsext_host_name(ssl,ffbuf);
-                long rc = OPENSSLFunc(SSL_ctrl)(ssl,SSL_CTRL_SET_TLSEXT_HOSTNAME,TLSEXT_NAMETYPE_host_name,(void *) ffbuf);
+                // SSL_set_tlsext_host_name(ssl,sni);
+                long rc = OPENSSLFunc(SSL_ctrl)(ssl,SSL_CTRL_SET_TLSEXT_HOSTNAME,TLSEXT_NAMETYPE_host_name,(void *) req->sni);
                 if(rc == 0)
                 {
                     OPENSSLFunc(SSL_free)(ssl);
@@ -1758,7 +2648,7 @@ meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *use
             if(io->urlOpts & meSOCKOPT_LOG_ERROR)
                 ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Failed to create socket");
 #if MEOPT_OPENSSL
-            if(flags & meSOCKFLG_USE_SSL)
+            if(ssl != NULL)
                 OPENSSLFunc(SSL_free)(ssl);
 #endif
             return -14;
@@ -1767,7 +2657,7 @@ meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *use
 #if MEOPT_OPENSSL
         io->conn->ssl = ssl;
 #endif
-        io->conn->urlFlags = flags;
+        io->conn->urlFlags = req->flags;
         {
             /* without this a request sent in more than one write waits for the server's delayed ack, 200ms on Windows */
             int on=1;
@@ -1775,638 +2665,565 @@ meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *use
             {
                 if(io->urlOpts & meSOCKOPT_LOG_WARNING)
                 {
-                    snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Warning: Failed to set no delay %d,%d",ret,meSocketGetError());
-                    ffSUrlLogger(io,meSOCKOPT_LOG_WARNING,rbuff);
+                    snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Warning: Failed to set no delay %d,%d",ret,meSocketGetError());
+                    ffSUrlLogger(io,meSOCKOPT_LOG_WARNING,req->rbuff);
                 }
             }
         }
-        if(timeoutSnd > 0)
+        /* SO_SNDTIMEO and SO_RCVTIMEO have no effect, the timeouts are applied by meSockWait */
+        if(meSockSetNonBlock(sck) < 0)
         {
-#ifdef _WIN32
-            DWORD to=timeoutSnd;
-#else
-            struct timeval to;
-            to.tv_sec = timeoutSnd;
-            to.tv_usec = 0;
-#endif
-            if((ret=setsockopt(sck,SOL_SOCKET,SO_SNDTIMEO,(char *) &to,sizeof(to))) < 0)
+            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
             {
-                if(io->urlOpts & meSOCKOPT_LOG_WARNING)
-                {
-                    snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Warning: Failed to set send timeout %d,%d",ret,meSocketGetError());
-                    ffSUrlLogger(io,meSOCKOPT_LOG_WARNING,rbuff);
-                }
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to set socket non-blocking - error %d",meSocketGetError());
+                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
             }
+            meSockClose(io,1);
+            return -14;
         }
-        if(timeoutRcv > 0)
-        {
-#ifdef _WIN32
-            DWORD to=timeoutRcv;
-#else
-            struct timeval to;
-            to.tv_sec = timeoutRcv;
-            to.tv_usec = 0;
-#endif
-            if((ret=setsockopt(sck,SOL_SOCKET,SO_RCVTIMEO,(char *) &to,sizeof(to))) < 0)
-            {
-                if(io->urlOpts & meSOCKOPT_LOG_WARNING)
-                {
-                    snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Warning: Failed to set recv timeout %d,%d",ret,meSocketGetError());
-                    ffSUrlLogger(io,meSOCKOPT_LOG_WARNING,rbuff);
-                }
-            }
-        }
+        io->conn->urlFlags |= meSOCKFLG_NONBLOCK;
 
 #if MEOPT_OPENSSL
         /*Bind the socket to the SSL structure*/
-        if((flags & meSOCKFLG_USE_SSL) && ((ret = OPENSSLFunc(SSL_set_fd)(ssl,(int) sck)) < 1))
+        if((ssl != NULL) && ((ret = OPENSSLFunc(SSL_set_fd)(ssl,(int) sck)) < 1))
         {
             err = OPENSSLFunc(SSL_get_error)(ssl,ret);
             if(io->urlOpts & meSOCKOPT_LOG_ERROR)
             {
-                snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to set SSL fd - error %d,%d",ret,err);
-                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to set SSL fd - error %d,%d",ret,err);
+                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
             }
-            meSockGetSSLErrors(io,rbuff);
+            meSockGetSSLErrors(io,req->rbuff);
             meSockClose(io,1);
             return -15;
         }
 #endif
-        /* Connect to the server, TCP/IP layer,*/
+        /* Connect to the server, TCP/IP layer, the step checks the result once the socket is writable */
         if(meSocketConnect(sck,(struct sockaddr*) &sa,sizeof(sa)) != 0)
         {
-            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-            {
-                snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to connect socket - error %d",meSocketGetError());
-                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-            }
-            meSockClose(io,1);
-            return -16;
+            if(!meSocketInProgress(err = meSocketGetError()))
+                return meSockHttpFail(io,req,-1,err);
+            return meSOCKRET_WANT_WRITE;
         }
-
-#if MEOPT_OPENSSL
-        if(flags & meSOCKFLG_USE_SSL)
-        {
-            /*Connect to the server, SSL layer.*/
-            if((ret=OPENSSLFunc(SSL_connect)(ssl)) < 1)
-            {
-                err = OPENSSLFunc(SSL_get_error)(ssl,ret);
-                if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-                {
-                    snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to connect SSL - error %d,%d",ret,err);
-                    ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-                }
-                meSockGetSSLErrors(io,rbuff);
-                meSockClose(io,1);
-                return -17;
-            }
-
-            /*Print out connection details*/
-            if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
-            {
-                snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"SSL connected on socket %x, version: %s, cipher: %s",(unsigned int) sck,OPENSSLFunc(SSL_get_version)(ssl),
-                         OPENSSLFunc(SSL_CIPHER_get_name)(OPENSSLFunc(SSL_get_current_cipher)(ssl)));
-                ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,rbuff);
-            }
-            if(!meSockCheckCertificate(io,(char *) ffbuf,rbuff))
-            {
-                meSockClose(io,1);
-                return -18;
-            }
-            io->conn->urlFlags |= meSOCKFLG_SHUTDOWN;
-        }
-        else
-#endif
-            if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
-        {
-            snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"Connected on socket %x",(unsigned int) sck);
-            ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,rbuff);
-        }
-        io->conn->urlPrt = port;
-        strncpy((char *) io->conn->urlHst,(char *) host,meSOCK_HOST_SIZE-1);
-        io->conn->urlHst[meSOCK_HOST_SIZE-1] = '\0';
-        io->conn->urlUsr[0] = '\0';
-        meSockLogConnect(io,"New","");
     }
+    return meSockHttpStep(io,req);
+}
 
-    if(io->urlOpts & meSOCKOPT_LOG_STATUS)
+/* The server closed a kept connection before responding, the request is sent again on another */
+static int
+meSockHttpRetry(meIo *io, meSockHttpReq *req)
+{
+    if(req->pfp != NULL)
     {
-        memcpy(rbuff,"Connected - downloading ",24);
-        ret = (meInt) strlen((char *) file);
-        if(ret > 132)
-            ret = 132;
-        memcpy(rbuff+24,file,ret);
-        strcpy((char *) (rbuff+24+ret),"...");
-        ffSUrlLogger(io,meSOCKOPT_LOG_STATUS,rbuff);
+        fclose(req->pfp);
+        req->pfp = NULL;
     }
-    /*Send message to the server.*/
-    ss = ffbuf;
-    if(postFName != NULL)
+    meSockClose(io,1);
+    return meSockHttpStart(io,req);
+}
+
+static void
+meSockHttpFree(meSockHttpReq *req)
+{
+    meInt ii;
+    if(req->pfp != NULL)
+        fclose(req->pfp);
+    meNullFree(req->host);
+    meNullFree(req->user);
+    meNullFree(req->pass);
+    meNullFree(req->file);
+    meNullFree(req->hdr);
+    if(req->pcs != NULL)
     {
-        if((pfp=fopen((char *) postFName,"rb")) == NULL)
+        for(ii=0 ; ii<req->pcCount ; ii++)
         {
-            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-            {
-                snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to open post file [%s]",postFName);
-                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-            }
-            meSockClose(io,1);
+            meNullFree(req->pcs[ii].data);
+            meNullFree(req->pcs[ii].fname);
+        }
+        meFree(req->pcs);
+    }
+    meNullFree(req->sndBase);
+    meFree(req);
+}
+
+static meUByte *
+meSockStrdup(meUByte *ss, int *err)
+{
+    meUByte *dd;
+    if(ss == NULL)
+        return NULL;
+    if((dd = meStrdup(ss)) == NULL)
+        *err = 1;
+    return dd;
+}
+
+/* Adds a memory piece of len bytes (copied) or a file piece, a file name starting with a '*' is the buffer named by the rest,
+ * which is copied as write-buffer would save it. len < 0 strips the file's or buffer's final line end. Returns 0, -1 on a
+ * malloc failure or -19 if the file or buffer cannot be read */
+static int
+meSockPieceAdd(meSockHttpReq *req, meUByte *data, meInt len, meUByte *fname)
+{
+    meSockPiece *pc;
+    if((req->pcCount & 7) == 0)
+    {
+        if((pc = meRealloc(req->pcs,(req->pcCount+8)*sizeof(meSockPiece))) == NULL)
+            return -1;
+        req->pcs = pc;
+    }
+    pc = req->pcs + req->pcCount;
+    memset(pc,0,sizeof(meSockPiece));
+    if(fname == NULL)
+    {
+        if((pc->data = meMalloc(len+1)) == NULL)
+            return -1;
+        memcpy(pc->data,data,len);
+        pc->len = len;
+    }
+    else
+    {
+        FILE *fp;
+        meUByte bb[2];
+        long ll;
+        if((pc->fname = meStrdup(fname)) == NULL)
+            return -1;
+        req->pcCount++;
+        if(*fname == '*')
+        {
+            meBuffer *bp;
+            if(((bp = bfind(fname+1,0)) == NULL) || ((pc->data = ffWriteBufferMemory(bp,&pc->len,(len < 0))) == NULL))
+                return -19;
+            req->bodyLen += pc->len;
+            return 0;
+        }
+        if((fp = fopen((char *) fname,"rb")) == NULL)
             return -19;
-        }
-        fseek(pfp,0,SEEK_END);
-        if((pfr = fdLen = ftell(pfp)) <= 0)
+        fseek(fp,0,SEEK_END);
+        if((ll = ftell(fp)) < 0)
+            ll = -1;
+        else if((len < 0) && (ll > 0))
         {
-            fclose(pfp);
-            pfp = NULL;
+            /* a text value from a file, the end of its last line is not part of it */
+            meInt ss=(ll > 1) ? 2:1;
+            fseek(fp,-ss,SEEK_END);
+            if(fread(bb,1,ss,fp) != (size_t) ss)
+                ll = -1;
+            else if((ss == 2) && (bb[0] == '\r') && (bb[1] == '\n'))
+                len = 2;
+            else if((bb[ss-1] == '\n') || (bb[ss-1] == '\r'))
+                len = 1;
+            else
+                len = 0;
         }
-        else
-            fseek(pfp,0,SEEK_SET);
+        fclose(fp);
+        if((ll < 0) || (ll > 0x7fffffff))
+            return -19;
+        pc->size = (meInt) ll;
+        pc->len = pc->size - ((len > 0) ? len:0);
+        req->bodyLen += pc->len;
+        return 0;
     }
-    if((hdr != NULL) && (hdr[0] == ':'))
+    req->bodyLen += pc->len;
+    req->pcCount++;
+    return 0;
+}
+
+/* Copies len bytes of ss to dd as a Content-Disposition quoted value, a " CR or LF is encoded as in an HTML form. Returns the end */
+static meUByte *
+meSockDispQuote(meUByte *dd, meUByte *ss, meInt len)
+{
+    meUByte cc;
+    *dd++ = '"';
+    while(--len >= 0)
     {
-        meUByte cc;
-        while(((cc=*++hdr) != '\0') && (cc != ':'))
-            *ss++ = cc;
-        if(cc != '\0')
-            hdr++;
-        *ss++ = ' ';
+        if((cc = *ss++) == '"')
+            dd += sprintf((char *) dd,"%%22");
+        else if(cc == '\r')
+            dd += sprintf((char *) dd,"%%0D");
+        else if(cc == '\n')
+            dd += sprintf((char *) dd,"%%0A");
+        else
+            *dd++ = cc;
+    }
+    *dd++ = '"';
+    return dd;
+}
+
+/* Splits %http-post-form into its parts, see the http-post-form documentation. Returns 0, -21 for an invalid form, which is
+ * logged, -19 for a file that cannot be read or -1 on a malloc failure */
+static int
+meSockHttpForm(meIo *io, meSockHttpReq *req, meUByte *form)
+{
+    meUByte *pp, *ie, *nm, *ne, *vv, *ve, *fn, *fe, *ty, *te, *op, *oe, *hh, *dd, sep, tt;
+    meInt ll;
+    int ret;
+    
+    if(((sep = *form) == '\0') || (form[1] == '\0'))
+        goto form_error;
+    for(pp=form+1 ; *pp != '\0' ; pp = (*ie == '\0') ? ie:ie+1)
+    {
+        if((ie = (meUByte *) strchr((char *) pp,sep)) == NULL)
+            ie = pp + strlen((char *) pp);
+        if(ie == pp)
+            continue;
+        tt = *pp;
+        nm = pp+1;
+        for(ne=nm ; (ne < ie) && (*ne != '=') ; ne++)
+            ;
+        if((ne == nm) || (ne == ie) || ((tt != 't') && (tt != 'f') && (tt != 'p')))
+            goto form_error;
+        vv = ne+1;
+        ve = ie;
+        fn = ty = NULL;
+        fe = te = NULL;
+        if(tt != 't')
+        {
+            for(ve=vv ; (ve < ie) && (*ve != ';') ; ve++)
+                ;
+            if((ve == vv) || ((*vv == '*') && (ve == vv+1)))
+                goto form_error;
+            for(op=ve ; op < ie ; op=oe)
+            {
+                for(oe=op+1 ; (oe < ie) && (*oe != ';') ; oe++)
+                    ;
+                if((tt == 'f') && ((oe-op) > 10) && !strncmp((char *) op,";filename=",10))
+                {
+                    fn = op+10;
+                    fe = oe;
+                }
+                else if(((oe-op) > 6) && !strncmp((char *) op,";type=",6))
+                {
+                    ty = op+6;
+                    te = oe;
+                }
+                else
+                    goto form_error;
+            }
+            if((tt == 'f') && (fn == NULL))
+            {
+                if(*vv == '*')
+                {
+                    /* a buffer's file name, or the buffer name */
+                    meBuffer *bp;
+                    meUByte cc=*ve;
+                    *ve = '\0';
+                    bp = bfind(vv+1,0);
+                    *ve = cc;
+                    if((bp != NULL) && (bp->fileName != NULL))
+                    {
+                        fn = getFileBaseName(bp->fileName);
+                        fe = fn + strlen((char *) fn);
+                    }
+                    else
+                    {
+                        fn = vv+1;
+                        fe = ve;
+                    }
+                }
+                else
+                {
+                    for(fn=fe=ve ; (fn > vv) && (fn[-1] != '/') && (fn[-1] != '\\') ; fn--)
+                        ;
+                }
+            }
+        }
+        /* the part header, a CR LF ends the previous part's content */
+        ll = (meInt) (256 + 3*(ne-nm) + ((fn == NULL) ? 0:3*(fe-fn)) + ((ty == NULL) ? 0:(te-ty)));
+        if((hh = meMalloc(ll)) == NULL)
+            return -1;
+        dd = hh;
+        if(req->pcCount)
+        {
+            *dd++ = '\r';
+            *dd++ = '\n';
+        }
+        dd += sprintf((char *) dd,"--%s\r\nContent-Disposition: form-data; name=",req->ctype+30);
+        dd = meSockDispQuote(dd,nm,(meInt) (ne-nm));
+        if(fn != NULL)
+        {
+            strcpy((char *) dd,"; filename=");
+            dd = meSockDispQuote(dd+11,fn,(meInt) (fe-fn));
+        }
+        if(ty != NULL)
+            dd += sprintf((char *) dd,"\r\nContent-Type: %.*s",(int) (te-ty),ty);
+        else if(tt == 'f')
+            dd += sprintf((char *) dd,"\r\nContent-Type: application/octet-stream");
+        memcpy(dd,"\r\n\r\n",4);
+        dd += 4;
+        ret = meSockPieceAdd(req,hh,(meInt) (dd-hh),NULL);
+        meFree(hh);
+        if(ret < 0)
+            return ret;
+        if(tt == 't')
+            ret = meSockPieceAdd(req,vv,(meInt) (ve-vv),NULL);
+        else if((ve-vv) >= meSOCK_BUFF_SIZE)
+            goto form_error;
+        else
+        {
+            memcpy(req->rbuff,vv,ve-vv);
+            req->rbuff[ve-vv] = '\0';
+            ret = meSockPieceAdd(req,NULL,(tt == 'p') ? -1:0,req->rbuff);
+        }
+        if(ret < 0)
+        {
+            if((ret == -19) && (io->urlOpts & meSOCKOPT_LOG_ERROR))
+            {
+                snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read post form file or buffer [%s]",req->pcs[req->pcCount-1].fname);
+                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+            }
+            return ret;
+        }
+    }
+    if(req->pcCount == 0)
+        goto form_error;
+    dd = req->rbuff;
+    dd += sprintf((char *) dd,"\r\n--%s--\r\n",req->ctype+30);
+    return meSockPieceAdd(req,req->rbuff,(meInt) (dd-req->rbuff),NULL);
+form_error:
+    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+    {
+        snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Invalid %%http-post-form [%s]",form);
+        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+    }
+    return -21;
+}
+
+/* Tests for a Content-Type header in hdr, case insensitively */
+static int
+meSockHdrHasCType(meUByte *hdr)
+{
+    meUByte *ss;
+    if(hdr == NULL)
+        return 0;
+    if(*hdr == ':')
+    {
+        /* skip the :VERB: */
+        if((ss = (meUByte *) strchr((char *) hdr+1,':')) == NULL)
+            return 0;
+        hdr = ss+1;
+    }
+    for(ss=hdr ; *ss != '\0' ; ss++)
+        if(((ss == hdr) || (ss[-1] == '\n')) && !meStrnicmp(ss,(meUByte *) "Content-Type:",13))
+            return 1;
+    return 0;
+}
+
+/* Creates a request with copies of its strings and the body as pieces, the send buffer has room for the header and a block of
+ * the body. At most one of fdLen form data, postFName and postForm may be given. Returns NULL with *rr the error */
+static meSockHttpReq *
+meSockHttpNew(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
+              meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, int *rr)
+{
+    meSockHttpReq *req;
+    meInt ll;
+    int err=0, hasCType;
+    
+    if((req = meMalloc(sizeof(meSockHttpReq))) == NULL)
+    {
+        *rr = -1;
+        return NULL;
+    }
+    memset(req,0,sizeof(meSockHttpReq));
+    req->host = meSockStrdup(host,&err);
+    req->user = meSockStrdup(user,&err);
+    req->pass = meSockStrdup(pass,&err);
+    req->file = meSockStrdup(file,&err);
+    req->hdr = meSockStrdup(hdr,&err);
+    ll = meFIOBUFSIZ + 1024 + (meInt) strlen((char *) file) + (meInt) strlen((char *) host);
+    if(hdr != NULL)
+        ll += (meInt) strlen((char *) hdr);
+    if((cookie != NULL) && (cookie->value != NULL))
+        ll += (meInt) strlen((char *) cookie->value);
+    if(user != NULL)
+        ll += 2 * (meInt) strlen((char *) user);
+    if(pass != NULL)
+        ll += 2 * (meInt) strlen((char *) pass);
+    req->sndSize = ll;
+    if(err || ((req->sndBase = meMalloc(ll)) == NULL))
+    {
+        *rr = -1;
+        meSockHttpFree(req);
+        return NULL;
+    }
+    req->cookie = cookie;
+    req->port = port;
+    req->flags = flags;
+    
+    hasCType = meSockHdrHasCType(hdr);
+    err = 0;
+    if(((fdLen > 0) + (postFName != NULL) + (postForm != NULL)) > 1)
+    {
+        if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Only one of %http-post-data, %http-post-file and %http-post-form may be set");
+        err = -21;
     }
     else if(fdLen > 0)
     {
-        /* send POST message to http */
-        strcpy((char *) ss,"POST ");
-        ss += 5;
+        req->hasBody = req->noRetry = 1;
+        if(!hasCType)
+            strcpy((char *) req->ctype,"application/x-www-form-urlencoded");
+        err = meSockPieceAdd(req,frmData,fdLen,NULL);
     }
+    else if(postFName != NULL)
+    {
+        req->hasBody = 1;
+        if(!hasCType)
+            strcpy((char *) req->ctype,"application/octet-stream");
+        err = meSockPieceAdd(req,NULL,0,postFName);
+        if((err == -19) && (io->urlOpts & meSOCKOPT_LOG_ERROR))
+        {
+            snprintf((char *) req->rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read post file or buffer [%s]",postFName);
+            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,req->rbuff);
+        }
+    }
+    else if(postForm != NULL)
+    {
+        req->hasBody = 1;
+        if(hasCType)
+        {
+            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: %http-post-form cannot be used with a Content-Type in %http-header");
+            err = -21;
+        }
+        else
+        {
+            if(meRndSeed[0] == 0)
+                meXoshiro128Seed();
+            sprintf((char *) req->ctype,"multipart/form-data; boundary=----meBoundary%08x%08x%08x%08x",meXoshiro128Next(),
+                    meXoshiro128Next(),meXoshiro128Next(),meXoshiro128Next());
+            err = meSockHttpForm(io,req,postForm);
+        }
+    }
+    if(err < 0)
+    {
+        *rr = err;
+        meSockHttpFree(req);
+        return NULL;
+    }
+    return req;
+}
+
+/* The documented meSOCKRES_* $result for a meSockHttpOpen error */
+int
+meSockHttpResult(int err)
+{
+    switch(err)
+    {
+    case -11:
+        return meSOCKRES_HOST;
+    case -16:
+        return meSOCKRES_CONNECT;
+    case -17:
+    case -24:
+        return meSOCKRES_TLS;
+    case -18:
+        return meSOCKRES_CERT;
+    case -19:
+    case -22:
+        return meSOCKRES_POSTFILE;
+    case -20:
+        return meSOCKRES_SEND;
+    case -25:
+    case -26:
+    case -27:
+    case -28:
+        return meSOCKRES_HEADER;
+    case -29:
+        return meSOCKRES_REDIRECT;
+    }
+    return meSOCKRES_REQUEST;
+}
+
+#define meSockIsWant(ret) (((ret) == meSOCKRET_WANT_READ) || ((ret) == meSOCKRET_WANT_WRITE))
+
+/* Creates and starts a request. Returns a meSOCKRET_WANT_* to wait for with the request's deadline set, 0 when the response
+ * header is read or a negative error code, the request is in *reqp unless it could not be created */
+int
+meSockHttpBegin(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
+                meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meSockHttpReq **reqp)
+{
+    meSockHttpReq *req;
+    int ret;
+    
+    *reqp = NULL;
+    /* once the sockets are set up a failure is loading OpenSSL */
+    if(meSockSetup(io,flags) < 0)
+        return ((flags & meSOCKFLG_USE_SSL) && meSockHasInit) ? -24:-1;
+    if((req = meSockHttpNew(io,flags | (io->urlOpts & meSOCKOPT_CLOSE) | meSOCKFLG_INUSE,host,port,user,pass,file,cookie,hdr,
+                            fdLen,frmData,postFName,postForm,&ret)) == NULL)
+    {
+        if((ret == -1) && (io->urlOpts & meSOCKOPT_LOG_ERROR))
+            ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: Failed to allocate the request");
+        return ret;
+    }
+    *reqp = req;
+    ret = meSockHttpStart(io,req);
+    if(meSockIsWant(ret))
+        req->deadline = meSockDeadline(ret);
+    return ret;
+}
+
+/* Steps a request after the wait for want, which timed out unless ready. Returns as meSockHttpBegin */
+int
+meSockHttpContinue(meIo *io, meSockHttpReq *req, int want, int ready)
+{
+    int ret;
+    if(ready)
+        ret = meSockHttpStep(io,req);
     else
     {
-        /* send GET message to http */
-        strcpy((char *) ss,"GET ");
-        ss += 4;
+        meSockTimeoutLog(io,want);
+        ret = meSockHttpFail(io,req,want,0);
     }
-    strcpy((char *) ss,(char *) file);
-    ss += strlen((char *) ss);
-    strcpy((char *) ss," HTTP/1.1\r\nHost: ");
-    ss += 17;
-    strcpy((char *) ss,(char *) host);
-    ss += strlen((char *) ss);
-    if(port)
-        ss += sprintf((char *) ss,":%d",port);
-    if(io->conn->urlFlags & meSOCKFLG_CLOSE)
-    {
-        strcpy((char *) ss,"\r\nConnection: close");
-        ss += 19;
-    }
-    else
-    {
-        strcpy((char *) ss,"\r\nConnection: keep-alive");
-        ss += 24;
-    }
-    if(user != NULL)
-    {
-        /* password supplied, encode */
-        strcpy((char *) ss,"\r\nAuthorization: Basic ");
-        ss += 23;
-        sprintf((char *) rbuff,"%s:%s",user,pass);
-        ss = strBase64Encode(ss,rbuff);
-        strncpy((char *) io->conn->urlUsr,(char *) user,meSOCK_USER_SIZE-1);
-        io->conn->urlUsr[meSOCK_USER_SIZE-1] = '\0';
-    }
-    if(fdLen > 0)
-    {
-        pfs = ((hdr == NULL) || (strstr((char *) hdr,"Content-Type:") == NULL));
-        if(pfp != NULL)
-        {
-            if(pfs)
-            {
-                meUByte *s1, *s2;
-                if((s1 = (meUByte *) strrchr((char *) postFName,'/')) == NULL)
-                    s1 = postFName;
-                if((s2 = (meUByte *) strrchr((char *) s1,'\\')) == NULL)
-                    s2 = s1;
-                pfs = sprintf((char *) rbuff,"\r\n----5Iz6dTINmxNFw6S42Ryf98IBXX1NCe%x",(meUInt) meClock());
-                ll = sprintf((char *) rbuff+pfs,"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"%s\"\r\nContent-Type: application/octet-stream\r\n\r\n",s2);
-                fdLen += pfs-2+ll+pfs+4;
-            }
-        }
-        else if(pfs)
-        {
-            strcpy((char *) ss,"\r\nContent-Type: application/x-www-form-urlencoded");
-            ss += 49;
-        }
-        ss += sprintf((char *) ss,"\r\nContent-Length: %d",fdLen);
-    }
-    if(cookie != NULL)
-    {
-        if((cookie->value != NULL) && (cookie->value[0] != '\0'))
-        {
-            strcpy((char *) ss,"\r\nCookie: ");
-            ss += 10;
-            strcpy((char *) ss,(char *) cookie->value);
-            ss += strlen((char *) ss);
-        }
-        if(cookie->buffLen < 0)
-            cookie = NULL;
-    }
-    if((hdr != NULL) && (hdr[0] != '\0'))
-        ss += sprintf((char *) ss,"\r\n%s",hdr);
-    if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
-    {
-        ss[0] = '\n';
-        ss[1] = '\0';
-        ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,(meUByte *) "HTTP Request header:");
-        ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,ffbuf);
-    }
-    strcpy((char *) ss,"\r\n\r\n");
-    ss += 4;
-    /* as much of the body as fits is sent with the header, so a small upload is a single write */
-    pdone = 1;
-    if(fdLen > 0)
-    {
-        if(pfp != NULL)
-        {
-            if(pfs)
-            {
-                ll = (meInt) strlen((char *) rbuff+2);
-                memcpy(ss,rbuff+2,ll);
-                ss += ll;
-                memcpy(pbnd,rbuff,pfs);
-                memcpy(pbnd+pfs,"--\r\n",4);
-                pfs += 4;
-            }
-            if((ss = meSockPostFill(pfp,&pfr,ss,pbnd,pfs)) == NULL)
-            {
-                fclose(pfp);
-                if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-                {
-                    snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read post file [%s]",postFName);
-                    ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-                }
-                meSockClose(io,1);
-                return -22;
-            }
-            pdone = (pfr == 0);
-        }
-        else if(((ss-ffbuf)+fdLen) <= meFIOBUFSIZ)
-        {
-            memcpy(ss,frmData,fdLen);
-            ss += fdLen;
-        }
-        else
-            pdone = 0;
-    }
-    ll = (meInt) (ss-ffbuf);
-    ss = ffbuf;
-    for(;;)
-    {
-#if MEOPT_OPENSSL
-        if(flags & meSOCKFLG_USE_SSL)
-            ret = OPENSSLFunc(SSL_write)(ssl,ss,ll);
-        else
-#endif
-            ret = meSocketWrite(sck,(char *) ss,ll,0);
-        if(ret <= 0)
-        {
-#if MEOPT_OPENSSL
-            if(flags & meSOCKFLG_USE_SSL)
-            {
-                if(((err = OPENSSLFunc(SSL_get_error)(ssl,ret)) == SSL_ERROR_SYSCALL) || (err == SSL_ERROR_SSL))
-                    io->conn->urlFlags &= ~meSOCKFLG_SHUTDOWN;
-#ifndef _WIN32
-                if((err == SSL_ERROR_SYSCALL) && (meSocketGetError() == EPIPE))
-                    err = EPIPE;
-                else if(err == EPIPE)
-                    /* this should never be the case as EPIPE == 32 and highest ssl err is 11, but better safe */
-                    err = -1;
-#endif
-            }
-            else
-#endif
-                err = meSocketGetError();
-#ifndef _WIN32
-            if(err == EPIPE)
-            {
-                if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
-                    ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,(meUByte *) "meSock Info: Closing connection as server shutdown");
-                meSockClose(io,1);
-                if((fdLen > 0) && (pfp != NULL))
-                {
-                    fclose(pfp);
-                    fdLen = 0;
-                }
-                return meSockHttpOpen(io,flags,host,port,user,pass,file,ocookie,hdr,fdLen,frmData,postFName,rbuff);
-            }
-#endif
-            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-            {
-                snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: HTTP header write error %d,%d",ret,err);
-                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-            }
-#if MEOPT_OPENSSL
-            if(flags & meSOCKFLG_USE_SSL)
-                meSockGetSSLErrors(io,rbuff);
-#endif
-            meSockClose(io,1);
-            if(pfp != NULL)
-                fclose(pfp);
-            return -20;
-        }
-        if((ll -= ret) <= 0)
-            break;
-        ss += ret;
-    }
-    if(!pdone)
-    {
-        if(pfp != NULL)
-        {
-            do {
-                if((ss = meSockPostFill(pfp,&pfr,ffbuf,pbnd,pfs)) == NULL)
-                    break;
-                ret = meSockWriteAll(io,ffbuf,(meInt) (ss-ffbuf));
-            } while((ret > 0) && (pfr > 0));
-            fclose(pfp);
-            if(ss == NULL)
-            {
-                if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-                {
-                    snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Failed to read post file [%s]",postFName);
-                    ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-                }
-                meSockClose(io,1);
-                return -22;
-            }
-        }
-        else
-            ret = meSockWriteAll(io,frmData,fdLen);
-        if(ret <= 0)
-        {
-#if MEOPT_OPENSSL
-            if(flags & meSOCKFLG_USE_SSL)
-            {
-                if(((err = OPENSSLFunc(SSL_get_error)(ssl,ret)) == SSL_ERROR_SYSCALL) || (err == SSL_ERROR_SSL))
-                    io->conn->urlFlags &= ~meSOCKFLG_SHUTDOWN;
-            }
-            else
-#endif
-                err = meSocketGetError();
-            if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-            {
-                snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: %s write error %d,%d",(pfp != NULL) ? "Post file":"Form data",ret,err);
-                ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-            }
-#if MEOPT_OPENSSL
-            if(flags & meSOCKFLG_USE_SSL)
-                meSockGetSSLErrors(io,rbuff);
-#endif
-            meSockClose(io,1);
-            return (pfp != NULL) ? -22:-23;
-        }
-    }
-    else if(pfp != NULL)
-        fclose(pfp);
-    /* must read header getting now ditch the header, read up to the first blank line */
-    if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
-        ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,(meUByte *) "HTTP Response header:");
-    err = 1;
-    for(;;)
-    {
-        meUByte cc;
-        if(meSockReadLine(io,ffbuf) < 0)
-        {
-            if(reused)
-            {
-                if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
-                    ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,(meUByte *) "meSock Info: Reconnecting as server closed the connection");
-                meSockClose(io,1);
-                return meSockHttpOpen(io,flags,host,port,user,pass,file,ocookie,hdr,fdLen,frmData,postFName,rbuff);
-            }
-            err = -25;
-            break;
-        }
-        reused = 0;
-        if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
-            ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,ffbuf);
-        if(ffbuf[0] == '\0')
-        {
-            if((io->conn->urlLen < 0) && (err == 204))
-            {
-                /* no return data but no content length, best to set length to zero and close connection */
-                io->conn->urlLen = 0;
-                io->conn->urlFlags |= meSOCKFLG_CLOSE;
-            }
-            if((io->conn->urlFlags & meSOCKFLG_CHUNKED) && (io->conn->urlLen >= 0))
-            {
-                if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-                {
-                    snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Invalid response, length set for chunked: %d",io->conn->urlLen);
-                    ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-                }
-                err = -27;
-                break;
-            }
-            return err;
-        }
-        cc = (ffbuf[0]|0x20);
-        if(cc == 'h')
-        {
-            if(((ffbuf[1]|0x20) == 't') && ((ffbuf[2]|0x20) == 't') && ((ffbuf[3]|0x20) == 'p') &&
-               (ffbuf[4] == '/') && (ffbuf[5] >= '1') && (ffbuf[5] <= '9'))
-            {
-                if((ffbuf[5] == '1') && (ffbuf[6] == '.') && (ffbuf[7] == '0'))
-                    /* HTTP/1.0 closes the connection after its reply */
-                    io->conn->urlFlags |= meSOCKFLG_CLOSE;
-                ss = ffbuf+5;
-                while(((cc=*++ss) != '\0') && (cc != ' ') && (cc != '\t'))
-                    ;
-                if((err = atoi((char *) ss)) <= 0)
-                    err = 1;
-            }
-        }
-        else if(cc == 'c')
-        {
-            if(((ffbuf[1]|0x20) == 'o') && ((ffbuf[2]|0x20) == 'n'))
-            {
-                if(((ffbuf[3]|0x20) == 't') && ((ffbuf[4]|0x20) == 'e') && ((ffbuf[5]|0x20) == 'n') && ((ffbuf[6]|0x20) == 't') && (ffbuf[7] == '-') && ((ffbuf[8]|0x20) == 'l') &&
-                   ((ffbuf[9]|0x20) == 'e') && ((ffbuf[10]|0x20) == 'n') && ((ffbuf[11]|0x20) == 'g') && ((ffbuf[12]|0x20) == 't') && ((ffbuf[13]|0x20) == 'h') && (ffbuf[14] == ':'))
-                    io->conn->urlLen = atoi((char *) ffbuf+15);
-                else if(((ffbuf[3]|0x20) == 'n') && ((ffbuf[4]|0x20) == 'e') && ((ffbuf[5]|0x20) == 'c') && ((ffbuf[6]|0x20) == 't') && ((ffbuf[7]|0x20) == 'i') &&
-                        ((ffbuf[8]|0x20) == 'o') && ((ffbuf[9]|0x20) == 'n') && (ffbuf[10] == ':'))
-                {
-                    ss = ffbuf+11;
-                    while(((cc=*ss++) == ' ') || (cc == '\t'))
-                        ;
-                    if((cc|0x20) == 'c')
-                        /* Connection: close */
-                        io->conn->urlFlags |= meSOCKFLG_CLOSE;
-                }
-            }
-        }
-        else if(cc == 'k')
-        {
-            if(((ffbuf[1]|0x20) == 'e') && ((ffbuf[2]|0x20) == 'e') && ((ffbuf[3]|0x20) == 'p') && (ffbuf[4] == '-') &&
-               ((ffbuf[5]|0x20) == 'a') && ((ffbuf[6]|0x20) == 'l') && ((ffbuf[7]|0x20) == 'i') && ((ffbuf[8]|0x20) == 'v') &&
-               ((ffbuf[9]|0x20) == 'e') && (ffbuf[10] == ':'))
-            {
-                ss = ffbuf+11;
-                while((cc=*ss++) != '\0')
-                {
-                    if(((cc|0x20) == 't') && ((ss[0]|0x20) == 'i') && ((ss[1]|0x20) == 'm') && ((ss[2]|0x20) == 'e') &&
-                       ((ss[3]|0x20) == 'o') && ((ss[4]|0x20) == 'u') && ((ss[5]|0x20) == 't') && (ss[6] == '='))
-                    {
-                        ll = atoi((char *) ss+7);
-                        if(ll <= 0)
-                            io->conn->urlFlags |= meSOCKFLG_CLOSE;
-                        else
-                            io->conn->timeout = (ll * 1000) - 500;
-                        break;
-                    }
-                }
-            }
-        }
-        else if(cc == 'l')
-        {
-            if(((ffbuf[1]|0x20) == 'o') && ((ffbuf[2]|0x20) == 'c') && ((ffbuf[3]|0x20) == 'a') && ((ffbuf[4]|0x20) == 't') &&
-                ((ffbuf[5]|0x20) == 'i') && ((ffbuf[6]|0x20) == 'o') && ((ffbuf[7]|0x20) == 'n') && (ffbuf[8] == ':'))
-            {
-                /* The requested file is not here, its at the given location - could/should check the http return code (stored in err) to check its a 3?? */
-                ss = ffbuf+9;
-                while(((cc=*ss) == ' ') || (cc == '\t'))
-                    ss++;
-                if(cc != '\0')
-                {
-                    strcpy((char *) rbuff,(char *) ss);
-                    /* This is only a redirection if the HTTP response status code returned is 3##, e.g. if its 201 created, 
-                     * then this URL is the location of the new resource and not to be redirected to. */
-                    if((err == 1) || ((err >= 300) && (err < 400)))
-                        err = 0;
-                }
-            }
-        }
-        else if(cc == 't')
-        {
-            if(((ffbuf[1]|0x20) == 'r') && ((ffbuf[2]|0x20) == 'a') && ((ffbuf[3]|0x20) == 'n') && ((ffbuf[4]|0x20) == 's') &&
-               ((ffbuf[5]|0x20) == 'f') && ((ffbuf[6]|0x20) == 'e') && ((ffbuf[7]|0x20) == 'r') && (ffbuf[8] == '-') && ((ffbuf[9]|0x20) == 'e') &&
-               ((ffbuf[10]|0x20) == 'n') && ((ffbuf[11]|0x20) == 'c') && ((ffbuf[12]|0x20) == 'o') && ((ffbuf[13]|0x20) == 'd') && ((ffbuf[14]|0x20) == 'i') &&
-               ((ffbuf[15]|0x20) == 'n') && ((ffbuf[16]|0x20) == 'g') && (ffbuf[17] == ':'))
-            {
-                ss = ffbuf+18;
-                while(((cc=*ss++) == ' ') || (cc == '\t'))
-                    ;
-                if((cc == 'c') && ((ss[0]|0x20) == 'h') && ((ss[1]|0x20) == 'u') && ((ss[2]|0x20) == 'n') && ((ss[3]|0x20) == 'k') && ((ss[4]|0x20) == 'e') && ((ss[5]|0x20) == 'd'))
-                {
-                    io->conn->urlFlags |= meSOCKFLG_CHUNKED;
-                    io->conn->chkLen = -1;
-                    ss += 6;
-                    while(((cc=*ss++) == ' ') || (cc == '\t'))
-                        ;
-                }
-                if(cc != '\0')
-                {
-                    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
-                    {
-                        snprintf((char *) rbuff,meSOCK_BUFF_SIZE,"meSock Error: Unsupported transfer encoding: %s",ss-1);
-                        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,rbuff);
-                    }
-                    err = -26;
-                    break;
-                }
-            }
-        }
-        else if(cc == 's')
-        {
-            if((cookie != NULL) && ((ffbuf[1]|0x20) == 'e') && ((ffbuf[2]|0x20) == 't') && (ffbuf[3] == '-') && ((ffbuf[4]|0x20) == 'c') &&
-               ((ffbuf[5]|0x20) == 'o') && ((ffbuf[6]|0x20) == 'o') && ((ffbuf[7]|0x20) == 'k') && ((ffbuf[8]|0x20) == 'i') && ((ffbuf[9]|0x20) == 'e') && (ffbuf[10] == ':'))
-            {
-                meUByte *vv, *ee, *dd, *de;
-                ss = ffbuf+11;
-                while(((cc=*ss) == ' ') || (cc == '\t'))
-                    ss++;
-                if((cc != '\0') && (cc != '=') && ((vv = (meUByte *) strchr((char *) ss,'=')) != NULL) && ((ee = (meUByte *) strchr((char *) vv,';')) != NULL))
-                {
-                    vv++;
-                    *ee = '\0';
-                    if((cookie->value != NULL) && (cookie->value[0] != '\0'))
-                    {
-                        ll = (meInt) (vv - ss);
-                        if(strncmp((char *) cookie->value,(char *) ss,ll))
-                        {
-                            cc = *vv;
-                            *vv = '\0';
-                            ss[-2] = ';';
-                            ss[-1] = ' ';
-                            if((dd=(meUByte *) strstr((char *) cookie->value,(char *) (ss-2))) != NULL)
-                            {
-                                if((de = (meUByte *) strchr((char *) (dd+ll+2),';')) != NULL)
-                                {
-                                    while((*dd++ = *de++) != '\0')
-                                        ;
-                                }
-                                else
-                                    *dd = '\0';
-                            }
-                            *vv = cc;
-                            de = cookie->value;
-                        }
-                        else if((de = (meUByte *) strchr((char *) (cookie->value+ll),';')) != NULL)
-                            de += 2;
-                    }
-                    else
-                        de = NULL;
-                    if(*vv != '\0')
-                    {
-                        meUByte *ov=NULL;
-                        ll = (meInt) strlen((char *) ss)+1;
-                        if(de != NULL)
-                            ll += (meInt) strlen((char *) de)+2;
-                        if(ll > cookie->buffLen)
-                        {
-                            ov = cookie->value;
-                            ll = ((ll + 256) & ~15);
-                            if((cookie->value = (meUByte *) malloc(ll)) == NULL)
-                            {
-                                if(io->urlOpts & meSOCKOPT_LOG_WARNING)
-                                    ffSUrlLogger(io,meSOCKOPT_LOG_WARNING,(meUByte *) "meSock Error: Cookie malloc failure");
-                                ll = 0;
-                            }
-                            cookie->buffLen = ll;
-                        }
-                        if((dd = cookie->value) != NULL)
-                        {
-                            if(de != NULL)
-                            {
-                                if(de == dd)
-                                {
-                                    while(*dd++ != '\0')
-                                        ;
-                                }
-                                else
-                                {
-                                    while((*dd++ = *de++) != '\0')
-                                        ;
-                                }
-                                dd[-1] = ';';
-                                *dd++ = ' ';
-                            }
-                            while((*dd++ = *ss++) != '\0')
-                                ;
-                        }
-                        if(ov != NULL)
-                            free(ov);
-                    }
-                    else if(de == NULL)
-                        cookie->value[0] = '\0';
-                    else if(de != cookie->value)
-                    {
-                        dd = cookie->value;
-                        while((*dd++ = *de++) != '\0')
-                            ;
-                    }
-                }
-            }
-        }
-    }
-    meSockClose(io,1);
-    io->conn->urlLen = 0;
-    return err;
+    if(meSockIsWant(ret))
+        req->deadline = meSockDeadline(ret);
+    return ret;
+}
+
+meTime
+meSockHttpDeadline(meSockHttpReq *req)
+{
+    return req->deadline;
+}
+
+/* The request's meSOCKST_* state */
+int
+meSockHttpState(meSockHttpReq *req)
+{
+    return req->state;
+}
+
+/* The response's status once the header is read, 0 for a redirect with the location copied to rbuff */
+int
+meSockHttpStatus(meSockHttpReq *req, meUByte *rbuff)
+{
+    if(req->status == 0)
+        strcpy((char *) rbuff,(char *) req->rbuff);
+    return req->status;
+}
+
+void
+meSockHttpEnd(meSockHttpReq *req)
+{
+    if(req != NULL)
+        meSockHttpFree(req);
+}
+
+/* The sync request, waits on the socket until the response header is read. Returns the status as meSockHttpStatus or a
+ * negative error code */
+int
+meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
+               meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meUByte *rbuff)
+{
+    meSockHttpReq *req;
+    int ret, err;
+    
+    ret = meSockHttpBegin(io,flags,host,port,user,pass,file,cookie,hdr,fdLen,frmData,postFName,postForm,&req);
+    while(meSockIsWant(ret))
+        ret = (meSockWaitFor(io,io->conn->sck,ret,req->deadline,&err) > 0) ? meSockHttpContinue(io,req,ret,1):meSockHttpFail(io,req,ret,err);
+    if(ret >= 0)
+        ret = meSockHttpStatus(req,rbuff);
+    meSockHttpEnd(req);
+    return ret;
 }
 
 static meInt
@@ -2693,6 +3510,7 @@ meSockFtpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user
         meSockClose(io,1);
     io->conn->urlLen = -2;
     io->conn->chkLen = 0;
+    io->conn->chkState = 0;
     io->conn->timeout = meSOCKET_TIMEOUT;
     if(meSockIsInUse(io))
     {
@@ -3070,6 +3888,7 @@ meSockDictOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *dic
         meSockClose(io,1);
     io->conn->urlLen = -1;
     io->conn->chkLen = 0;
+    io->conn->chkState = 0;
     io->conn->timeout = meSOCKET_TIMEOUT;
     if((inUse=meSockIsInUse(io)))
         io->conn->urlFlags = (io->conn->urlFlags & meSOCKFLG_CTRL_SHUTDOWN) | flags;
@@ -3229,161 +4048,160 @@ meSockDictOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *dic
 }
 
 
-int
-meSockRead(meIo *io, int sz, meUByte *buff, int offs)
+/* Removes the chunk framing from the len bytes at bb in place, returns the data left at bb or a negative error. The state
+ * is kept in the connection so a size line or terminator may be split across reads. */
+static meInt
+meSockChunkDecode(meConnect *cn, meUByte *bb, meInt len)
 {
-    meInt ll, err=0, ret;
-
-    if((ll=io->conn->chkLen))
+    meUByte *ss=bb, *se=bb+len, *dd=bb, cc;
+    meInt ll;
+    
+    while(ss < se)
     {
-        if(ll == -1)
+        if(cn->chkState == meCHK_DATA)
         {
-            meInt ii=0;
-            meUByte ba[4], bb;
-            ll = 0;
-            for(;;)
-            {
-#if MEOPT_OPENSSL
-                if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-                    ret = OPENSSLFunc(SSL_read)(io->conn->ssl,ba,1);
-                else
-#endif
-                    ret = meSocketRead(io->conn->sck,(char *) ba,1,0);
-                if(ret <= 0)
-                {
-#if MEOPT_OPENSSL
-                    if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-                        err = OPENSSLFunc(SSL_get_error)(io->conn->ssl,ret);
-                    else
-#endif
-                        err = (ret == 0) ? 0:meSocketGetError();
-                    ll = -3;
-                    break;
-                }
-                if((bb = ba[0]) == '\n')
-                {
-                    if(ii == 0)
-                        ll = -6;
-                    break;
-                }
-                else if(ii >= 0)
-                {
-                    if((bb == ';') || (bb == '\r'))
-                    {
-                        if(ii == 0)
-                        {
-                            ll = -5;
-                            break;
-                        }
-                        ii = -2;
-                    }
-                    else if(ll > 0x00ffffff)
-                    {
-                        ll = -7;
-                        break;
-                    }
-                    else if((bb >= '0') && (bb <= '9'))
-                        ll = (ll << 4) | (bb - '0');
-                    else if((bb >= 'A') && (bb <= 'F'))
-                        ll = (ll << 4) | (bb - 'A' + 10);
-                    else if((bb >= 'a') && (bb <= 'f'))
-                        ll = (ll << 4) | (bb - 'a' + 10);
-                    else
-                    {
-                        ll = -4;
-                        break;
-                    }
-                    ii++;
-                }
-            }
+            if((ll = (meInt) (se-ss)) > cn->chkLen)
+                ll = cn->chkLen;
+            if(dd != ss)
+                memmove(dd,ss,ll);
+            dd += ll;
+            ss += ll;
+            if((cn->chkLen -= ll) == 0)
+                cn->chkState = meCHK_CR;
+            continue;
         }
-        if(ll > 0)
+        cc = *ss++;
+        switch(cn->chkState)
         {
-            if(sz > ll)
-                sz = ll;
-#if MEOPT_OPENSSL
-            if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-                ret = OPENSSLFunc(SSL_read)(io->conn->ssl,buff+offs,sz);
+        case meCHK_SIZE:
+            if(((cc >= '0') && (cc <= '9')) || (((cc|0x20) >= 'a') && ((cc|0x20) <= 'f')))
+            {
+                if(cn->chkLen < 0)
+                    cn->chkLen = 0;
+                else if(cn->chkLen > 0x07ffffff)
+                    return -7;
+                cn->chkLen = (cn->chkLen << 4) | ((cc <= '9') ? (cc - '0'):((cc|0x20) - 'a' + 10));
+            }
+            else if(cn->chkLen < 0)
+                return -5;
+            else if(cc == '\n')
+                cn->chkState = (cn->chkLen) ? meCHK_DATA:meCHK_TRAIL;
+            else if((cc == ';') || (cc == '\r') || (cc == ' ') || (cc == '\t'))
+                cn->chkState = meCHK_EXT;
             else
-#endif
-                ret = meSocketRead(io->conn->sck,(char *) (buff+offs),sz,0);
-            if(ret <= 0)
+                return -4;
+            break;
+        case meCHK_EXT:
+            if(cc == '\n')
+                cn->chkState = (cn->chkLen) ? meCHK_DATA:meCHK_TRAIL;
+            break;
+        case meCHK_CR:
+            if(cc == '\r')
             {
-#if MEOPT_OPENSSL
-                if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-                    err = OPENSSLFunc(SSL_get_error)(io->conn->ssl,ret);
-                else
-#endif
-                    err = (ret == 0) ? 0:meSocketGetError();
-                ret = -1;
+                cn->chkState = meCHK_LF;
+                break;
             }
-            else if(ret < ll)
+            /* no break - a bare LF is accepted */
+        case meCHK_LF:
+            if(cc != '\n')
+                return -9;
+            cn->chkState = meCHK_SIZE;
+            cn->chkLen = -1;
+            break;
+        case meCHK_TRAIL:
+            if(cc == '\n')
             {
-                io->conn->chkLen = ll-ret;
-                return ret;
+                if(cn->chkLen == 0)
+                {
+                    cn->chkState = meCHK_DONE;
+                    cn->urlLen = 0;
+                }
+                cn->chkLen = 0;
             }
+            else if(cc != '\r')
+                cn->chkLen++;
+            break;
+        default:
+            /* bytes after the body, the connection is out of step */
+            cn->urlFlags |= meSOCKFLG_CLOSE;
+            ss = se;
         }
-        else
-            ret = ll;
+    }
+    return (meInt) (dd-bb);
+}
 
-        if(ret >= 0)
+/* Logs a body read failure, ll, ret and err from the failed read, and closes the connection. Returns -1 */
+static meInt
+meSockBodyFail(meIo *io, meUByte *buff, meInt ll, meInt ret, int err)
+{
+    meConnect *cn=io->conn;
+    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+    {
+        snprintf((char *) buff,meSOCK_BUFF_SIZE,"meSock Error: Read failure - %d,%d,%d",ll,ret,err);
+        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,buff);
+    }
+#if MEOPT_OPENSSL
+    if(cn->urlFlags & meSOCKFLG_USE_SSL)
+    {
+        if((err == SSL_ERROR_SYSCALL) || (err == SSL_ERROR_SSL))
+            cn->urlFlags &= ~meSOCKFLG_SHUTDOWN;
+        meSockGetSSLErrors(io,buff);
+    }
+#endif
+    cn->urlFlags |= meSOCKFLG_CLOSE;
+    return -1;
+}
+
+/* Reads up to sz bytes of body data to buff+offs without waiting. Returns the count, 0 at the end, a meSOCKRET_WANT_* or -1 on a
+ * failure, which closes the connection. A block holding only chunk framing is decoded and the next read tried. */
+meInt
+meSockBodyRead(meIo *io, int sz, meUByte *buff, int offs, int *err)
+{
+    meConnect *cn=io->conn;
+    meInt ll=0, ret;
+
+    if(cn->chkState)
+    {
+        for(;;)
         {
-            /* must read the chunk terminator */
-            meUByte ba[4];
-#if MEOPT_OPENSSL
-            if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-                ll = OPENSSLFunc(SSL_read)(io->conn->ssl,ba,2);
-            else
-#endif
-                ll = meSocketRead(io->conn->sck,(char *) ba,2,0);
-            if(ll <= 0)
-            {
-#if MEOPT_OPENSSL
-                if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-                    err = OPENSSLFunc(SSL_get_error)(io->conn->ssl,ret);
-                else
-#endif
-                    err = (ret == 0) ? 0:meSocketGetError();
-                ret = -8;
-            }
-            else if((ll != 2) || (ba[0] != '\r') || (ba[1] != '\n'))
-                ret = -9;
-            else if(ret)
-            {
-                io->conn->chkLen = -1;
-                return ret;
-            }
-            else
+            if(cn->chkState == meCHK_DONE)
             {
                 if(io->urlOpts & meSOCKOPT_LOG_VERBOSE)
                     ffSUrlLogger(io,meSOCKOPT_LOG_VERBOSE,(meUByte *) "meSock Verbose: Got data stream end");
-                io->conn->urlLen = 0;
-                io->conn->chkLen = -2;
                 return 0;
             }
+            if((ret = meSockRecv(io,buff+offs,sz,err)) < -1)
+                return ret;
+            if(ret <= 0)
+            {
+                ll = -3;
+                break;
+            }
+            if((ret = meSockChunkDecode(cn,buff+offs,ret)) < 0)
+            {
+                ll = ret;
+                break;
+            }
+            if(ret > 0)
+                return ret;
         }
     }
-#if MEOPT_OPENSSL
-    else if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-    {
-        if((ret = OPENSSLFunc(SSL_read)(io->conn->ssl,buff+offs,sz)) > 0)
-            return ret;
-        err = OPENSSLFunc(SSL_get_error)(io->conn->ssl,ret);
-        if((io->conn->urlLen == -1) && (err == SSL_ERROR_ZERO_RETURN))
-        {
-            /* Conent-lenth not returned and we've likely hit the correct end of the data - return 0 */
-            if(io->urlOpts & meSOCKOPT_LOG_VERBOSE)
-                ffSUrlLogger(io,meSOCKOPT_LOG_VERBOSE,(meUByte *) "meSock Verbose: Got data stream end");
-            io->conn->urlLen = -2;
-            return 0;
-        }
-    }
-#endif
     else
     {
-        if((ret = meSocketRead(io->conn->sck,(char *) (buff+offs),sz,0)) > 0)
+        /* an http Content-Length body, urlLen counts down */
+        int http=!(cn->urlFlags & (meSOCKFLG_CTRL_INUSE|meSOCKFLG_DICT));
+        if(http && (cn->urlLen >= 0))
         {
-            if(io->conn->urlFlags & meSOCKFLG_DICT)
+            if(cn->urlLen == 0)
+                return 0;
+            if(sz > cn->urlLen)
+                sz = cn->urlLen;
+        }
+        if((ret = meSockRecv(io,buff+offs,sz,err)) > 0)
+        {
+            if(http && (cn->urlLen > 0))
+                cn->urlLen -= ret;
+            else if(cn->urlFlags & meSOCKFLG_DICT)
             {
                 /* almost certainly the end of the definition is at the end of the buffer, this is a line starting with 250 */
                 meUByte *ss;
@@ -3406,40 +4224,49 @@ meSockRead(meIo *io, int sz, meUByte *buff, int offs)
                             ffSUrlLogger(io,meSOCKOPT_LOG_VERBOSE,ss);
                     }
                     ret -= offs;
-                    io->conn->urlLen = 0;
+                    cn->urlLen = 0;
                     io->length = -2;
                 }
             }
             return ret;
         }
-        if(ret < 0)
-            err = meSocketGetError();
-        else if(io->conn->urlLen == -1)
+        if(ret < -1)
+            return ret;
+        if((ret == 0) && (cn->urlLen == -1))
         {
             /* Conent-lenth not returned and we've likely hit the correct end of the data - return 0 */
             if(io->urlOpts & meSOCKOPT_LOG_VERBOSE)
                 ffSUrlLogger(io,meSOCKOPT_LOG_VERBOSE,(meUByte *) "meSock Verbose: Got data stream end");
-            io->conn->urlLen = -2;
+            cn->urlLen = -2;
             return 0;
         }
-        else
-            err = 0;
     }
-    if(io->urlOpts & meSOCKOPT_LOG_ERROR)
+    return meSockBodyFail(io,buff,ll,ret,*err);
+}
+
+/* Returns 1 if the wait for want on io's connection is over without waiting. The async driver checks this when a wait times out
+ * as the data may have come in time but not been serviced while ME was busy. A WANT is only returned once any buffered data has
+ * been read, so only the socket needs checking */
+int
+meSockReady(meIo *io, int want)
+{
+    meConnect *cn=io->conn;
+    return ((cn != NULL) && (cn->sck != meBadSocket) && (meSockWait(cn->sck,(want == meSOCKRET_WANT_WRITE),-1) > 0));
+}
+
+/* The sync body read, waits on a non-blocking connection. A blocking one (ftp, dict) would block only on its SO_RCVTIMEO, an
+ * error */
+int
+meSockRead(meIo *io, int sz, meUByte *buff, int offs)
+{
+    meInt ret;
+    int err=0;
+    while((ret = meSockBodyRead(io,sz,buff,offs,&err)) < -1)
     {
-        snprintf((char *) buff,meSOCK_BUFF_SIZE,"meSock Error: Read failure - %d,%d,%d",ll,ret,err);
-        ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,buff);
+        if(!(io->conn->urlFlags & meSOCKFLG_NONBLOCK) || (meSockWaitFor(io,io->conn->sck,ret,meSockDeadline(ret),&err) < 0))
+            return meSockBodyFail(io,buff,0,ret,err);
     }
-#if MEOPT_OPENSSL
-    if(io->conn->urlFlags & meSOCKFLG_USE_SSL)
-    {
-        if((err == SSL_ERROR_SYSCALL) || (err == SSL_ERROR_SSL))
-            io->conn->urlFlags &= ~meSOCKFLG_SHUTDOWN;
-        meSockGetSSLErrors(io,buff);
-    }
-#endif
-    io->conn->urlFlags |= meSOCKFLG_CLOSE;
-    return -1;
+    return ret;
 }
 
 int
@@ -3502,7 +4329,9 @@ meSockClose(meIo *io, int force)
             if(io->conn->urlFlags & meSOCKFLG_SHUTDOWN)
             {
                 int err = OPENSSLFunc(SSL_shutdown)(io->conn->ssl);
-                if(err < 0)
+                /* a non-blocking socket that cannot take the close notify now is closed without it */
+                if((err < 0) && (!(io->conn->urlFlags & meSOCKFLG_NONBLOCK) ||
+                                 (((err = OPENSSLFunc(SSL_get_error)(io->conn->ssl,err)) != SSL_ERROR_WANT_WRITE) && (err != SSL_ERROR_WANT_READ))))
                 {
                     if(io->urlOpts & meSOCKOPT_LOG_WARNING)
                         ffSUrlLogger(io,meSOCKOPT_LOG_WARNING,(meUByte *) "meSock Warning: SSL shutdown failed");
@@ -3573,6 +4402,13 @@ meSockClose(meIo *io, int force)
                 io->conn->urlHome = NULL;
             }
         }
+        if(io->conn->rbuf != NULL)
+        {
+            meFree(io->conn->rbuf);
+            io->conn->rbuf = NULL;
+        }
+        io->conn->rbufSize = io->conn->rbufPos = io->conn->rbufLen = 0;
+        io->conn->chkState = 0;
         io->conn->urlFlags = 0;
     }
     return 0;

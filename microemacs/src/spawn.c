@@ -628,6 +628,14 @@ ipipeKill(int f, int n)
     ipipe = ipipes;
     while(ipipe->bp != cbp)
         ipipe = ipipe->next;
+#if MEOPT_SOCKET
+    if(meIPipeIsUrl(ipipe))
+    {
+        /* only the connection can be closed, whether the server stops is up to it */
+        ffUrlIpipeKill(ipipe);
+        return meTRUE;
+    }
+#endif
     if(f == meFALSE)
         /* Use -ve arg by default to kill the whole group/tree */
 #ifdef _WIN32
@@ -642,6 +650,29 @@ ipipeKill(int f, int n)
 void
 ipipeRemove(meIPipe *ipipe)
 {
+#if MEOPT_SOCKET
+    if(meIPipeIsUrl(ipipe))
+    {
+        meIPipe *pp;
+        if(ipipe == ipipes)
+            ipipes = ipipe->next;
+        else
+        {
+            for(pp=ipipes ; pp->next != ipipe ; pp=pp->next)
+                ;
+            pp->next = ipipe->next;
+        }
+        noIpipes--;
+        if(ipipe->bp != NULL)
+        {
+            meModeClear(ipipe->bp->mode,MDPIPE);
+            meModeClear(ipipe->bp->mode,MDLOCK);
+        }
+        ffUrlIpipeFree(ipipe,1);
+        free(ipipe);
+        return;
+    }
+#endif
 #ifndef _WIN32
     meSigHold();
 #endif
@@ -2717,13 +2748,14 @@ ipipeWrite(int f, int n)
 
     if(!meModeTest(cbp->mode,MDPIPE))
         return mlwrite(MWABORT,(meUByte *)"[Not an ipipe-buffer]");
-    /* ask for string to insert */
-    if((ss=meGetString((meUByte *)"String", 0, 0, buff, meBUF_SIZE_MAX)) <= 0)
-        return ss;
-    
     ipipe = ipipes;
     while(ipipe->bp != cbp)
         ipipe = ipipe->next;
+    if(meIPipeIsUrl(ipipe))
+        return mlwrite(MWABORT,(meUByte *)"[Cannot write to an ipipe-find-file buffer]");
+    /* ask for string to insert */
+    if((ss=meGetString((meUByte *)"String", 0, 0, buff, meBUF_SIZE_MAX)) <= 0)
+        return ss;
     ipipeWriteString(ipipe,n,buff);
 
     return meTRUE;
@@ -2885,7 +2917,7 @@ ipipeSetSize(meWindow *wp, meBuffer *bp)
     ipipe = ipipes;
     while((ipipe != NULL) && (ipipe->bp != bp))
         ipipe = ipipe->next;
-    if(ipipe == NULL)
+    if((ipipe == NULL) || meIPipeIsUrl(ipipe))
         return;
     /* Cannot assume bp's dot is at the terminal's cursor position, any terminal resize will lead
      * the terminal process to restructure & draw relative to the current Terminal cursor position
@@ -3187,6 +3219,7 @@ doIpipeCommand(meUByte *comStr, meUByte *path, meUByte *bufName, int ipipeFunc, 
     }
     if((ipipe = meMalloc(sizeof(meIPipe))) == NULL)
         return meFALSE;
+    memset(ipipe,0,sizeof(meIPipe));
     cd = (meStrcmp(path,curdir) && (meChdir(path) != -1));
 
 #ifdef _WIN32
@@ -3644,12 +3677,100 @@ ipipeCommand(int f, int n)
     return doIpipeCommand(cl,pbuf,bn,ipipeFunc,(n & LAUNCH_USER_FLAGS));
 }
 
+#if MEOPT_SOCKET
+/* ipipe-find-file, find-file but an http or https URL is loaded without blocking as an ipipe with no process */
+int
+ipipeFindFile(int f, int n)
+{
+    meUByte fname[meBUF_SIZE_MAX], pbuf[meBUF_SIZE_MAX], *bn;
+#if (!defined _WIN32) || (defined _WINSOCK2)
+    meBuffer *bp;
+    meIPipe *ipipe=NULL;
+#endif
+    int ipipeFunc=-1, bflag, ret;
+    
+    if(inputFileName((meUByte *)"ipipe-find-file",pbuf,0) <= 0)
+        return meABORT;
+    fileNameCorrect(pbuf,fname,&bn);
+    if(n & LAUNCH_BUFIPIPE)
+    {
+        if((ret = meGetString((meUByte *)"Command",MLCOMMAND,0,pbuf,meBUF_SIZE_MAX)) <= 0)
+            return ret;
+        ipipeFunc = decode_fncname(pbuf,1);
+    }
+    bflag = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK)) | BFND_MKNAM | ((n & 0x40) ? BFND_READMSG:0);
+#if (defined _WIN32) && (!defined _WINSOCK2)
+    /* winsock 1 has no WSAEventSelect to wake the event loop */
+    return findSwapFileList(fname,bflag,0,0);
+#else
+    /* binary, rbin and crypt are loaded by find-file for now */
+    if(!(meSystemCfg & meSYSTEM_IPIPES) || !ffUrlTypeIsHttp(ffUrlGetType(fname)) || (bflag & (BFND_BINARY|BFND_CRYPT|BFND_RBIN)))
+        return findSwapFileList(fname,bflag,0,0);
+    bufHistNo += 2;
+    if(!findFileList(fname,bflag,0,0))
+        return mlwrite(MWABORT|MWCLEXEC,(meUByte *)"[Failed to find file %s]",fname);
+    for(bp=bheadp ; bp->histNo!=bufHistNo ; bp=bp->next)
+        ;
+    bufHistNo -= 2;
+    /* a buffer already loaded, or loading, is switched to as by find-file */
+    if(meModeTest(bp->mode,MDNACT) && (bp->intFlag & BIFFILE) && !meModeTest(bp->mode,MDBINARY) && !meModeTest(bp->mode,MDRBIN)
+#if MEOPT_CRYPT
+       && !meModeTest(bp->mode,MDCRYPT)
+#endif
+       )
+    {
+        if((ipipe = meMalloc(sizeof(meIPipe))) == NULL)
+            return meABORT;
+        memset(ipipe,0,sizeof(meIPipe));
+#ifndef _WIN32
+        ipipe->rfd = -1;
+        ipipe->outWfd = -1;
+#endif
+        ipipe->bp = bp;
+        /* a lock follows the end of the text, at the bottom of the window */
+        ipipe->curRow = 0x7fff;
+        ipipe->next = ipipes;
+        ipipes = ipipe;
+        noIpipes++;
+        meModeClear(bp->mode,MDNACT);
+        meModeSet(bp->mode,MDPIPE);
+        meModeSet(bp->mode,MDVIEW);
+        bp->intFlag &= ~BIFREADMSG;
+        bp->ipipeFunc = ipipeFunc;
+        bp->ipipeFlags = meBUFFER_IPIPE_USED|meBUFFER_IPIPE_URL;
+        bp->dotLine = bp->baseLine;
+        bp->dotLineNo = 0;
+        bp->dotOffset = 0;
+        meAnchorSet(bp,'i',bp->baseLine,0,0,1);
+        meAnchorSet(bp,'I',bp->baseLine,0,0,1);
+        if(ffUrlIpipeStart(ipipe,bp->fileName) <= 0)
+        {
+            ipipeRemove(ipipe);
+            ipipe = NULL;
+        }
+    }
+    ret = swbuffer(frameCur->windowCur,bp);
+    bufHistNo++;
+    if(ipipe != NULL)
+    {
+        /* the buffer's hooks may have killed it */
+        meIPipe *ip;
+        for(ip=ipipes ; (ip != NULL) && (ip != ipipe) ; ip=ip->next)
+            ;
+        if((ip != NULL) && meIPipeIsUrl(ip) && (ffUrlIpipeStarted(ipipe) <= 0))
+            ret = meFALSE;
+    }
+    return ret;
+#endif
+}
+#endif
+
 int
 anyActiveIpipe(void)
 {
     if((ipipes == NULL)
 #if MEOPT_CLIENTSERVER
-       || ((ipipes->pid == 0) && (ipipes->next == NULL))
+       || ((ipipes->pid == 0) && !meIPipeIsUrl(ipipes) && (ipipes->next == NULL))
 #endif
        )
         return meFALSE;

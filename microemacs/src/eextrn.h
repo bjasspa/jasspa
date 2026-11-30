@@ -152,6 +152,9 @@ extern	int	namedBufferMode(int f, int n);
 extern	int	findBuffer(int f, int n);
 extern	int	nextBuffer(int f, int n);
 extern  void    setBufferContext(meBuffer *bp);
+#if MEOPT_IPIPES && MEOPT_SOCKET
+extern  int     setBufferContextReady(meBuffer *bp);
+#endif
 extern	int	swbuffer(meWindow *wp, meBuffer *bp);
 extern	int	bufferDelete(int f, int n);
 extern  meBuffer *replacebuffer(meBuffer *oldbuf);
@@ -463,6 +466,27 @@ extern int      createBackupName(meUByte *filename, meUByte *fn, meUByte backl, 
 extern meUByte ffUrlGetType(meUByte *url);
 extern void ffSUrlLogger(meIo *io, meUByte type, meUByte *txt);
 extern void ffCloseSockets(meIo *io, int force);
+extern int  meSockHttpResult(int err);
+#define meCHUNK_NEXT   0                         /* ffReadChunk modes: more to follow */
+#define meCHUNK_FLUSH  1                         /* more may follow, decide now on what is held */
+#define meCHUNK_END    2                         /* the end of the data */
+extern int  ffReadChunkStart(meIo *io, meUInt flags, meBuffer *bp);
+extern meUByte *ffReadChunkBuffer(meIo *io, int *len);
+extern int  ffReadChunk(meIo *io, meBuffer *bp, int len, int mode);
+extern void ffReadChunkFree(meIo *io);
+#if MEOPT_IPIPES
+extern int  ffUrlIpipeStart(meIPipe *ipipe, meUByte *url);
+extern int  ffUrlIpipeStarted(meIPipe *ipipe);
+extern void ffUrlIpipeKill(meIPipe *ipipe);
+extern void ffUrlIpipeFree(meIPipe *ipipe, int cancel);
+extern meTime ffUrlIpipeNext(void);
+extern void ffUrlIpipeTimer(void);
+#if (!defined _WIN32) || (defined _WINSOCK2)
+extern int  ffUrlIpipeFdSet(fd_set *rfds, fd_set *wfds, int maxfd, int *poll);
+extern int  ffUrlIpipeService(fd_set *rfds, fd_set *wfds);
+#endif
+#endif
+extern meUByte *ffWriteBufferMemory(meBuffer *bp, meInt *len, int noFinalEol);
 #define ffUrlTypeIsSecure(ft)   ((ft) & meIOTYPE_SSL)
 #define ffUrlTypeIsPipe(ft)     ((ft) & meIOTYPE_PIPE)
 #define ffUrlTypeIsFile(ft)     ((ft) & meIOTYPE_FILE)
@@ -511,6 +535,8 @@ void ffReadFileClose(meIo *io, meUInt flags);
 /* read as single byte in io->codePage, set by the caller */
 #define meRWFLAG_CODEPAGE   0x100000
 #endif
+/* write to io->memBuf, see ffWriteBufferMemory */
+#define meRWFLAG_MEMORY     0x200000
 
 extern int      ffReadFile(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp, meLine *hlp,
                            meUInt uoffset, meUInt loffset, meInt length);
@@ -1054,7 +1080,20 @@ extern	int	searchBuffer(int f, int n);
 
 int
 meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie, 
-               meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *rbuff);
+               meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meUByte *rbuff);
+int
+meSockHttpBegin(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
+                meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meSockHttpReq **reqp);
+int
+meSockHttpContinue(meIo *io, meSockHttpReq *req, int want, int ready);
+meTime
+meSockHttpDeadline(meSockHttpReq *req);
+int
+meSockHttpState(meSockHttpReq *req);
+int
+meSockHttpStatus(meSockHttpReq *req, meUByte *rbuff);
+void
+meSockHttpEnd(meSockHttpReq *req);
 
 
 int
@@ -1073,6 +1112,12 @@ meSockDictOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *dic
 
 int
 meSockRead(meIo *io, int sz, meUByte *rbuff, int rOffset);
+meInt
+meSockBodyRead(meIo *io, int sz, meUByte *buff, int offs, int *err);
+int
+meSockReady(meIo *io, int want);
+void
+meSockConnectTimer(void);
 int
 meSockWrite(meIo *io, int sz, meUByte *wbuff, int wOffset);
 int
@@ -1134,11 +1179,17 @@ extern  void    ipipeCheck(void);
 #endif
 extern	int	ipipeKill(int f, int n);
 extern  int     anyActiveIpipe(void);
+#if MEOPT_SOCKET
+extern	int	ipipeFindFile(int f, int n);
+#else
+#define ipipeFindFile findFile
+#endif
 #else
 #define ipipeWriteString voidFunc
 #define ipipeCommand  pipeCommand
 #define ipipeWrite voidFunc
 #define ipipeKill voidFunc
+#define ipipeFindFile findFile
 #endif
 
 #if MEOPT_EXTENDED
@@ -1162,6 +1213,7 @@ extern	int	suspendEmacs(int f, int n);
 #define ipipeCommand  notAvailable
 #define ipipeWrite notAvailable
 #define ipipeKill notAvailable
+#define ipipeFindFile findFile
 #define meFilter notAvailable
 #define suspendEmacs notAvailable
 

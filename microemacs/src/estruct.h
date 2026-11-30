@@ -848,7 +848,7 @@ typedef struct  meBuffer {
     meUByte            encoding;                /* file encoding, meENCODING_*  */
 #endif
 #if MEOPT_IPIPES
-    meUByte            ipipeFlags;              /* ipipe creation flags         */
+    meUShort           ipipeFlags;              /* ipipe creation flags and state */
 #endif
     meUByte            modeLineFlags;           /* buffer mode-line flags       */
 #if MEOPT_HILIGHT
@@ -1292,6 +1292,14 @@ typedef struct meFrame
 #define meBUFFER_IPIPE_WRAP   0x08
 #define meBUFFER_IPIPE_UTF8   0x10
 #define meBUFFER_IPIPE_COLOR  0x20
+#define meBUFFER_IPIPE_URL    0x40              /* created by ipipe-find-file, the stages follow */
+#define meBUFFER_IPIPE_CONN   0x100             /* connected, TCP and TLS */
+#define meBUFFER_IPIPE_SENT   0x200             /* request sent */
+#define meBUFFER_IPIPE_HEAD   0x400             /* response header read, HTTP status known */
+#define meBUFFER_IPIPE_BODY   0x800             /* first body byte read */
+#define meBUFFER_IPIPE_DONE   0x1000            /* complete */
+#define meBUFFER_IPIPE_FAIL   0x2000            /* failed */
+#define meBUFFER_IPIPE_STAGES 0x3f00
 
 /* The following is structure required for unix ipipes */
 
@@ -1374,7 +1382,16 @@ typedef struct meIPipe {
     meUByte            utfPendLen;
     meUByte            utfPend[3];/* the start of a UTF-8 char for the next read */
 #endif
+#if MEOPT_SOCKET
+    struct meUrlLoad  *url;       /* an ipipe-find-file load, pid is 0 and there is no process */
+#endif
 } meIPipe;
+
+#if MEOPT_SOCKET
+#define meIPipeIsUrl(ip) ((ip)->url != NULL)
+#else
+#define meIPipeIsUrl(ip) 0
+#endif
 
 #endif
 
@@ -1581,8 +1598,10 @@ struct s_DragAndDrop
 
 #ifdef _WIN32
 #define meSOCKET   SOCKET
+#define meBadSocket INVALID_SOCKET
 #else
 #define meSOCKET   int
+#define meBadSocket -1
 #endif
 
 #define meSOCK_BUFF_SIZE 2048
@@ -1599,6 +1618,7 @@ struct s_DragAndDrop
 #define meSOCKOPT_SHOW_PROGRESS 0x0080
 #define meSOCKOPT_IGN_CRT_ERR   0x0100
 #define meSOCKOPT_REDIR_HALT    0x0200
+#define meSOCKOPT_ASYNC         0x0400          /* an ipipe-find-file load, messages only go to the console */
 #define meSOCKOPT_CLOSE         0x1000
 
 #define meSOCKFLG_USE_SSL       0x0001
@@ -1612,9 +1632,35 @@ struct s_DragAndDrop
 #define meSOCKFLG_CTRL_SHUTDOWN 0x0100
 #define meSOCKFLG_DICT          0x0200
 #define meSOCKFLG_CHUNKED       0x0400
+#define meSOCKFLG_NONBLOCK      0x0800
 #define meSOCKFLG_CLOSE         meSOCKOPT_CLOSE
 
 #define meSOCKET_TIMEOUT        115000
+
+/* The $result of a failed http request, documented with find-file */
+#define meSOCKRES_REQUEST       -1
+#define meSOCKRES_HOST          -2
+#define meSOCKRES_CONNECT       -3
+#define meSOCKRES_TLS           -4
+#define meSOCKRES_CERT          -5
+#define meSOCKRES_SEND          -6
+#define meSOCKRES_POSTFILE      -7
+#define meSOCKRES_HEADER        -8
+#define meSOCKRES_REDIRECT      -9
+#define meSOCKRES_BODY          -10
+
+/* Returns of the IO primitives and request steps when they would block, the direction to wait */
+#define meSOCKRET_WANT_READ     -2
+#define meSOCKRET_WANT_WRITE    -3
+
+/* The states of an http request */
+#define meSOCKST_CONNECT        1               /* waiting for the TCP connect */
+#define meSOCKST_TLS            2               /* TLS handshake */
+#define meSOCKST_SEND           3               /* sending the request */
+#define meSOCKST_HEADER         4               /* reading the response header */
+#define meSOCKST_BODY           5               /* header parsed, the body is read by meSockRead or meSockBodyRead */
+
+typedef struct meSockHttpReq meSockHttpReq;
 
 #define ftpERROR        -1
 #define ftpPOS_PRELIMIN  1
@@ -1641,6 +1687,8 @@ typedef struct meCookie {
 #define meIOFLAG_CRYPT   0x0400
 #define meIOFLAG_NEWFILE 0x0800
 #define meIOFLAG_ERROR   0x1000
+#define meIOFLAG_CHUNK   0x2000                 /* an async load, decoded a chunk at a time, see ffReadChunk */
+#define meIOFLAG_OPEN    0x4000                 /* a read or write is open, ffbuf and the read globals are in use */
 
 #ifdef _WIN32
 #define meBadFile          INVALID_HANDLE_VALUE
@@ -1659,12 +1707,17 @@ typedef struct meConnect {
     meUByte    urlHst[meSOCK_HOST_SIZE];
     meUByte    urlUsr[meSOCK_USER_SIZE];
     meUByte   *urlHome;
+    meUByte   *rbuf;                    /* http read buffer, a partial header line and the body read with the header */
+    meInt      rbufSize;
+    meInt      rbufPos;
+    meInt      rbufLen;
     void      *ssl;
     void      *ctrlSsl;
     meSOCKET   sck;
     meSOCKET   ctrlSck;
-    meInt      urlLen;
-    meInt      chkLen;
+    meInt      urlLen;                  /* http body bytes left to read, -1 if unknown */
+    meInt      chkLen;                  /* chunk bytes left, or the size or trailer line being read */
+    meUByte    chkState;                /* chunked body decoder state, 0 if not chunked */
     int        timeout;
 } meConnect;
 #endif
@@ -1703,6 +1756,14 @@ typedef struct meIo {
 
     meUShort   urlOpts;                 /* Option flags such as logging etc */
     meConnect *conn;
+    meUByte   *memBuf;                  /* a write to memory, memLen bytes of memSize, see ffWriteBufferMemory */
+    meInt      memLen;
+    meInt      memSize;
+    meUByte   *holdBuf;                 /* an async load's bytes held for the next chunk, holdLen of them */
+    meInt      holdLen;
+    meInt      chunkLen;                /* the chunk's bytes in ffbuf still to give to ffgetBuf */
+    meInt      chunkLine;               /* the length of the line the chunk continues */
+    meUByte    chunkFlags;              /* meCHUNK_* */
 #endif
 #ifdef MEOPT_TFS
     tfsFile   *tfsp;                    /* The tack-on file system handle */

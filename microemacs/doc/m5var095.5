@@ -22,13 +22,21 @@
 .br
 \fB%sock-recv-timeout\fR "\fIlength\fR"; Default is 300sec
 .SH DESCRIPTION
-\fB%sock-send-timeout\fR sets the timeout in seconds for sending data, via ftp or http protocols, down a socket. If 
-the variable is set to less than or equal to zero the timeout is infinite.
+\fB%sock-send-timeout\fR sets the timeout in seconds for sending data, via ftp or http protocols, down a socket. For 
+http it is also the timeout for connecting to the server. If the variable is set to less than or equal to zero the
+timeout is infinite.
 .PP
 \fB%sock-recv-timeout\fR sets the timeout in seconds for receiving data, via ftp or http protocols, from a socket.
 Note that a socket connection may terminate for other reasons, such as the server closing the socket after a defined
 period of inactivity. If the variable is set to less than or equal to zero the timeout is infinite, i.e. \*(mS will
 hang until a response is received.
+.PP
+For a URL loaded by
+.Ht ipipe-find-file 2
+\fB%sock-recv-timeout\fR only applies to the wait for the response header, once the body arrives the load waits as
+long as the server takes,
+.Ht ipipe-kill 2
+stops it.
 .SH NOTES
 These variables must be set before the first URL, FTP or HTTP, is loaded, after which a value change to them is ignored.
 .SH "SEE ALSO"
@@ -37,6 +45,7 @@ These variables must be set before the first URL, FTP or HTTP, is loaded, after 
 .Ht %http-cookies 5 ,
 .Ht %http-post-file 5 ,
 .Ht find-file 2 ,
+.Ht ipipe-find-file 2 ,
 .Ht ftp 3 .
 .ad
 .FH

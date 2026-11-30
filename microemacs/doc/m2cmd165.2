@@ -1,0 +1,130 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 1998-2009 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.Id $Id: m2cmd165.2,v 1.1 2026/11/29 00:00:00 steve Exp $
+.Im MicroEmacs command|file|shell
+.so me.tni
+.TH ipipe-find-file 2
+.XI ipipe-find-file \- "Load a file, an http URL without suspending"
+.SH NAME
+ipipe-find-file \- Load a file, an http URL without suspending
+.Me $a
+.SH SYNOPSIS
+.na
+.I n
+.B ipipe-find-file
+"\fIfile-name\fR"
+["\|\fIbuffer-ipipe-command\fR\|"]
+.ad
+.SH PLATFORM
+UNIX - \fIlinux\fR, \fImacos\fR, \fIfreebsd\fR, \fIhpux\fR, \fIsunos\fR.
+.SH DESCRIPTION
+.B ipipe-find-file
+is
+.Ht find-file 2
+except that an \fChttp://\fR or \fChttps://\fR URL is loaded in the background, as an incremental pipe with no
+process. The buffer is created and shown at once and the command returns, the text is added as the response arrives
+while the user continues editing. Other file names, including \fCftp://\fR URLs, are loaded by \fBfind-file\fR, as
+are http URLs loaded in
+.Ht binary 2m ,
+.Ht rbin 2m
+or
+.Ht crypt 2m
+mode.
+.PP
+The numeric argument \fIn\fR has the same bits as \fBfind-file\fR, plus:
+.IP \fB0x80\fR
+Supply a command \fIbuffer-ipipe-command\fR to be invoked as the load progresses and when it ends. This is equivalent
+to setting the buffer variable
+.Ht $buffer-ipipe 5
+except that no call is missed, the variable cannot be set until the command returns and a load which fails at once,
+e.g. an unknown host, has ended by then.
+.PP
+While the URL loads, mode
+.Ht pipe 2m
+is enabled and the cursor remains at the top of the buffer, the user may move freely. The loaded text does not go on
+the undo list or flag the buffer as changed and, as with \fBfind-file\fR, the buffer is in
+.Ht view 2m
+mode. The line ending, encoding and major mode are set as the data allows, giving the same result as \fBfind-file\fR.
+When the server redirects the request the buffer is renamed to the final URL.
+.PP
+A load is stopped by
+.Ht ipipe-kill 2 ,
+the text loaded so far is kept. Deleting the buffer or exiting \*(mS while it loads prompts to kill the active
+process, as the request may be a long running process on the server. Stopping a load closes the connection, whether
+the server's process then stops is up to the server.
+.PP
+Running \fBipipe-find-file\fR on a URL which is loaded or still loading switches to its buffer, as \fBfind-file\fR.
+To load it again, kill the load or delete the buffer first.
+.PP
+The \fB$buffer-ipipe\fR command is called with a numeric argument of 1 after new text has been added or the load has
+reached a new stage, marks '\fCi\fR' and '\fCI\fR' are set around the new text, they are equal when there is none.
+Once the response header has been received, bit \fB0x400\fR of
+.Ht $buffer-ipipe-flags 5
+is set and
+.Ht $result 5
+holds the HTTP status code during the call. The last call has a numeric argument of 0 and \fB$result\fR holds the
+HTTP status code, the negative error code documented with \fBfind-file\fR if the request failed or \fC-1009\fR if
+the load was killed. As with \fBfind-file\fR, a \fC404\fR or other error page is loaded and is not a failure.
+\fB$buffer-ipipe-flags\fR records the progress of the load.
+.PP
+The command fails if the load fails before it returns, \fB$result\fR is then set as by \fBfind-file\fR. A load which
+fails later reports the failure on the message line.
+.SH NOTES
+The variables
+.Ht %http-header 5 ,
+.Ht %http-post-data 5 ,
+.Ht %http-post-file 5 ,
+.Ht %http-post-form 5
+and
+.Ht %http-cookies 5
+are read when the command runs, the post variables are cleared as by \fBfind-file\fR, and \fB%http-cookies\fR is
+updated when the response header is received.
+.PP
+.Ht %sock-send-timeout 5
+limits the wait to connect and send the request and
+.Ht %sock-recv-timeout 5
+the wait for the response header, once the body arrives the load waits as long as the server takes.
+.PP
+The \fC*http-console*\fR buffer is written as configured by
+.Ht %http-flags 5
+but it is never popped up and no progress is shown, flags '\fBs\fR' and '\fBp\fR' are ignored. A password is not
+prompted for during a load, a redirection needing one fails.
+.PP
+On platforms which do not support \fBipipe-find-file\fR, including Windows, or when ipipes are disabled (see
+.Ht $system 5 ),
+\fBipipe-find-file\fR loads the file with \fBfind-file\fR and \fIbuffer-ipipe-command\fR is not called, so macros
+may use it without checking the platform.
+.PP
+Host names are not looked up in the background, \*(mS waits for the lookup when the command runs and when the server
+redirects to another host, which may take a while on a slow network.
+.SH EXAMPLE
+The following loads a URL in the background and reports when it has loaded:
+.Me $emf-scheme
+.CS
+define-macro url-loaded
+    !if &not @#
+        ml-write &spr "[%s loaded, status %s]" $buffer-bname $result
+    !endif
+!emacro
+
+0x80 ipipe-find-file "https://www.jasspa.com/index.html" url-loaded
+.CE 0
+.Me $ehf-scheme
+.SH "SEE ALSO"
+.na
+.Ht find-file 2 ,
+.Ht ipipe-kill 2 ,
+.Ht ipipe-shell-command 2 ,
+.Ht $buffer-ipipe 5 ,
+.Ht $buffer-ipipe-flags 5 ,
+.Ht $result 5 ,
+.Ht %http-flags 5 ,
+.Ht %sock-send-timeout 5 ,
+.Ht pipe 2m ,
+.Ht view 2m .
+.ad
+.FH

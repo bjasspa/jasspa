@@ -10,37 +10,79 @@
 .TH %http-post-data 5
 .XI %http-post-data - "Set HTTP request form data"
 .XI %http-post-file - "Set HTTP request file to submit"
+.XI %http-post-form - "Set HTTP request multipart form"
 .SH NAME
 .Me "|%http-post-data"
 %http-post-data \- Set HTTP request form data
 .br
 .Me "|%http-post-file"
 %http-post-file \- Set HTTP request file to submit
+.br
+.Me "|%http-post-form"
+%http-post-form \- Set HTTP request multipart form
 .Me $a
 .SH SYNOPSIS
 \fB%http-post-data\fR "\fIname=value&...\fR"; Default is undefined
 .br
 \fB%http-post-file\fR "\fIfile-name\fR"; Default is undefined
+.br
+\fB%http-post-form\fR "\fI|tname=value|fname=file-name|...|\fR"; Default is undefined
 .SH DESCRIPTION
-If either of these variables are defined the next HTTP file loading request,
-using a command like
+If one of these variables is set to a non-empty string the next HTTP file loading request, using a command like
 .Ht find-file 2 ,
-will be changed from a \fBGET\fR to a \fBPOST\fR,  submitting  the required data in the first request. The variable at
-this point is
-.Hl unset unset-variable 2
-so that if the request leads to a redirect, the data is only submitted on the first request.
+will be changed from a \fBGET\fR to a \fBPOST\fR,  submitting  the required data in the first request. The variable is
+cleared at this point so that if the request leads to a redirect, the data is only submitted on the first request.
+Only one of the variables can be used at a time.
 .PP
-When   \fB%http-post-data\fR   variable  is  set  to  a  non-empty   string  its  value  is   submitted  as  a  simple
-URL encoded form data.
+When \fB%http-post-data\fR is set its value is submitted as URL encoded form data with a "\fCContent-Type:
+application/x-www-form-urlencoded\fR" header.
 .PP
-When  \fB%http-post-file\fR  variable is set to a non-empty  string its value must be set to the  absolute  path of an
-existing local file that is to be submitted with the http request. If
+When \fB%http-post-file\fR is set its value must be the path of an existing local file or a buffer name (see below),
+which is submitted as the whole request body. The "\fCContent-Type:\fR" is the one given in
+.Ht %http-header 5 ,
+otherwise "\fCapplication/octet-stream\fR". The header name is matched in any case.
+.PP
+When \fB%http-post-form\fR is set its value is a list of the form's fields which is submitted as a multi-part form
+("\fCContent-Type: multipart/form-data\fR"), as a web browser submits a form or \fBcurl\fR(1) does with its \fB-F\fR
+option. The first character of the value is the list separator, usually '\fC|\fR', each item is one field and starts
+with a character giving its type, followed by the field name, an '\fC=\fR' and the value:
+.IP "\fBt\fR\fIname\fR\fB=\fR\fIvalue\fR"
+A text field, the value is sent exactly as given.
+.IP "\fBf\fR\fIname\fR\fB=\fR\fIfile-name\fR[\fB;filename=\fR\fIname\fR][\fB;type=\fR\fImime-type\fR]"
+A file, sent exactly as it is. The \fBfilename\fR option sets the file name given to the server, the default is the
+base name of \fIfile-name\fR, or for a buffer the base name of its file or, if it has none, the buffer name, and the
+\fBtype\fR option its content type, the default is "\fCapplication/octet-stream\fR".
+.IP "\fBp\fR\fIname\fR\fB=\fR\fIfile-name\fR[\fB;type=\fR\fImime-type\fR]"
+A text field whose value is the content of the file, less the line ending at the end of its last line if it has one
+(to keep a final line ending the file must end with an empty line).
+.LP
+The field name runs to the first '\fC=\fR' and a file name to the first '\fC;\fR', so a file name containing a
+\&'\fC;\fR' cannot be used. A '\fC"\fR', carriage return or line feed in a field or file name is sent as
+\&'\fC%22\fR', '\fC%0D\fR' or '\fC%0A\fR'. A Content-Type in
 .Ht %http-header 5
-is set and includes  "\fCContent-type:\fR" then the given file becomes the full data body. However, if the variable is
-not set or does not contain the header string "\fCContent-type:\fR" then the file is submitted as part of a multi-part
-form submission (with "\fCContent-Disposition: form-data;\fR" and "\fCContent-Type: application/octet-stream\fR").
-.PP 
-Both variables cannot be used at the same time. 
+cannot be used with a form, \*(mS sets the form's boundary. For example:
+.CS
+set-variable %http-post-form "|tpurpose=assistants|ffile=/data/xc1.txt;filename=curriculum.txt;type=text/plain|"
+find-file "https://api.example.com/v1/files"
+.CE
+.PP
+A file name starting with a '\fC*\fR' is a buffer, the '\fC*\fR' is dropped and the rest is the buffer's name, e.g.
+"\fC**req*\fR" is buffer \fC*req*\fR. The buffer's content is sent exactly as
+.Ht write-buffer 2
+would save it, in the buffer's line ending style and encoding, with
+.Ht binary 2m
+or
+.Ht rbin 2m
+data converted back to bytes and the hidden text of any
+.Ht narrow 2m
+included, so a binary file can be posted from a buffer in \fBrbin\fR mode. The buffer is copied when the request is
+started and is not changed. A file whose name does start with a '\fC*\fR' can be given as "\fC./*name\fR". A file must
+be the same size when it is sent as when the request is started.
+.PP
+If the request cannot be made because a variable is invalid, or more than one is set,
+.Ht $result 5
+is set to \fC-1\fR, and to \fC-7\fR if a file cannot be read or a buffer does not exist, see
+.Ht find-file 2 .
 .SH "SEE ALSO"
 .na
 .Ht %http-flags 5 ,
@@ -48,6 +90,7 @@ Both variables cannot be used at the same time.
 .Ht %http-header 5 ,
 .Ht %sock-send-timeout 5 ,
 .Ht find-file 2 ,
-.Ht ftp 3 .
+.Ht ftp 3 ,
+.Ht ipipe-find-file 2 .
 .ad
 .FH

@@ -144,6 +144,10 @@ is given the default used is either -9, -SIGKILL, or -15, -SIGTERM, depending on
 On Windows, if no argument or a -ve argument is given \fBipipe-kill\fR terminates the process and all non-detached
 sub-processes, whereas a +ve only terminates the top level process.
 .PP
+On a buffer loading a URL with
+.Ht ipipe-find-file 2
+\fBipipe-kill\fR closes the connection and the argument is ignored, the text loaded so far is kept.
+.PP
 .B ipipe-kill
 with no argument is typically bound to \fC\*cc \*ck\fR.
 .SH NOTES
@@ -215,6 +219,7 @@ drives, version 2.5 does appear to work.
 .Ht $buffer-input 5 ,
 .Ht compile 3 ,
 .Ht grep 3 ,
+.Ht ipipe-find-file 2 ,
 .Ht pipe-shell-command 2 ,
 .Ht replace-all-string 3 ,
 .Ht shell-command 2 ,

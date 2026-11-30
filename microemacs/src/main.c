@@ -1972,7 +1972,7 @@ missing_arg:
 #if MEOPT_COLOR
 #if MEOPT_CLIENTSERVER
     /* also initialize the client server color scheme */
-    if((ipipes != NULL) && (ipipes->pid == 0))
+    if((ipipes != NULL) && (ipipes->pid == 0) && !meIPipeIsUrl(ipipes))
         ipipes->bp->scheme = globScheme;
 #endif
 #endif
