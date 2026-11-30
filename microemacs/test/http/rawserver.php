@@ -19,6 +19,7 @@
 //   /hold?s=     reads the request then sends nothing for s seconds (10)
 //   /echo        the request, header and body, exactly as received
 //   /longrel?len= a redirect to a relative Location of len x's (2040)
+//   /bytes?n=    n bytes (5000) of every value, chunked in chunk byte pieces (1000) written delay ms apart (0)
 // Each request is logged to stdout.
 
 $port = (int) ($argv[1] ?? 8080);
@@ -136,6 +137,20 @@ function respond($s,$target,$nreq,$blen,$req)
         return true;
     case '/echo':
         put($s,head('200 OK',"Content-Length: ".strlen($req)."\r\n$ka").$req);
+        return true;
+    case '/bytes':
+        $b = '';
+        for($i = 0, $l = max(0,(int) ($q['n'] ?? 5000)); $i < $l; $i++)
+            $b .= chr((($i*37)+($i >> 8)) & 255);
+        put($s,head('200 OK',"Content-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\n$ka"));
+        $d = max(0,(int) ($q['delay'] ?? 0))*1000;
+        foreach(str_split($b,max(1,(int) ($q['chunk'] ?? 1000))) as $c)
+        {
+            put($s,sprintf("%x\r\n",strlen($c))."$c\r\n");
+            if($d)
+                usleep($d);
+        }
+        put($s,"0\r\n\r\n");
         return true;
     case '/longrel':
         $b = "redirecting\n";

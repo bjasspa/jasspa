@@ -2135,6 +2135,11 @@ ffgetline(meIo *io, meLine **line)
         if(io->flags & (meIOFLAG_BINMOD|meIOFLAG_RBNMOD))
         {
             int bpl = (io->flags & meIOFLAG_BINMOD) ? meBINARY_BPL : meRBIN_BPL;
+#if MEOPT_SOCKET
+            /* an rbin chunk's first line continues the last, which holds chunkLine hex digits */
+            if(io->flags & meIOFLAG_CHUNK)
+                bpl -= io->chunkLine >> 1;
+#endif
             if(len == 0)
             {
                 ii = (io->flags & meIOFLAG_BINMOD) ? (meBINARY_BPL*4)+14 : 2*meRBIN_BPL;
@@ -2331,6 +2336,11 @@ ffgetline(meIo *io, meLine **line)
                 text[(len*2)]   = hexdigits[cc >> 4];
                 text[(len*2)+1] = hexdigits[cc & 0x0f];
             }
+#if MEOPT_SOCKET
+            /* cut short by the end of a chunk, the next continues it */
+            if((ffremain < 0) && (io->flags & meIOFLAG_CHUNK) && !(io->chunkFlags & meCHUNK_EOF))
+                lp->flag = meLINE_NOEOL;
+#endif
         }
         *line = lp;
         return meTRUE;
@@ -3069,6 +3079,13 @@ ffReadChunk(meIo *io, meBuffer *bp, int len, int mode)
         }
     }
 #endif
+    /* a binary line is 16 bytes, only the last can be short */
+    if(!eof && (io->flags & meIOFLAG_BINMOD) && ((ss = len & (meBINARY_BPL-1)) != 0))
+    {
+        len -= ss;
+        memcpy(io->holdBuf,ffbuf+len,ss);
+        io->holdLen = ss;
+    }
     ffcur = ffbuf;
     ffremain = 0;
     ffread = io->read;
@@ -3152,9 +3169,15 @@ chunk_next:
     }
     else if(eof)
     {
-        /* a DOS file's final ^Z is not text */
         lp = meLineGetPrev(blp);
-        if((lp != blp) && (lp->flag & meLINE_NOEOL) && (lp->length == 1) && (lp->text[0] == 26))
+        if(io->flags & meIOFLAG_RBNMOD)
+        {
+            /* a short last line is complete, as find-file reads it */
+            if((lp != blp) && (lp->flag & meLINE_NOEOL))
+                lp->flag = (lp->flag & ~meLINE_NOEOL) ^ eol;
+        }
+        /* a DOS file's final ^Z is not text */
+        else if((lp != blp) && (lp->flag & meLINE_NOEOL) && (lp->length == 1) && (lp->text[0] == 26))
         {
             if(flp == lp)
                 flp = NULL;

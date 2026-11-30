@@ -461,18 +461,19 @@ set-variable .httest-ipipe-copy.flags -1
 !emacro
 
 ; httest-start "url" ["func"] - starts ipipe-find-file of url, sets .status and .cresult, the command's $status and $result, and
-; .bname, func is the $buffer-ipipe (httest-ipipe-cb)
+; .bname, func is the $buffer-ipipe (httest-ipipe-cb), .mode is added to the argument, e.g. 2 for binary
 0 define-macro httest-start
   find-buffer "*scratch*"
   set-variable $result ""
   set-variable #l0 &cond &seq @2 "" "httest-ipipe-cb" @2
-  !force 0x80 ipipe-find-file @1 #l0
+  !force &bor 0x80 .mode ipipe-find-file @1 #l0
   set-variable .httest-load.status $status
   set-variable .httest-load.cresult $result
   set-variable .httest-load.bname $buffer-bname
   set-variable .httest-load.pipe &bmod "pipe"
   find-buffer "*scratch*"
 !emacro
+set-variable .httest-start.mode 0
 
 ; httest-load "url" - loads url with ipipe-find-file and waits for the last $buffer-ipipe call. If .busy is set it is loaded
 ; with find-file first, keeping ME busy, and cleared
@@ -534,14 +535,15 @@ set-variable .httest-load.busy ""
 !emacro
 
 ; httest-isame "name" "url" "suffix" - loads url with find-file and url with suffix, a query to make it another buffer, with
-; ipipe-find-file, both must save the same bytes and have the same line count, line ends, encoding and file hook
+; ipipe-find-file, both must save the same bytes and have the same line count, line ends, modes, encoding and file hook.
+; httest-start's .mode is given to both
 0 define-macro httest-isame
   set-variable #l4 ""
   find-buffer "*scratch*"
-  !force find-file @2
+  !force &bor 1 .httest-start.mode find-file @2
   set-variable #l0 $buffer-bname
   end-of-buffer
-  set-variable #l2 &spr "%s %s %s %s %s" $window-line &bmod "cr" &bmod "lf" $buffer-encoding $buffer-fhook
+  set-variable #l2 &spr "%s %s %s %s %s %s %s" $window-line &bmod "cr" &bmod "lf" &bmod "binary" &bmod "rbin" $buffer-encoding $buffer-fhook
   ; a local name is relative to the buffer's URL, file: makes it local
   -1 buffer-mode "view"
   !force 0 write-buffer &cat "file:" &cat %httest-tmp "/sync.out"
@@ -555,7 +557,7 @@ set-variable .httest-load.busy ""
   !else
     find-buffer .httest-load.fbname
     end-of-buffer
-    set-variable #l3 &spr "%s %s %s %s %s" $window-line &bmod "cr" &bmod "lf" $buffer-encoding $buffer-fhook
+    set-variable #l3 &spr "%s %s %s %s %s %s %s" $window-line &bmod "cr" &bmod "lf" &bmod "binary" &bmod "rbin" $buffer-encoding $buffer-fhook
     -1 buffer-mode "view"
     !force 0 write-buffer &cat "file:" &cat %httest-tmp "/async.out"
     !if &not $status
@@ -720,6 +722,17 @@ define-macro httest-ipipe
   httest-isame "ipipe same raw trickle" &cat #l8 "trickle?n=30" "&s=1"
   httest-isame "ipipe same raw split" &cat #l8 "split?n=30" "&s=1"
   httest-isame "ipipe same raw http/1.0" &cat #l8 "http10?n=20000" "&s=1"
+  ; binary lines are 16 bytes, rbin 1024, chunks which split them
+  set-variable .httest-start.mode 2
+  httest-isame "ipipe same binary" &cat #l8 "bytes?n=5000" "&s=1"
+  httest-isame "ipipe same binary 7 byte chunks" &cat #l8 "bytes?n=2000&chunk=7&delay=2" "&s=1"
+  httest-isame "ipipe same binary trickle" &cat #l8 "trickle?n=30" "&s=1"
+  set-variable .httest-start.mode 8
+  httest-isame "ipipe same rbin" &cat #l8 "bytes?n=5000" "&s=1"
+  httest-isame "ipipe same rbin 7 byte chunks" &cat #l8 "bytes?n=3000&chunk=7&delay=2" "&s=1"
+  httest-isame "ipipe same rbin trickle" &cat #l8 "trickle?n=30" "&s=1"
+  httest-isame "ipipe same rbin exact lines" &cat #l8 "bytes?n=2048&chunk=1024" "&s=1"
+  set-variable .httest-start.mode 0
 !emacro
 
 define-macro start-up

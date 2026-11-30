@@ -29,11 +29,11 @@ is
 .Ht find-file 2
 except that an \fChttp://\fR or \fChttps://\fR URL is loaded in the background, as an incremental pipe with no
 process. The buffer is created and shown at once and the command returns, the text is added as the response arrives
-while the user continues editing. Other file names, including \fCftp://\fR URLs, are loaded by \fBfind-file\fR, as
-are http URLs loaded in
-.Ht binary 2m ,
+while the user continues editing, also in
+.Ht binary 2m
+and
 .Ht rbin 2m
-or
+modes. Other file names, including \fCftp://\fR URLs, are loaded by \fBfind-file\fR, as are http URLs loaded in
 .Ht crypt 2m
 mode.
 .PP

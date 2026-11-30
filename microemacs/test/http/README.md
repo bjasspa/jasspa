@@ -44,8 +44,9 @@ loop, which takes the end of stdin as the terminal gone, so `run.sh` holds stdin
 load's text, `$result` and `$buffer-ipipe-flags`, they check that the command returns before the load
 ends, several loads at once, `ipipe-kill`, killing the buffer while it loads, a second
 `ipipe-find-file` of a loading URL, that the `i` and `I` marks of every call hold the new text, and
-that a load saves the same bytes with the same line count, line ends, encoding and file hook as
-`find-file` of the same URL.
+that a load saves the same bytes with the same line count, line ends, modes, encoding and file hook
+as `find-file` of the same URL, as text and in `binary` and `rbin` modes with chunks that split their
+lines.
 
 ## Scripts
 
@@ -133,6 +134,7 @@ every connection. Paths take `n`, a line count (20), the lines are as `lines.php
 | No retry with form data | as Retry with `%http-post-data` `a=1` | fails -25, form data is not sent twice |
 | Recv timeout | `/hold?s=5`, `%sock-recv-timeout` 2 | fails after 2s, "Timed out waiting to read" |
 | Ready while busy | `ipipe-find-file` of `/hold?s=1` then a 2.7s `find-file`, `%sock-send-timeout` 2 | `hold page ok`, the late timer finds the connect done |
+| Bytes | `/bytes?n=5000&chunk=7&delay=2`, in `binary` or `rbin` mode | 5000 bytes of every value, chunked 7 bytes at a time 2ms apart |
 
 ## Apache config
 

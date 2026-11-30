@@ -3703,8 +3703,8 @@ ipipeFindFile(int f, int n)
     /* winsock 1 has no WSAEventSelect to wake the event loop */
     return findSwapFileList(fname,bflag,0,0);
 #else
-    /* binary, rbin and crypt are loaded by find-file for now */
-    if(!(meSystemCfg & meSYSTEM_IPIPES) || !ffUrlTypeIsHttp(ffUrlGetType(fname)) || (bflag & (BFND_BINARY|BFND_CRYPT|BFND_RBIN)))
+    /* crypt is loaded by find-file */
+    if(!(meSystemCfg & meSYSTEM_IPIPES) || !ffUrlTypeIsHttp(ffUrlGetType(fname)) || (bflag & BFND_CRYPT))
         return findSwapFileList(fname,bflag,0,0);
     bufHistNo += 2;
     if(!findFileList(fname,bflag,0,0))
@@ -3713,7 +3713,7 @@ ipipeFindFile(int f, int n)
         ;
     bufHistNo -= 2;
     /* a buffer already loaded, or loading, is switched to as by find-file */
-    if(meModeTest(bp->mode,MDNACT) && (bp->intFlag & BIFFILE) && !meModeTest(bp->mode,MDBINARY) && !meModeTest(bp->mode,MDRBIN)
+    if(meModeTest(bp->mode,MDNACT) && (bp->intFlag & BIFFILE)
 #if MEOPT_CRYPT
        && !meModeTest(bp->mode,MDCRYPT)
 #endif
