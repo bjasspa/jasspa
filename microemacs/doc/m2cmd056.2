@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m2cmd056.2,v 2.11 2026/05/11 11:05:14 jon Exp $
+.Id $Id: m2cmd056.2,v 2.11 2026/11/28 18:29:23 jon Exp $
 .Im MicroEmacs command|file
 .ds C0 "(\fB\*(cX\*cf\fR)\ \&
 .so me.tni
@@ -24,10 +24,6 @@ find-file \- Load a file
 finds the named file  \fIfile-name\fR. If it is already in a buffer, make that
 buffer active in the current window, otherwise  attempt to create a new buffer
 and read the file into it.
-.PP
-If the file cannot be read, e.g. it has no read permission, a read error occurs or the request for a URL fails, or a
-new file's directory does not exist or cannot be written to, the buffer is still created and made current but the
-command fails.
 .PP
 The  numeric  argument  \fIn\fR is used to modify the default  behavior of the
 command, where the bits are defined as follows:
@@ -123,67 +119,15 @@ mandatory, the rest can usually be omitted. e.g.:
 .CS
 find-file "http://www.jasspa.com/index.html"
 .CE
-.PP
-.Ht ipipe-find-file 2
-loads an http or https URL in the background so the user can continue editing.
-.PP
 The progress of the HTTP transfer, and the HTTP commands  issued, may be viewed
 in the \fC*http-console*\fR  buffer. This is popped up depending on the setting
 of the
 .Ht %http-flags 5 
 variable.
-.PP
-When an http or https request completes the
-.Ht $result 5
-variable is set to the HTTP status code returned, e.g. \fC200\fR, a \fC404\fR or other error page is still loaded.
-When the request fails \fB$result\fR is set to one of the following negative codes and the buffer holds whatever was
-received:
-.IP \fB-1\fR
-The request could not be made, e.g. an invalid URL or the password prompt was aborted.
-.IP \fB-2\fR
-The host name could not be found.
-.IP \fB-3\fR
-The connection to the server failed, i.e. it was refused, unreachable or timed out.
-.IP \fB-4\fR
-The TLS connection failed, or https is not available.
-.IP \fB-5\fR
-The server's certificate could not be verified, see the '\fBi\fR' flag of \fB%http-flags\fR.
-.IP \fB-6\fR
-Sending the request failed.
-.IP \fB-7\fR
-A post file or form file could not be read, or changed size, see \fB%http-post-file\fR and \fB%http-post-form\fR.
-.IP \fB-8\fR
-No valid response header was received, i.e. the connection closed, timed out or the header was invalid.
-.IP \fB-9\fR
-A redirection failed, i.e. too many, a loop, an unsupported URL type or a location that is too long.
-.IP \fB-10\fR
-The response body was not fully received, i.e. the connection closed early, timed out or the chunked encoding was
-invalid.
-.PP
-When the request fails \fBfind-file\fR fails too, as it does when a local file cannot be read, the buffer is still
-created and made current. A failed ftp or dict request sets \fB$result\fR to \fC-1\fR.
 .SS "HTTPS Support"
 \*(mS can be compiled to support https using OpenSSL, when  available the interface is the same as for http except the
-prefix is \fChttps://\fR. When loading https URLs the libcrypto and libssl OpenSSL dynamic libraries must be available at
-runtime, if they are not available the function returns an error. The library names are set when \*(mS is built (e.g.
-\fClibcrypto.3.dylib\fR and \fClibssl.3.dylib\fR on macOS) and the libraries are not loaded until the first https URL
-is loaded. Both libraries should come from the same OpenSSL installation. The libraries are searched for as follows:
-.BS
-Windows \- the standard Windows DLL search order is used, this starts with the directory containing the \*(mS
-executable, which is where the MicroEmacs OpenSSL package installs them.
-.BU
-macOS \- the directory containing the \*(mS executable is searched first (for the native application this is
-\fCMicroEmacs.app/Contents/MacOS\fR), which is where the MicroEmacs OpenSSL package installs them. If not found there the
-standard \fBdlopen\fR(3) search is used, this searches the directories in the \fBDYLD_LIBRARY_PATH\fR and
-\fBDYLD_FALLBACK_LIBRARY_PATH\fR environment variables, the latter defaults to \fC/usr/local/lib:/usr/lib\fR. Note that
-on Apple silicon Macs Homebrew installs into \fC/opt/homebrew/lib\fR which is not a default directory, so one of these
-variables must be set to use a Homebrew OpenSSL.
-.BU
-UNIX \- the standard \fBdlopen\fR(3) search is used, this searches the directories in the \fBLD_LIBRARY_PATH\fR
-environment variable and the system library directories, but not the directory containing the \*(mS executable.
-.BE
-On Windows and macOS the system's trusted root certificates are also added when the libraries are first loaded, so
-OpenSSL does not need its own certificate store to verify https sites. The
+prefix is \fChttps://\fR. When loading https URLs the libcrypt and libssl OpenSSL dynamic  libraries must be available at
+runtime, if they are not available the function returns an error. The
 .Ht %http-flags 5
 variable can be used to alter the behaviour, in particular the '\fBi\fR' flag which can be used to ignore  certificate
 errors.
@@ -252,7 +196,6 @@ to an appropriate size.
 .Ht file-op 2 ,
 .Ht find-hfile 3 ,
 .Ht ftp 3 ,
-.Ht ipipe-find-file 2 ,
 .Ht next-window-find-file 2 ,
 .Ht major-mode 2 ,
 .Ht page-bfile 3 ,
@@ -264,7 +207,6 @@ to an appropriate size.
 .Ht $buffer-major-mode 5 ,
 .Ht $file-size-prompt 5 ,
 .Ht $rcs-file 5 ,
-.Ht $result 5 ,
 .Ht %ftp-flags 5 ,
 .Ht %http-flags 5 ,
 .Ht %sock-send-timeout 5 .

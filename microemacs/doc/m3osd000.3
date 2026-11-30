@@ -7,7 +7,7 @@
 .\"  Created By    : Steven Phillips
 .\"  Created       : Sat Aug 22 09:00:06 1998
 .\"
-.Id $Id: m3osd000.3,v 2.23 2025/10/20 18:48:41 jon Exp $
+.Id $Id: m3osd000.3,v 2.23 2026/11/28 15:38:05 jon Exp $
 .Im MicroEmacs command|osd
 .so me.tni
 .TH user-setup 3
@@ -35,12 +35,12 @@ without mouse support, the \fCtab\fR key may be used to move between fields.
 .PP
 On all pages the  following  buttons are available at the bottom of the dialog
 and have the following effect:
-.IP "\fCSave\fR"
+.IP "\fCOkay\fR"
 Saves    the    changes    made   to   the   users    registry    file,   i.e.
 "\fI<Log-Name>\fR\fC.erf\fR"  but does not re-initialize  \*(mS. Some changes,
 such as color scheme changes, only take effect when the  \fBCurrent\fR  button
 is used or when \*(mS is restarted.
-.IP "\fCCurrent\fR"
+.IP "\fCApply\fR"
 Makes the current  user and the changes  made  Current to this \*(mS  session,
 dismissing the  \fBuser-setup\fR  dialog and  reinitializing  \*(mS. This also
 saves the  registry  file out!
@@ -56,8 +56,8 @@ changed in user-setup, see
 .Ht $user-name 5
 for help on changing the \*(mS user name.
 .IP "\fCUser Path\fR"
-Documents the location of the current user's \*(mS setup files, this entry  cannot be
-changed in user-setup, see
+Identifies  the  location of the current  user's \*(mS setup files, this entry
+cannot be changed in user-setup, see
 .Ht $user-path 5
 for help on changing the user path.
 .IP "\fCSetup File\fR"
@@ -69,10 +69,13 @@ for more  information. The \fBEdit\fR check box can be used to  enable/disable
 the  automatic   loading  of  the  setup  file  ready  for  editing  when  the
 \fBCurrent\fR button is used.
 .IP "\fCCompany File\fR"
-Sets the company setup macro file name which is executed at start-up. A company macro file should contain all company
-wide standard settings such as \fC%company-name\fR, \fC%company-url\fR and \fC%company-license\fR. The value given 
-should not include the \fC.emf\fR extension. The value can be a space separated list of company file names, in which case only the 
-first file is executed on start-up, unless the first name is just "\fC-\fR" which no file is executed, see
+Sets the  company  setup  macro file name which is  executed  at  start-up.  A
+company macro file should  contain all company wide standard  settings such as
+\fC%company-name\fR,  \fC%company-url\fR and \fC%company-license\fR. The value
+given should not include the  \fC.emf\fR  extension.  The value can be a space
+separated  list of  company  file  names, in which case only the first file is
+executed on start-up, unless the first name is just "\fC-\fR" which no file is
+executed, see
 .Ht change-company 3 ,
 .Ht insert-template 3
 and
@@ -134,15 +137,18 @@ with  appropriate  spelling rules and  dictionaries.  For more  information on
 adding support for a language see
 .Hl "Locale Support" localeSupport 2 .
 .IP \fBNOTES\fR
-Earlier versions \*(mS had "\fC(Ext)\fR"  languages which use extended  language  dictionaries,  vastly increasing the
-word  list. New  versions  automatically  test for and use  these  dictionaries  if  available.  More  recently  these
-dictionaries have been merged into the main dictionary.
+Earlier versions \*(mS had "\fC(Ext)\fR" languages which use extended language
+dictionaries, vastly increasing the word list. New versions automatically test
+for and use these  dictionaries if available. More recently these dictionaries
+have been merged into the main dictionary.
 .IP
-In earlier  versions a personal  dictionary  name could be set in the next field, this option was removed on Oct 2001.
-Instead a personal  dictionary for each language is automatically  created for you, any words or auto-corrected  words
-will   be   added   to   the   current    language's    personal    dictionary.    The   name   of    dictionary    is
-"\fClsp\fR\fI<lang-id>\fR\fC.edf\fR"  where  "\fI<lang-id>\fR"  is the 4 letter \*(mS language name (e.g. "\fCenus\fR"
-for American), simply rename any existing personal dictionary to this new name.
+In earlier versions a personal dictionary name could be set in the next field,
+this option was removed on Oct 2001.  Instead a personal  dictionary  for each
+language is automatically  created for you, any words or auto-corrected  words
+will be  added to the  current  language's  personal  dictionary.  The name of
+dictionary is "\fClsp\fR\fI<lang-id>\fR\fC.edf\fR"  where "\fI<lang-id>\fR" is
+the 4 letter \*(mS  language name (e.g.  "\fCenus\fR"  for  American),  simply
+rename any existing personal dictionary to this new name.
 .IP "\fCAuto Save Dictionaries\fR"
 Enables  auto-saving of any changed  dictionaries on exit. If this is disabled
 the user is prompted to save for each changed dictionary.
@@ -193,13 +199,12 @@ Sets the initial state of the global modes
 .Ht tab 2m
 and
 .Ht undo 2m ,
-any  buffers  created  will  inherit  the state of these  modes.  However,  as
-changing  these modes  directly  effects  only the global  modes, any existing
-buffers  (including ones re-created using the \fC\-c\fR  command-line  option,
-see
+any buffers  created  inherit the state of these  modes.  However, as changing
+these modes  directly  effects  only the global  modes, any  existing  buffers
+(including ones re-created using the \fC\-c\fR command-line option, see
 .Ht me 1 )
-will not be effect by the setting of these modes. For them to take effect, the
-buffers  should  be  reloaded.  These  modes can be changed on a per file type
+will not be affected by the setting of these  modes. For them to take  effect,
+the buffers should be reloaded.  These modes can be changed on a per file type
 basis using the command
 .Ht buffer-setup 3 ,
 also some file  hooks  override  these  global
@@ -226,10 +231,10 @@ variable and the
 .Ht autosv 2m
 global mode.
 .IP "\fCHide Backups\fR"
-Enables hiding \*(mS generated  backup files. On Windows and Dos platforms the
-Hidden  file  attribute  is used to hide the file,  whereas on UNIX the backup
-file name is prepended with a '\fC.\fR'. This  indirectly sets bit 0x100000 of
-the
+Enables  hiding \*(mS  generated  backup  files. On Windows and  \s-1MS-DOS\s0
+platforms the Hidden file  attribute is used to hide the file, whereas on UNIX
+the backup file name is prepended with a '\fC.\fR'. This  indirectly  sets bit
+0x100000 of the
 .Ht $system 5
 variable.
 .IP "\fCMain Menu - Enable\fR"
@@ -283,7 +288,8 @@ variable. This indirectly sets the
 .Ht $show-modes 5
 variable.
 .SS "Platform - UNIX XTerm Setup"
-Only present on UNIX platforms using the X interface, see below for the Console setup.
+Only present on \s-1UNIX\s0 platforms using the X interface, see below for the
+Console setup.
 .IP "\fCFont Name\fR"
 Sets the X font name to be used. This indirectly executes
 .Ht change-font 2
@@ -291,18 +297,21 @@ with the given font name. e.g.
 .IP
 \fC"-*-fixed-medium-r-normal--15-*-*-*-c-90-*"\fR
 .IP
-On systems which support FreeType fonts, if the font name does not start with a '\fC-\fR' then a FreeType font is assumed 
-(including the default "" empty string), otherwise the font is assumed to be an X11 core font.
+On systems which support  FreeType fonts, if the font name does not start with
+a '\fC-\fR'  then a FreeType font is assumed  (including  the default "" empty
+string), otherwise the font is assumed to be an X11 core font.
 .IP "\fC8-bit Code Page\fR"
-Selects the 8-bit (single byte) code page \*(mS uses for text which is not Unicode. A file which is not
-UTF-8, UTF-16 or UTF-32 encoded is read with this code page (see
+Selects  the 8-bit  (single  byte) code page \*(mS uses for text  which is not
+Unicode. A file  which is not  \s-1UTF-8\s0,  \s-1UTF-16\s0  or  \s-1UTF-32\s0
+encoded is read with this code page (see
 .Ht $buffer-encoding 5 ),
-and a terminal which does not use UTF-8 is taken to use it. In a version of \*(mS without Unicode
-support it is also the code page used to render the window, dependent on the \fBFont\fR being used,
-and its setting configures \*(mS's internal character maps (using command
+and a  terminal  which  does  not use  \s-1UTF-8\s0  is  taken to use it. In a
+version  of \*(mS  without  Unicode  support  it is also the code page used to
+render the window,  dependent  on the  \fBFont\fR  being used, and its setting
+configures \*(mS's internal character maps (using command
 .Ht set-char-mask 2 )
-so the letters of foreign languages are correctly supported. It also changes the definition of
-variables
+so the letters of foreign  languages are correctly  supported. It also changes
+the definition of variables
 .Ht $box-chars 5
 and
 .Ht $window-chars 5
@@ -367,10 +376,10 @@ backup files (\fC~\fR). This indirectly sets the
 .Ht $file-ignore 5
 variable.
 .IP "\fCSystem Clipboard\fR"
-Sets the required  interaction with the external system clipboard; this sets bits \fB0x800000\fR,  \fB0x4000000\fR and
-\fB0x8000000\fR of the 
+Sets the required  interaction  with the external system  clipboard; this sets
+bits \fB0x800000\fR, \fB0x4000000\fR and \fB0x8000000\fR of the 
 .Ht $system 5
-variable.
+variable. The default value is \fIInteract with Clipboard only\fR.
 .IP "\fCCursor Blink Rate\fR"
 Sets the cursor  blink  period in  millisecond.  The first  entry box sets the
 cursor visible time, a setting of zero disables  blinking. The second box sets
@@ -502,7 +511,7 @@ See \fBPlatform UNIX Setup\fR above.
 .IP "\fCCapture Alt Space\fR"
 Used to enable/disable  the capture and  interpretation of the '\fCA-space\fR'
 key  sequence. If this key sequence is not captured by \*(mS it is passed back
-to Windows  which  opens the top left window  menu, allow  keyboard  access to
+to Windows which opens the top left window menu, allowing  keyboard  access to
 Window commands like Maximize.
 .IP "\fCEnable Toolbar\fR"
 See \fBPlatform UNIX Setup\fR above.
@@ -608,13 +617,16 @@ The \fBuser-setup\fR  dialog allows the user to configure the mouse to use the
 default functionality, as follows:
 .IP "\fCEnable Mouse\fR"
 Enables or  disables  the mouse, when  disabled  the mouse can not be used and
-will not generate any key events. This does not apply to  \s-1UNIX\s0  Termcap
-systems as the mouse cut and paste  operation  is performed by the Xterm. This
-indirectly sets bit 0x010 of the
+will not generate any key events. This indirectly sets bit 0x010 of the
 .Ht $mouse 5
 variable.
+.IP
+The mouse may be  enabled on  \s-1UNIX\s0  Termcap  systems  and will  operate
+provided the terminal definition supports the mouse (including a mouse wheel).
+Where  the mouse is found to work then  scroll  bars may be  enabled  to allow
+navigation of the buffer with the mouse.
 .IP "\fCNumber Buttons\fR"
-Sets the  number of  buttons  on the  mouse,  may be 1, 2 or 3. \*(mS  usually
+Sets the number of buttons on the mouse, which may be 1, 2 or 3. \*(mS usually
 obtains the correct  number for the system, but  sometimes  this can be wrong.
 This  entry can be used to  correct  this  problem.  For one button  mice, the
 button is considered to be the  \fCleft\fR  mouse button, two button mice have
@@ -628,16 +640,16 @@ indirectly sets bit 0x020 of the
 .Ht $mouse 5
 variable.
 .IP "\fCSimulate 3 Buttons\fR"
-If enabled then pressing the \fCleft\fR and \fCright\fR  buttons together with
-generate a middle  button  press  event, this  feature is for people  with a 2
-button  mouse who want more. The two buttons must be pressed or release within
-10 millisecond of each other.
+This  option  is used with two  button  mice. If  enabled  then  pressing  the
+\fCleft\fR  and  \fCright\fR  buttons  together  will generate a middle button
+press event. The two buttons must be pressed or released within 10 millisecond
+of each other.
 .PP
 The following four fields determine which mouse button binding the user wishes
 to view and change:
 .IP "\fCButton\fR"
 The mouse  button,  \fCLeft\fR,  \fCRight\fR  or  \fCMiddle\fR  for the normal
-buttons and \fCWhell Up\fR or \fCWhell Down\fR for the pilot wheel events.
+buttons and \fCWheel Up\fR or \fCWheel Down\fR for the pilot wheel events.
 .IP "\fCModifier - Shift\fR"
 The action of the mouse can be  different  for every  modifier key setting, if
 this is enabled then the binding being modified is for the \fBButton\fR  being
@@ -703,18 +715,18 @@ Executes
 .Ht help-item 2
 with the word currently under the mouse.
 .IP "\fCUndo\fR"
-Simply executes
+Executes
 .Ht undo 2
 without  moving the cursor to the position of the mouse.  Subsequent  calls to
 this binding will undo multiple edits.
 .IP "\fCNo Move Yank\fR"
-Simply executes
+Executes
 .Ht yank 2
 without moving the cursor to the position of the mouse.
 .IP "\fCReplace Yank\fR"
-Simplar to "\fCNo move yank\fR" except when the is a current region (typically
-defined  by  "\fCDrag  region\fR"  above), in which  case the  region is first
-deleted.
+Similar  to  "\fCNo  move  yank\fR"  except  when  there is a  current  region
+(typically  defined by "\fCDrag region\fR" above), in which case the region is
+deleted first and replaced with the yank text.
 .IP "\fCMove to Yank\fR"
 Moves the cursor to the current position of the mouse and executes
 .Ht yank 2 .
@@ -738,7 +750,7 @@ blocks. Only applicable in buffers supporting
 .Ht collapse-all 3 ,
 such as c and emf files.
 .IP "\fCMain Menu\fR"
-Simply opens the main menu from any where on the screen.
+Opens the main menu from any where on the screen.
 .IP "\fCContext Menu\fR"
 Opens a context  sensitive  menu  dependent on the position of the mouse, i.e.
 opens the main menu if over it, opens a  different  menu when  executed on the
