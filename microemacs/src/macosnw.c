@@ -1270,7 +1270,10 @@ TTwaitForChar(void)
             savcle = clexec;
             clexec = meFALSE;
             if(!exitEmacs(1, 3))
+            {
                 sgarbf = meTRUE;
+                meNativeQuitCancelled();
+            }
             clexec = savcle;
         }
         /* Handle a pending window resize */

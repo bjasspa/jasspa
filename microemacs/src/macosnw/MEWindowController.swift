@@ -99,7 +99,9 @@ final class MEWindowController: NSWindowController, NSWindowDelegate {
         sizeWindow(to: view)
 
         // ---- Cursor blink ------------------------------------------------
-        view.startCursorBlink()
+        // Focus comes once the window is key in the active app, an app started from a
+        // terminal is not made active so the terminal keeps the focus
+        view.stopCursorBlink()
     }
 
     private func resolveFont() -> NSFont {
@@ -152,10 +154,14 @@ final class MEWindowController: NSWindowController, NSWindowDelegate {
             // ME exited - clean up strings
             for p in cStrings where p != nil { free(p) }
             // Terminate the app on the main thread
-            DispatchQueue.main.async { NSApp.terminate(nil) }
+            DispatchQueue.main.async {
+                gEngineRunning = false
+                NSApp.terminate(nil)
+            }
         }
         t.name             = "MEEngineThread"
         t.qualityOfService = .userInteractive
+        gEngineRunning = true
         t.start()
         engineThread = t
     }
@@ -213,7 +219,9 @@ final class MEWindowController: NSWindowController, NSWindowDelegate {
         // Defer to next run-loop cycle: AppKit may call this during its own
         // layout pass; setNeedsDisplay on a layer-backed view then triggers
         // a recursive layoutSubtreeIfNeeded.
-        DispatchQueue.main.async { [weak self] in self?.meView?.startCursorBlink() }
+        DispatchQueue.main.async { [weak self] in
+            if NSApp.isActive { self?.meView?.startCursorBlink() }
+        }
     }
 
     func windowDidResignKey(_ notification: Notification) {

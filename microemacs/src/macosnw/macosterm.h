@@ -101,6 +101,8 @@ void meNativeScrollWheel(int up, int col, int row, uint32_t modifiers);
  * ---------------------------------------------------------------------- */
 void meStartEngine(int argc, char **argv);
 void meNativeQuit(void);
+/* C - Swift: the user declined a quit, cancels a pending Dock Quit, logout or shutdown */
+void meNativeQuitCancelled(void);
 
 /* Request ME loads the given file (Finder open documents event). Safe to
  * call from any thread once the engine is running. */

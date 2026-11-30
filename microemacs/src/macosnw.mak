@@ -123,13 +123,7 @@ endif
 
 ifeq "$(BCOR)" "ne"
 
-ifeq "$(BENC)" "u"
-$(error ERROR: Unicode Utf8 encoding (-eu) is not supported by NanoEmacs)
-endif
-
-BENC = c
-BCOR_CDF = -D_NANOEMACS
-PRGLIBS  = 
+$(error ERROR: NanoEmacs (-ne) is not supported by the native window build, build it for the terminal)
 
 else
 

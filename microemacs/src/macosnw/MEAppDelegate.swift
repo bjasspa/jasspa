@@ -7,6 +7,20 @@
 import Cocoa
 //import SwiftUI
 
+// The engine thread is running ME, the app waits for ME to quit or cancel a termination
+var gEngineRunning = false
+var gTerminatePending = false
+
+@_cdecl("meNativeQuitCancelled")
+func meNativeQuitCancelled() {
+    DispatchQueue.main.async {
+        if gTerminatePending {
+            gTerminatePending = false
+            NSApp.reply(toApplicationShouldTerminate: false)
+        }
+    }
+}
+
 @NSApplicationMain
 class MEAppDelegate: NSObject, NSApplicationDelegate {
 
@@ -20,6 +34,7 @@ class MEAppDelegate: NSObject, NSApplicationDelegate {
         super.init();
     }
     func applicationWillFinishLaunching(_ aNotification: Notification) {
+        buildMainMenu()
         let env = ProcessInfo.processInfo.environment;
         if env["TERM"] == nil {
             // When launched from Finder, the Dock or Launchpad the app is spawned
@@ -42,6 +57,45 @@ class MEAppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    // The standard app and Window menus give the Cmd keys their usual meaning, ME has its own
+    // menus. Quit goes through applicationShouldTerminate, Close Window through windowShouldClose.
+    private func buildMainMenu() {
+        let name = ProcessInfo.processInfo.processName
+        let mainMenu = NSMenu()
+
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About \(name)",
+                        action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(NSMenuItem.separator())
+        let services = NSMenu()
+        appMenu.addItem(withTitle: "Services", action: nil, keyEquivalent: "").submenu = services
+        NSApp.servicesMenu = services
+        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(withTitle: "Hide \(name)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Hide Others",
+                        action: #selector(NSApplication.hideOtherApplications(_:)),
+                        keyEquivalent: "h").keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(withTitle: "Show All",
+                        action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        mainMenu.addItem(withTitle: name, action: nil, keyEquivalent: "").submenu = appMenu
+
+        let winMenu = NSMenu(title: "Window")
+        winMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        winMenu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        winMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        winMenu.addItem(NSMenuItem.separator())
+        winMenu.addItem(withTitle: "Bring All to Front",
+                        action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
+        mainMenu.addItem(withTitle: "Window", action: nil, keyEquivalent: "").submenu = winMenu
+        NSApp.windowsMenu = winMenu
+
+        // ME's frames are separate windows, keep AppKit's tab items out of the Window menu
+        NSWindow.allowsAutomaticWindowTabbing = false
+        NSApp.mainMenu = mainMenu
     }
 
     // Run the user's shell as an interactive login shell, get it to print its
@@ -218,8 +272,33 @@ class MEAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // The key window may have become key while the app was inactive (started from a terminal),
+    // so it only gets the focus now
+    func applicationDidBecomeActive(_ notification: Notification) {
+        DispatchQueue.main.async {
+            (NSApp.keyWindow?.windowController as? MEWindowController)?.meView?.startCursorBlink()
+        }
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        DispatchQueue.main.async {
+            (NSApp.keyWindow?.windowController as? MEWindowController)?.meView?.stopCursorBlink()
+        }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+    // A Dock Quit, logout or shutdown: ME asks about modified buffers and active processes as for
+    // closing the window, then exits itself or calls meNativeQuitCancelled
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if !gEngineRunning {
+            return .terminateNow
+        }
+        gTerminatePending = true
+        meNativeQuit()
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ aNotification: Notification) {

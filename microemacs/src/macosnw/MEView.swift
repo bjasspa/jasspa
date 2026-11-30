@@ -1113,6 +1113,11 @@ final class MEView: NSView {
         let keyCode   = event.keyCode
         let modifiers = event.modifierFlags
 
+        // Cmd keys are the system's and the menu's (as the Win key on Windows), one that
+        // reaches here has no menu item so is dropped rather than passed to ME without its modifier
+        if modifiers.contains(.command) {
+            return
+        }
         let isCtrl  = modifiers.contains(.control)
         let isAlt   = modifiers.contains(.option)
         let isShift = modifiers.contains(.shift)
@@ -1177,14 +1182,12 @@ final class MEView: NSView {
         // Plain and shifted keys go through the text input system so dead keys,
         // input methods and the character viewer work, the chars arrive in
         // insertText. For Ctrl/Alt use charactersIgnoringModifiers to get the base
-        // letter; Cmd keys not taken by a menu are typed as before.
-        if !isCtrl && !isAlt && !modifiers.contains(.command) {
+        // letter.
+        if !isCtrl && !isAlt {
             interpretKeyEvents([event])
             return
         }
-        guard let chars = (isCtrl || isAlt)
-                ? event.charactersIgnoringModifiers
-                : event.characters,
+        guard let chars = event.charactersIgnoringModifiers,
               let scalar = chars.unicodeScalars.first
         else { return }
 
