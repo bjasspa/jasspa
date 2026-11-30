@@ -29,7 +29,14 @@ reread-file \- Reload the current buffer's file
 reloads from disk the file associated with the current buffer, this command is particularly useful when the file is
 continually updated by an external program. If the buffer has been edited and its name does not start with a
 \&'\fC*\fR' then the user is prompted as to whether the changes should be discarded. Also if the buffer has an active
-process running in it then confirmation is sort from the user before the process is killed.
+process running in it, such as a URL still loading with
+.Ht ipipe-find-file 2 ,
+then confirmation is sought from the user before it is killed. A buffer loaded by \fBipipe-find-file\fR is
+loaded again by \fBipipe-find-file\fR, in the background with the same
+.Ht $buffer-ipipe 5
+command, the cursor position is not restored. A buffer running, or which ran, an
+.Ht ipipe-shell-command 2
+cannot be reread.
 .PP
 The argument \fIn\fR can be used to change the default behavior of reread-file described above, \fIn\fR is a bit based
 flag where:
@@ -57,6 +64,7 @@ buffers that have no unsaved edits, leaving any buffer with unsaved edits untouc
 .SH "SEE ALSO"
 .na
 .Ht find-file 2 ,
+.Ht ipipe-find-file 2 ,
 .Ht read-file 2 ,
 .Ht view-file 2 .
 .ad

@@ -3420,8 +3420,8 @@ ffUrlIpipeHeader(meUrlLoad *ld)
     return 1;
 }
 
-/* Reads and decodes the body until it would wait, ends or has had its turn. Returns 1 if text was added */
-static int
+/* Reads and decodes the body until it would wait, ends or has had its turn */
+static void
 ffUrlIpipeBody(meUrlLoad *ld, int how)
 {
     meIo *io=&ld->io;
@@ -3434,7 +3434,7 @@ ffUrlIpipeBody(meUrlLoad *ld, int how)
         ld->flush = 0;
         if(ffReadChunk(io,bp,0,meCHUNK_FLUSH) < 0)
             ffUrlIpipeEnd(ld,meSOCKRES_REQUEST,1);
-        return 1;
+        return;
     }
     for(;;)
     {
@@ -3447,18 +3447,18 @@ ffUrlIpipeBody(meUrlLoad *ld, int how)
         if(ffReadChunk(io,bp,nn,meCHUNK_NEXT) < 0)
         {
             ffUrlIpipeEnd(ld,meSOCKRES_REQUEST,1);
-            return 1;
+            return;
         }
         if(++reads >= meURL_READS)
         {
             ld->ready = 1;
-            return 1;
+            return;
         }
     }
     if((nn == meSOCKRET_WANT_READ) || (nn == meSOCKRET_WANT_WRITE))
     {
         ld->want = nn;
-        return (reads > 0);
+        return;
     }
     /* the end, or a failure which keeps what was read */
     if(io->length == -1)
@@ -3468,7 +3468,6 @@ ffUrlIpipeBody(meUrlLoad *ld, int how)
         ffUrlIpipeEnd(ld,ld->status,0);
     else
         ffUrlIpipeEnd(ld,meSOCKRES_BODY,1);
-    return 1;
 }
 
 /* After a step: the major mode once there is enough to go on, the i and I marks around the new text, from line sLine offset sOff,
@@ -3564,9 +3563,9 @@ ffUrlIpipeStep(meUrlLoad *ld, int how)
     meIo *io=&ld->io;
     meBuffer *bp=ld->ipipe->bp;
     meLine *lp;
-    meInt sLine;
-    meUShort sOff=0, oflags=bp->ipipeFlags;
-    int ret, text=0, st;
+    meInt sLine, eLine;
+    meUShort sOff=0, eOff=0, oflags=bp->ipipeFlags;
+    int ret, st;
     
     ld->busy = 1;
     ld->ready = 0;
@@ -3604,7 +3603,7 @@ ffUrlIpipeStep(meUrlLoad *ld, int how)
             }
             if((ret = ffUrlIpipeHeader(ld)) == 1)
             {
-                text = ffUrlIpipeBody(ld,meURL_READY);
+                ffUrlIpipeBody(ld,meURL_READY);
                 break;
             }
             if(ret == 0)
@@ -3612,7 +3611,7 @@ ffUrlIpipeStep(meUrlLoad *ld, int how)
         }
     }
     else if(ld->state == meURLST_BODY)
-        text = ffUrlIpipeBody(ld,how);
+        ffUrlIpipeBody(ld,how);
 #if MEOPT_UNICODE
     /* data held to detect the encoding is decoded anyway if no more comes */
     if((ld->state == meURLST_BODY) && (io->holdLen > 0) && (io->encoding & (meENCODING_START|meENCODING_DETECT)))
@@ -3625,7 +3624,16 @@ ffUrlIpipeStep(meUrlLoad *ld, int how)
         ld->flush = 0;
     ld->busy = 0;
     if(how != meURL_START)
-        ffUrlIpipeNotify(ld,sLine,sOff,(text || (bp->ipipeFlags != oflags) || (ld->state == meURLST_END)));
+    {
+        /* a call only for new text, as the i and I marks will show it, or a new stage, not for data held back */
+        eLine = bp->lineCount;
+        if(((lp = meLineGetPrev(bp->baseLine)) != bp->baseLine) && (lp->flag & meLINE_NOEOL))
+        {
+            eLine--;
+            eOff = meLineGetLength(lp);
+        }
+        ffUrlIpipeNotify(ld,sLine,sOff,((eLine != sLine) || (eOff != sOff) || (bp->ipipeFlags != oflags) || (ld->state == meURLST_END)));
+    }
 }
 
 /* Starts an ipipe-find-file load of url into ipipe's buffer, the caller then shows the buffer and calls ffUrlIpipeStarted.

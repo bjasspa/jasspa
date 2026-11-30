@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m2cmd165.2,v 1.1 2026/11/29 00:00:00 steve Exp $
+.Id $Id: m2cmd165.2,v 1.1 2026/11/30 12:01:28 steve Exp $
 .Im MicroEmacs command|file|shell
 .so me.tni
 .TH ipipe-find-file 2
@@ -20,7 +20,9 @@ ipipe-find-file \- Load a file, an http URL without suspending
 ["\|\fIbuffer-ipipe-command\fR\|"]
 .ad
 .SH PLATFORM
-UNIX - \fIlinux\fR, \fImacos\fR, \fIfreebsd\fR, \fIhpux\fR, \fIsunos\fR.
+UNIX - All currently supported UNIX based systems, i.e. \fIlinux\fR, \fImacos\fR etc.
+.PP
+Windows - All versions of MS \fIWindows\fR with Winsock v2.2 or later.
 .SH DESCRIPTION
 .B ipipe-find-file
 is
@@ -58,15 +60,19 @@ process, as the request may be a long running process on the server. Stopping a 
 the server's process then stops is up to the server.
 .PP
 Running \fBipipe-find-file\fR on a URL which is loaded or still loading switches to its buffer, as \fBfind-file\fR.
-To load it again, kill the load or delete the buffer first.
+.Ht reread-file 3
+loads it again in the background, with the same \fB$buffer-ipipe\fR command.
 .PP
-The \fB$buffer-ipipe\fR command is called with a numeric argument of 1 after new text has been added or the load has
-reached a new stage, marks '\fCi\fR' and '\fCI\fR' are set around the new text, they are equal when there is none.
+The \fB$buffer-ipipe\fR command is called with a numeric argument of 1 when the buffer is shown and then only after
+new text has been added or the load has reached a new stage, marks '\fCi\fR' and '\fCI\fR' are set around the new
+text, they are equal when there is none. Text held back to detect its encoding, up to half a second, is not new until
+it is added.
 Once the response header has been received, bit \fB0x400\fR of
 .Ht $buffer-ipipe-flags 5
 is set and
 .Ht $result 5
-holds the HTTP status code during the call. The last call has a numeric argument of 0 and \fB$result\fR holds the
+holds the HTTP status code during the call. The last call has a numeric argument of 0, marks \fCi\fR and \fCI\fR are set around any text which arrived with
+the end, and \fB$result\fR holds the
 HTTP status code, the negative error code documented with \fBfind-file\fR if the request failed or \fC-1009\fR if
 the load was killed. As with \fBfind-file\fR, a \fC404\fR or other error page is loaded and is not a failure.
 \fB$buffer-ipipe-flags\fR records the progress of the load.
@@ -94,7 +100,7 @@ The \fC*http-console*\fR buffer is written as configured by
 but it is never popped up and no progress is shown, flags '\fBs\fR' and '\fBp\fR' are ignored. A password is not
 prompted for during a load, a redirection needing one fails.
 .PP
-On platforms which do not support \fBipipe-find-file\fR, including Windows, or when ipipes are disabled (see
+On platforms which do not support \fBipipe-find-file\fR, or when ipipes are disabled (see
 .Ht $system 5 ),
 \fBipipe-find-file\fR loads the file with \fBfind-file\fR and \fIbuffer-ipipe-command\fR is not called, so macros
 may use it without checking the platform.
@@ -119,6 +125,7 @@ define-macro url-loaded
 .Ht find-file 2 ,
 .Ht ipipe-kill 2 ,
 .Ht ipipe-shell-command 2 ,
+.Ht reread-file 3 ,
 .Ht $buffer-ipipe 5 ,
 .Ht $buffer-ipipe-flags 5 ,
 .Ht $result 5 ,

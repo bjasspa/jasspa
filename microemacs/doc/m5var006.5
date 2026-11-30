@@ -41,7 +41,8 @@ is set to the HTTP status code during the call.
 When the ipiped command exits the \fIcommandName\fR is called with a numeric argument of 0 and the
 .Ht $result 5
 variable is set to the exit code of the process, this will be the last call of the command. For an
-\fBipipe-find-file\fR load \fB$result\fR is set to the HTTP status code, or the negative error code documented with
+\fBipipe-find-file\fR load the marks are set around any text which arrived with the end and \fB$result\fR is set to
+the HTTP status code, or the negative error code documented with
 .Ht find-file 2
 if the request failed. The following values of \fB$result\fR are also used by \*(mS:
 .IP \fB-1000\fR
