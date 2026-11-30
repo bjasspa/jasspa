@@ -440,6 +440,9 @@ define-macro find-hfile
 define-macro reread-file
   !iif &seq $buffer-fname ""  -8 ml-write "[Invalid buffer]"
   !iif &equ &band 0x41 $buffer-ipipe-flags 1  -8 ml-write "[reread-file Error: An ipipe shell command buffer cannot be reread]"
+  !if &and &seq &rig $buffer-fname -1 "/" &not &band $buffer-fmod 0x10000
+    !iif &not &sin "://" $buffer-fname  -8 ml-write "[reread-file Error: Not a file buffer]"
+  !endif
   !if &bmod "pipe"
     set-variable #l1 @mc5 "Still loading, kill and reread (?/y/n) ? " "nNyY" "(Y)es, (N)o, (C-g)Abort ? "
     !iif &iseq #l1 "n"  !abort
