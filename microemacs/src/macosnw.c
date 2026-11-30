@@ -1072,9 +1072,9 @@ TTinitMouse(meInt nCfg)
 /*
  * waitForEvent - block until something interesting happens.
  *
- * mode 0 - return on key, timer expiry, resize, quit, or ipipe data
- * mode 1 - same as 0, explicit ipipe-event return
- * mode 2 - return only on non-key events (timer, resize, quit, ipipe data)
+ * mode 0 - return on key, timer expiry, resize, focus, quit or frame close
+ * mode 1 - return on key, timer expiry or ipipe data (TTsleep)
+ * mode 2 - return on timer expiry or ipipe data (TTsleep)
  *
  * Uses select() so that ipipe file descriptors are watched alongside the
  * self-pipe wake channel.  SIGALRM wakes select() via wakeSelect().
@@ -1097,7 +1097,10 @@ waitForEvent(int mode)
 #if MEOPT_SOCKET
             isTimerExpired(SOCKET_TIMER_ID) ||
 #endif
-            (sgarbf == meTRUE) || gResizePending || gQuitPending || gFocusChange || gDeleteFrameView != NULL)
+            (sgarbf == meTRUE))
+            return;
+        /* only TTwaitForChar handles these, a TTsleep would spin until it ends */
+        if((mode == 0) && (gResizePending || gQuitPending || gFocusChange || (gDeleteFrameView != NULL)))
             return;
 
         if ((mode & 2) == 0 && TTahead())

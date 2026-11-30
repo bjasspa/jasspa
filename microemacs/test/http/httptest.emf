@@ -138,7 +138,9 @@ set-variable .httest.fail 0
   find-buffer "*post-u16*"
   -1 buffer-mode "cr"
   1 buffer-mode "lf"
-  set-variable $buffer-encoding "utf16le-bom"
+  ; a code page build has no UTF-16
+  !force set-variable $buffer-encoding "utf16le-bom"
+  set-variable %httest-u16 $status
   insert-string "hello world"
   !force 0 delete-buffer "*post-nar*"
   find-buffer "*post-nar*"
@@ -205,7 +207,9 @@ define-macro httest-apache
   httest-buffers
   httest-run "post buffer lf" &cat #l9 "echo.php" "raw body: 12 bytes, md5 6f5902ac237024bdd0c176cb93063dc4" "200" "" "" "" "**post-lf*" ""
   httest-run "post buffer crlf" &cat #l9 "echo.php" "raw body: 13 bytes, md5 a0f2a3c1dcd5b1cac71bf0c03f2ff1bd" "200" "" "" "" "**post-crlf*" ""
-  httest-run "post buffer utf-16" &cat #l9 "echo.php" "raw body: 26 bytes, md5 2b71528636595cdb43684fa683751113" "200" "" "" "" "**post-u16*" ""
+  !if %httest-u16
+    httest-run "post buffer utf-16" &cat #l9 "echo.php" "raw body: 26 bytes, md5 2b71528636595cdb43684fa683751113" "200" "" "" "" "**post-u16*" ""
+  !endif
   httest-run "post narrowed buffer" &cat #l9 "echo.php" "raw body: 6 bytes, md5 40c53c58fdafacc83cfff6ee3d2f6d69" "200" "" "" "" "**post-nar*" ""
   find-buffer "*post-nar*"
   set-variable #l0 &bmod "narrow"
@@ -217,7 +221,7 @@ define-macro httest-apache
   find-buffer "*scratch*"
   httest-check "posted buffer unchanged" &not #l0 "buffer changed"
   set-variable %httest-form "|fdoc=**post-lf*|fbin=*upload-1m.bin|pv=**post-crlf*|pw=**post-u16*|px=**post-nar*|"
-  httest-run "form buffers" &cat #l9 "echo.php" "|post v: 11 bytes|post w: 24 bytes|post x: 5 bytes|file doc: name *post-lf*, size 12|file bin: name upload-1m.bin, size 1048576, error 0, md5 ac36225e52ba96a8c30778a7fab1e972|" "200" "" "" "" "" ""
+  httest-run "form buffers" &cat #l9 "echo.php" &spr "|post v: 11 bytes|post w: %s bytes|post x: 5 bytes|file doc: name *post-lf*, size 12|file bin: name upload-1m.bin, size 1048576, error 0, md5 ac36225e52ba96a8c30778a7fab1e972|" &cond %httest-u16 "24" "11" "200" "" "" "" "" ""
   set-variable %httest-form ""
   set-variable %httest-form "|tpurpose=assistants|tnote=a;b=c|"
   httest-run "form text" &cat #l9 "echo.php" "|method: POST|post purpose: 10 bytes|value assistants|post note: 5 bytes|value a;b=c|" "200" "" "" "" "" ""

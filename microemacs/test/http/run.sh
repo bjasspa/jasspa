@@ -35,9 +35,23 @@ else
     sleep 1
 fi
 
+# kills a hung mec after 600s, macOS has no timeout command
+limit() {
+    if command -v timeout >/dev/null; then
+        timeout -s KILL 600 "$@"
+    else
+        "$@" <&0 &
+        local pid=$!
+        (sleep 600 & s=$!; trap 'kill $s; exit' TERM; wait $s; kill -KILL $pid) >/dev/null 2>&1 &
+        local dog=$!
+        wait $pid
+        kill $dog 2>/dev/null
+    fi
+}
+
 for g in $groups; do
     extra=
     [ "$g" = timeout ] && extra="-v %sock-recv-timeout=2 -v %sock-send-timeout=2"
-    HOME=$home timeout -s KILL 600 "$mec" -v %httest-group=$g -v %httest-dir=$PWD -v %httest-tmp=$home -v %httest-host=$host -v %httest-raw=$rawaddr $extra \
+    HOME=$home limit "$mec" -v %httest-group=$g -v %httest-dir=$PWD -v %httest-tmp=$home -v %httest-host=$host -v %httest-raw=$rawaddr $extra \
         -p "@$dir/httptest" <&3 2>&1 | tr '\r' '\n' | grep -v '^$'
 done
