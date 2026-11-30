@@ -628,6 +628,14 @@ ipipeKill(int f, int n)
     ipipe = ipipes;
     while(ipipe->bp != cbp)
         ipipe = ipipe->next;
+#if MEOPT_SOCKET
+    if(meIPipeIsUrl(ipipe))
+    {
+        /* only the connection can be closed, whether the server stops is up to it */
+        ffUrlIpipeKill(ipipe);
+        return meTRUE;
+    }
+#endif
     if(f == meFALSE)
         /* Use -ve arg by default to kill the whole group/tree */
 #ifdef _WIN32
@@ -642,6 +650,29 @@ ipipeKill(int f, int n)
 void
 ipipeRemove(meIPipe *ipipe)
 {
+#if MEOPT_SOCKET
+    if(meIPipeIsUrl(ipipe))
+    {
+        meIPipe *pp;
+        if(ipipe == ipipes)
+            ipipes = ipipe->next;
+        else
+        {
+            for(pp=ipipes ; pp->next != ipipe ; pp=pp->next)
+                ;
+            pp->next = ipipe->next;
+        }
+        noIpipes--;
+        if(ipipe->bp != NULL)
+        {
+            meModeClear(ipipe->bp->mode,MDPIPE);
+            meModeClear(ipipe->bp->mode,MDLOCK);
+        }
+        ffUrlIpipeFree(ipipe,1);
+        free(ipipe);
+        return;
+    }
+#endif
 #ifndef _WIN32
     meSigHold();
 #endif
@@ -707,8 +738,6 @@ ipipeRemove(meIPipe *ipipe)
 #ifdef IPIPE_DEBUG
 static FILE *logFp=NULL;
 
-static meTime ipipeTimeNow(void);
-
 /* meIPipeLog; write a marker to ./ipipe.log, opening the file on first use. The launch and
  * child-activity code runs before the ipipe buffer exists so it cannot rely on the open in
  * doIpipeCommand, and it lives in another file so it cannot see logFp. Each marker is stamped
@@ -721,7 +750,7 @@ meIPipeLog(const char *fmt, ...)
 
     if((logFp == NULL) && ((logFp = fopen("./ipipe.log","wb+")) == NULL))
         return;
-    fprintf(logFp,"[%ld]",(long) ipipeTimeNow());
+    fprintf(logFp,"[%ld]",(long) meTimeOffsetNow());
     va_start(args,fmt);
     vfprintf(logFp,fmt,args);
     va_end(args);
@@ -1026,15 +1055,6 @@ do {                                                                         \
 #define ipipeLogClampPos(what,want,got)
 #define ipipeCheckBreak()
 #endif
-
-static meTime
-ipipeTimeNow(void)
-{
-    struct meTimeval tp;
-
-    gettimeofday(&tp,NULL);
-    return ((tp.tv_sec-startTime)*1000) + (tp.tv_usec/1000);
-}
 
 #define ipipeGetNextChar(ipipe,cc,rbuff,curROff,curRRead,doSleep)            \
 ((curROff < curRRead) ?                                                      \
@@ -1644,7 +1664,7 @@ ipipeRead(meIPipe *ipipe)
     noLines = 0;
     if(ipipe->oscSplit != 0)
     {
-        if((ipipeTimeNow() - ipipe->oscSplit) <= meIPIPE_OSC_TIMEOUT)
+        if((meTimeOffsetNow() - ipipe->oscSplit) <= meIPIPE_OSC_TIMEOUT)
             goto osc_consume;
         ipipe->oscSplit = 0;
         ipipeLogDrop("OSC-EXPIRED");
@@ -2348,7 +2368,7 @@ osc_consume:
                              * a continuously writing child hold the resume open for ever. */
                             if(ipipe->oscSplit == 0)
                             {
-                                ipipe->oscSplit = ipipeTimeNow();
+                                ipipe->oscSplit = meTimeOffsetNow();
                                 ipipeLogDrop("OSC");
                             }
                             break;
@@ -2456,10 +2476,10 @@ osc_consume:
                         /* the rest has not arrived, unless it has waited too long keep the start
                          * for the next read and stop, so nothing which follows overtakes it */
                         if((ipipe->pid >= 0) &&
-                           ((ipipe->utfSplit == 0) || ((ipipeTimeNow() - ipipe->utfSplit) <= meIPIPE_OSC_TIMEOUT)))
+                           ((ipipe->utfSplit == 0) || ((meTimeOffsetNow() - ipipe->utfSplit) <= meIPIPE_OSC_TIMEOUT)))
                         {
                             if(ipipe->utfSplit == 0)
-                                ipipe->utfSplit = ipipeTimeNow();
+                                ipipe->utfSplit = meTimeOffsetNow();
                             memcpy(ipipe->utfPend,ub,un);
                             ipipe->utfPendLen = (meUByte) un;
                             goto ipipe_read_end;
@@ -2728,13 +2748,14 @@ ipipeWrite(int f, int n)
 
     if(!meModeTest(cbp->mode,MDPIPE))
         return mlwrite(MWABORT,(meUByte *)"[Not an ipipe-buffer]");
-    /* ask for string to insert */
-    if((ss=meGetString((meUByte *)"String", 0, 0, buff, meBUF_SIZE_MAX)) <= 0)
-        return ss;
-    
     ipipe = ipipes;
     while(ipipe->bp != cbp)
         ipipe = ipipe->next;
+    if(meIPipeIsUrl(ipipe))
+        return mlwrite(MWABORT,(meUByte *)"[Cannot write to an ipipe-find-file buffer]");
+    /* ask for string to insert */
+    if((ss=meGetString((meUByte *)"String", 0, 0, buff, meBUF_SIZE_MAX)) <= 0)
+        return ss;
     ipipeWriteString(ipipe,n,buff);
 
     return meTRUE;
@@ -2896,7 +2917,7 @@ ipipeSetSize(meWindow *wp, meBuffer *bp)
     ipipe = ipipes;
     while((ipipe != NULL) && (ipipe->bp != bp))
         ipipe = ipipe->next;
-    if(ipipe == NULL)
+    if((ipipe == NULL) || meIPipeIsUrl(ipipe))
         return;
     /* Cannot assume bp's dot is at the terminal's cursor position, any terminal resize will lead
      * the terminal process to restructure & draw relative to the current Terminal cursor position
@@ -3198,6 +3219,7 @@ doIpipeCommand(meUByte *comStr, meUByte *path, meUByte *bufName, int ipipeFunc, 
     }
     if((ipipe = meMalloc(sizeof(meIPipe))) == NULL)
         return meFALSE;
+    memset(ipipe,0,sizeof(meIPipe));
     cd = (meStrcmp(path,curdir) && (meChdir(path) != -1));
 
 #ifdef _WIN32
@@ -3655,12 +3677,100 @@ ipipeCommand(int f, int n)
     return doIpipeCommand(cl,pbuf,bn,ipipeFunc,(n & LAUNCH_USER_FLAGS));
 }
 
+#if MEOPT_SOCKET
+/* ipipe-find-file, find-file but an http or https URL is loaded without blocking as an ipipe with no process */
+int
+ipipeFindFile(int f, int n)
+{
+    meUByte fname[meBUF_SIZE_MAX], pbuf[meBUF_SIZE_MAX], *bn;
+#if (!defined _WIN32) || (defined _WINSOCK2)
+    meBuffer *bp;
+    meIPipe *ipipe=NULL;
+#endif
+    int ipipeFunc=-1, bflag, ret;
+    
+    if(inputFileName((meUByte *)"ipipe-find-file",pbuf,0) <= 0)
+        return meABORT;
+    fileNameCorrect(pbuf,fname,&bn);
+    if(n & LAUNCH_BUFIPIPE)
+    {
+        if((ret = meGetString((meUByte *)"Command",MLCOMMAND,0,pbuf,meBUF_SIZE_MAX)) <= 0)
+            return ret;
+        ipipeFunc = decode_fncname(pbuf,1);
+    }
+    bflag = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK)) | BFND_MKNAM | ((n & 0x40) ? BFND_READMSG:0);
+#if (defined _WIN32) && (!defined _WINSOCK2)
+    /* winsock 1 has no WSAEventSelect to wake the event loop */
+    return findSwapFileList(fname,bflag,0,0);
+#else
+    /* crypt is loaded by find-file */
+    if(!(meSystemCfg & meSYSTEM_IPIPES) || !ffUrlTypeIsHttp(ffUrlGetType(fname)) || (bflag & BFND_CRYPT))
+        return findSwapFileList(fname,bflag,0,0);
+    bufHistNo += 2;
+    if(!findFileList(fname,bflag,0,0))
+        return mlwrite(MWABORT|MWCLEXEC,(meUByte *)"[Failed to find file %s]",fname);
+    for(bp=bheadp ; bp->histNo!=bufHistNo ; bp=bp->next)
+        ;
+    bufHistNo -= 2;
+    /* a buffer already loaded, or loading, is switched to as by find-file */
+    if(meModeTest(bp->mode,MDNACT) && (bp->intFlag & BIFFILE)
+#if MEOPT_CRYPT
+       && !meModeTest(bp->mode,MDCRYPT)
+#endif
+       )
+    {
+        if((ipipe = meMalloc(sizeof(meIPipe))) == NULL)
+            return meABORT;
+        memset(ipipe,0,sizeof(meIPipe));
+#ifndef _WIN32
+        ipipe->rfd = -1;
+        ipipe->outWfd = -1;
+#endif
+        ipipe->bp = bp;
+        /* a lock follows the end of the text, at the bottom of the window */
+        ipipe->curRow = 0x7fff;
+        ipipe->next = ipipes;
+        ipipes = ipipe;
+        noIpipes++;
+        meModeClear(bp->mode,MDNACT);
+        meModeSet(bp->mode,MDPIPE);
+        meModeSet(bp->mode,MDVIEW);
+        bp->intFlag &= ~BIFREADMSG;
+        bp->ipipeFunc = ipipeFunc;
+        bp->ipipeFlags = meBUFFER_IPIPE_USED|meBUFFER_IPIPE_URL;
+        bp->dotLine = bp->baseLine;
+        bp->dotLineNo = 0;
+        bp->dotOffset = 0;
+        meAnchorSet(bp,'i',bp->baseLine,0,0,1);
+        meAnchorSet(bp,'I',bp->baseLine,0,0,1);
+        if(ffUrlIpipeStart(ipipe,bp->fileName) <= 0)
+        {
+            ipipeRemove(ipipe);
+            ipipe = NULL;
+        }
+    }
+    ret = swbuffer(frameCur->windowCur,bp);
+    bufHistNo++;
+    if(ipipe != NULL)
+    {
+        /* the buffer's hooks may have killed it */
+        meIPipe *ip;
+        for(ip=ipipes ; (ip != NULL) && (ip != ipipe) ; ip=ip->next)
+            ;
+        if((ip != NULL) && meIPipeIsUrl(ip) && (ffUrlIpipeStarted(ipipe) <= 0))
+            ret = meFALSE;
+    }
+    return ret;
+#endif
+}
+#endif
+
 int
 anyActiveIpipe(void)
 {
     if((ipipes == NULL)
 #if MEOPT_CLIENTSERVER
-       || ((ipipes->pid == 0) && (ipipes->next == NULL))
+       || ((ipipes->pid == 0) && !meIPipeIsUrl(ipipes) && (ipipes->next == NULL))
 #endif
        )
         return meFALSE;

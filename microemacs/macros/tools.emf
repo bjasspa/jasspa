@@ -439,6 +439,12 @@ define-macro find-hfile
 ; reread-file - reloads the current buffer's file into the current buffer
 define-macro reread-file
   !iif &seq $buffer-fname ""  -8 ml-write "[Invalid buffer]"
+  !iif &equ &band 0x41 $buffer-ipipe-flags 1  -8 ml-write "[reread-file Error: An ipipe shell command buffer cannot be reread]"
+  !if &bmod "pipe"
+    set-variable #l1 @mc5 "Still loading, kill and reread (?/y/n) ? " "nNyY" "(Y)es, (N)o, (C-g)Abort ? "
+    !iif &iseq #l1 "n"  !abort
+    ipipe-kill
+  !endif
   0xce set-position "\x81"
   ; are we at the end of the buffer?
   set-variable #l7 &seq @wc ""
@@ -448,6 +454,18 @@ define-macro reread-file
     set-variable #l0 &bor #l0 2
   !elif &bmod "rbin"
     set-variable #l0 &bor #l0 8
+  !endif
+  !if &band 0x40 $buffer-ipipe-flags
+    ; loaded by ipipe-find-file, reload it the same way, the text arrives later so the position is not restored
+    set-variable #l1 $buffer-fname
+    set-variable #l2 $buffer-ipipe
+    &band @# 1 delete-buffer $buffer-bname
+    !if &seq #l2 ""
+      &band #l0 0x1f ipipe-find-file #l1
+    !else
+      &bor 0x80 &band #l0 0x1f ipipe-find-file #l1 #l2
+    !endif
+    !return
   !endif
   #l0 read-file $buffer-fname
   !force goto-position "\x81"

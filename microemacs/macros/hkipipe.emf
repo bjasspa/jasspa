@@ -398,6 +398,7 @@
 !emacro
 
 0 define-macro ipipe-rerun
+  !iif &not &equ &band 0x41 $buffer-ipipe-flags 1  -8 ml-write "[ipipe-rerun Error: Not an ipipe shell command buffer]"
   !iif &band 4 $buffer-ipipe-flags  -8 ml-write "[ipipe-rerun Error: Raw mode used, command-line lost]"
   set-variable #l0 $buffer-hilight
   set-variable #l1 &add &add &con &band 2 $buffer-ipipe-flags 0x08 0x2000 &con &band 8 $buffer-ipipe-flags 0 0x200 &con &band 32 $buffer-ipipe-flags 0x1000 0

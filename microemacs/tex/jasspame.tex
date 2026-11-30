@@ -1,6 +1,6 @@
-%-*- tex; tabsize:2; -*- %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%-*- latex; indent-width: 2; fill-column: 78; -*- %%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
-%                          Copyright 2004-2006 JASSPA.
+%                          Copyright 2004-2026 JASSPA.
 %                           All Rights Reserved
 %
 %
@@ -12,7 +12,7 @@
 %  Author        : $Author: jon $
 %  Created By    : Jon Green
 %  Created       : Mon Oct 25 21:36:13 2004
-%  Last Modified : <061007.1540>
+%  Last Modified : <261128.1826>
 %
 %  Description
 %
@@ -22,7 +22,7 @@
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
-% Copyright (c) 2004-2006 JASSPA.
+% Copyright (c) 2004-2026 JASSPA.
 %
 % All Rights Reserved.
 %
@@ -34,9 +34,9 @@
 
 \documentclass[11pt,a4paper,pdftex]{article}
 % Bring in the CVS information.
-\def\CVS$#1: #2 ${\expandafter\def\csname CVS#1\endcsname{#2}}
-\CVS$Revision: 1.11 $ % or any CVS keyword
-\CVS$Date: 2006-10-07 14:42:25 $
+%\def\CVS$#1: #2 ${\expandafter\def\csname CVS#1\endcsname{#2}}
+%\CVS$Revision: 1.11 $ % or any CVS keyword
+%\CVS$Date: 2006-10-07 14:42:25 $
 
 \usepackage{ifthen}                     % Conditional processing.
 
@@ -44,12 +44,11 @@
 \setboolean{Colorlinks}{true}              % For colored links
 
 % Document information
-%\newcommand{\docAuthor}{Jon Green, Kevin Garvey}
 \newcommand{\docAuthor}{Jon Green}
 \newcommand{\docSubject}{JASSPA MicroEmacs}
 \newcommand{\docTitle}{Getting Started with JASSPA MicroEmacs}
-\newcommand{\docDate}{\CVSDate}
-\newcommand{\docVersion}{\CVSRevision}
+\newcommand{\docDate}{2026-11-28}
+\newcommand{\docVersion}{1.12}
 \newcommand{\docReference}{jasspame}
 
 % Import the font packages.
@@ -124,7 +123,6 @@
     pdfauthor={\docAuthor},
     pdftitle={\docTitle},
     pdfsubject={\docSubject},
-    pdfcreator={SunOS 5.10(sparc) - e-TeX(Web2C 7.5.5)},
     pdfkeywords={Emacs,MicroEmacs,Me,JASSPA},
     linkcolor={\Linkcolor},
     citecolor={\Citecolor},
@@ -171,7 +169,7 @@
 \fancyhf{}          % Delete the current header and footer
 \fancyhead[EL,OR]{\bfseries\docTitle \\ \bfseries\rightmark}
 \fancyhead[LO,RE]{\usebox{\HeaderImage}}
-\fancyfoot[OL,ER]{{\small{Copyright {\textcopyright} 2004-2006 JASSPA.}}\linebreak
+\fancyfoot[OL,ER]{{\small{Copyright {\textcopyright} 2004-2026 JASSPA.}}\linebreak
                    \textit{\small{\docReference~~v\docVersion~~\docDate}}}
 \fancyfoot[EL,OR]{\textsf{\large \textbf{\thepage}}}
 \renewcommand{\headrulewidth}{1.5pt}%
@@ -245,8 +243,9 @@
   \begin{center}
     \begin{tabular}{p{3in}p{3in}}
       \textsf{JASSPA}\vspace{6pt} & \\
-      \textsf{\href{http://www.jasspa.com}{www.jasspa.com}\newline
-              \href{mailto:support@jasspa.com}{support@jasspa.com}} & \\
+      \textsf{\href{http://www.jasspa.com}{www.jasspa.com}} & \\
+%\newline
+%      \href{mailto:support@jasspa.com}{support@jasspa.com}
 %      \textsf{\sloppy\textbf{Copyright Notification:} No part of this
 %      publication may be reproduced except as authorised by written
 %      permission. The copyright and the foregoing restriction extend to
@@ -269,11 +268,11 @@
 \vspace{.5in}
 JASSPA.
 \href{http://www.jasspa.com}{www.jasspa.com}\newline
-\href{mailto:support@jasspa.com}{support@jasspa.com}\newline
+%\href{mailto:support@jasspa.com}{support@jasspa.com}\newline
 
 \vspace{0.5in}
 
-\textit{Copyright \textcopyright\ 2004-2006 JASSPA.}
+\textit{Copyright \textcopyright\ 2004-2026 JASSPA.}
 
 % \textit{Copyright}
 
@@ -288,8 +287,7 @@ JASSPA.
   \end{tabular}
 \end{table}
 
-Typeset with the TexLive 2004 \LaTeX\ Documentation System under Sun Solaris
-9.
+Typeset with TexLive 2025 \LaTeX\ Documentation System under macOS.
 
 \vspace{0.5in}
 
@@ -299,8 +297,9 @@ Typeset with the TexLive 2004 \LaTeX\ Documentation System under Sun Solaris
     \hline
     \tableTitle{Date} & \tableTitle{Who} & \tableTitle{Description} & \tableTitle{Revision} \\
     \hline
+    2026/09/24 & Jon & Update for 2026 release. & 1.12\\ \hline
     2006/08/29 & Jon & Updated for the 2006 release. & 1.11\\ \hline
-    2005/03/14 & Jon & Updated with Buffer Setup information.
+    2005/03/14 & Jon & Updated with Buffer Setup information.\newline
                        Added section MicroEmacs Basics. & 1.8\\ \hline
     2004/10/25 & Jon & Draft. & 1.0 \\ \hline
     \end{tabular}
@@ -324,18 +323,14 @@ Typeset with the TexLive 2004 \LaTeX\ Documentation System under Sun Solaris
 \section*{Preface}
 %\addcontentsline{toc}{section}{\numberline{}Preface}
 
-Time is short, armed with a reasonable \LaTeX\ boiler plate it is time to put
-down some usable notes on getting up and running with JASSPA MicroEmacs. The
-on-line help that comes with JASSPA MicroEmacs details every public function
-and variable in the editor however it is not that accessible and certainly
-does not help the new user.
+This document provides a condensed summary to get started with JASSPA
+MicroEmacs. It addresses installation, building and a quick start to running
+MicroEmacs and is intended as an introductory text to the editor to start new
+users. 
 
-In this first draft, that will undoubtedly grow over time, we simply present
-the post installation configuration to help the new user get up and running
-with the editor.
-
-Jon Green\newline
-25th October 2004.
+The on-line help that comes with JASSPA MicroEmacs details every public
+function and variable in the editor however it is not that accessible and
+certainly does not help the new user to get running.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Table of Contents                                                          %
@@ -370,130 +365,234 @@ Jon Green\newline
 
 \section{Installation and Setup}
 
-\subsection{Installation}
+This section provides information on how to install and set up MicroEmacs on
+different platforms.
 
-To install JASSPA MicroEmacs then download the appropriate bundle from
-\href{http://www.jasspa.com}{www.jasspa.com}. Most of the common platforms
-include packages to simplify installation.
+\subsection{UNIX/Linux/macOS/Cygwin/MSYS2}
 
-\subsubsection{Packaged Sun Solaris}
+Install by running the \texttt{microemacs-install} script, available in the
+latest release. This may be performed by running the following command in a
+terminal:
 
-  As root install the package.
+\begin{scriptsize}
+\begin{verbatim}
+/bin/sh -c "$(curl -fsSL https://github.com/bjasspa/jasspa/releases/latest/download/microemacs-install)"
+\end{verbatim}
+\end{scriptsize}
 
-\CodeInsert{%
-cd /tmp\newline
-unzip jasspa-mepkg-sun-sparc-59-\textit{yyyymmdd}.zip\newline
-pkgadd -d jasspa-me}
+This install method provides a terminal (console) version of MicroEmacs
+(\textbf{mec}) and the GUI window version (\textbf{mew}). The \textbf{mew} GUI
+version requires X11, we recommend
+\href{https://mobaxterm.mobatek.net}{MobaXterm}
+for Cygwin and
+\href{https://www.xquartz.org}{XQuartz}
+for macOS.
 
-  The package is installed in \texttt{/opt/jasspa}. Edit your local login
-  script file to include the executable on your local path e.g.
-  \texttt{.cshrc} or \texttt{.profile} -- the syntax depends on the shell type
-  that you use.
+As of June 2026 there is a native macOS application version which does not
+require X11, this version is installed using the same install script. As an
+example, an execution session on macOS proceeds as follows, where the native
+windows application has been installed for all users:
 
-\CodeInsert{%
-\#\newline
-\# Set up Microemacs\newline
-\#\newline
-if [ -d /opt/jasspa ] ; then\newline
-\hspace*{2em}PATH=\$PATH:/opt/jasspa/bin\newline
-\hspace*{2em}MANPATH=\$MANPATH:/opt/jasspa/man\newline
-fi\newline
-...\newline
-export PATH}
+\begin{scriptsize}
+\begin{verbatim}
+user% /bin/sh -c "$(curl -fsSL https://github.com/bjasspa/jasspa/releases/latest/download/microemacs-install)"
 
-  The package may be subsequently removed using:
+On macOS Jasspa MicroEmacs supports a native app, or the standard mec & mew
+(terminal & X11 based) programmes. Which do you wish to install:
 
-\CodeInsert{pkgrm jasspa-me}
+Select (n) for native app, (s) for standard or (q) to quit? (n/s/q) n
 
-\subsubsection{Packaged Red Hat Linux/Fedore Core}
+Jasspa MicroEmacs v20261001 can be installed for all users or for just the
+current user:
 
-  As root install the package.
+Select (a) to install to "/Applications/MicroEmacs.app" for all users.
 
-\CodeInsert{rpm -i jasspa-me-\textit{yyyymmdd}-1.i386.rpm}
+Select (u) to install to "/Users/jon/Applications/MicroEmacs.app" for current
+user.
 
-  The package is installed in directory \texttt{/usr/share/jasspa}, the
-  executable is installed in \texttt{/usr/bin} and requires no additional
-  setup.
+How do you want to continue or (q) to quit? (a/u/q) a
 
-  The package may be subsequently removed using:
+Installating Jasspa MicroEmacs App v20261001 to "/Applications/MicroEmacs.app"
+Installing: MicroEmacs_20261001_bin_macos_apple_app...
+Installing: MicroEmacs_20261001_macros...
+Installing: MicroEmacs_20261001_help_ehf...
+Installation complete.
 
-\CodeInsert{rpm -e jasspa-me}
+To install spelling support for a language run:
 
-\subsubsection{Packaged HP-UX}
+   /Applications/MicroEmacs.app/Contents/MacOS/microemacs-update <lang-id>
 
-  For HP-UX then the package may be installed via SAM, but is easier to
-  install using the command line:
+where <lang-id> is the 4 character language code, such as "enus" or "dede" etc.
+To add https support OpenSSL libraries are required, if not already available run:
 
-\CodeInsert{/usr/sbin/swinstall -s
-`pwd`/jasspa-mepkg-hpux-pa-10.20-\textit{yyyymmdd}.depot jasspa-me}
+   /Applications/MicroEmacs.app/Contents/MacOS/microemacs-update openssl
 
-  The package is installed in \texttt{/opt/jasspa}. The executable is
-  automatically added to the shell profile environment. The user should log
-  out and log back in again to pick up the new environment settings which are
-  added to \texttt{/etc/profile}.
+user%
+\end{verbatim}
+\end{scriptsize}
 
-  The package may be subsequently removed using:
+\subsection{Microsoft Windows}
+There is an MSI installer available for Windows on
+\href{https://github.com/bjasspa/jasspa}{GitHub} or the PowerShell installer
+script
 
-\CodeInsert{swremove jasspa-me}
+\texttt{microemacs-install.ps1} 
+ 
+may be executed in a PowerShell as follows:
 
-\subsubsection{Packaged Microsoft Windows}
+\begin{scriptsize}
+\begin{verbatim}
+Invoke-RestMethod -Uri https://github.com/bjasspa/jasspa/releases/latest/download/microemacs-install.ps1 \
+| Invoke-Expression
+\end{verbatim}
+\end{scriptsize}
 
-  Microsoft Windows environments 95/98/NT/2K/XP use an \textit{Install Shield}
-  package installation which may be used to add and remove the package. The
-  software is installed into \texttt{c:$\backslash$Program
-  Files\-$\backslash$JASSPA\-$\backslash$Micro\-Emacs}.
+Alternatively download the \texttt{microemacs-install.ps1} script first and
+run the following in a Command prompt or PowerShell:
 
-  Unpack the \textit{zip} file, run \textbf{setup.exe} and follow the
-  installation procedure.
+\begin{scriptsize}
+\begin{verbatim}
+powershell -ExecutionPolicy Bypass -File microemacs-install.ps1
+\end{verbatim}
+\end{scriptsize}
 
-\subsubsection{Non-packaged UNIX/Linux/BSD - System wide}
+This always installs the latest release. To install for all users then the
+PowerShell should be run as Administrator. If the script encounters issues
+during the installation processes, typically insufficient permissions, please
+follow any instructions provided.
 
-  For other UNIX/BSD environments where no package is provided then a manual
-  installation is performed. Select the installation directory i.e.
-  \texttt{/usr/local}.
+The installation installs a Console version of MicroEmacs (\texttt{mec}) and
+GUI version (\texttt{mew}). An entry is made in the start menu after
+installation for the GUI version.
 
-\CodeInsert{cd /usr/local\newline
-gunzip -c /\textit{path-to}/jasspa-metree-\textit{yyyymmdd}.tar.gz | tar xvf -}
+On execution, if there is an error about a missing VC-runtime
+(\texttt{vcruntime140.dll}) then the
+\href{https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170}{Microsoft VC runtime}
+must be downloaded and installed.
 
-    or using GNU tar
+For Intel processors the x86 architecture is installed (not x64).
 
-\CodeInsert{cd /usr/local\newline
-gtar zxvf /\textit{path-to}/jasspa-metree-\textit{yyyymmdd}.tar.gz}
+\subsection{Single File Executable}
+MicroEmacs is also packaged as a \textbf{Single File Executable} where the
+MicroEmacs executable image includes all of the macro commands embedded within
+the image. This version does not require any installation and may be simply
+executed from a convenient location. There are two different versions for
+console or window as follows:
 
-  The directory \texttt{/usr/local/jasspa} should now exist. Unpack the binary
-  into the \texttt{/usr/local/bin} directory and make it executable.
+\begin{itemize}
 
-\CodeInsert{cd /usr/local/bin\newline
-gunzip -c /\textit{path-to}/jasspa-me-linux-2.\textit{x}-\textit{yyyymmdd}.gz > me\newline
-chmod a+rx me}
+  \item \textbf{mesc} - console or terminal version ('s' for single file, 'c'
+  stands for console)
 
-  The installation is complete, \texttt{/usr/local/bin} is assumed to be on 
-  the executable path.
+  \item \textbf{mesw} - GUI version ('w' stands for window, which requires X11
+  on Linux, macOS and Cygwin)
 
-\subsubsection{Non-packaged UNIX/Linux/BSD - User Installation}
+\end{itemize}
 
-  For other UNIX/BSD environments where a local user install is required (i.e.
-  the user has no permissions to write to the system directories) then the
-  following steps may be followed.
+The image may be downloaded from
+\href{https://github.com/bjasspa/jasspa}{GitHub} and the executable image may
+be verified in your terminal as follows:
 
-  Unpack \textit{metree} in your home directory, this creates a directory tree
-  called \textbf{jasspa}, once unpacked then rename the directory to
-  \textbf{.jasspa}.
+\CodeInsert{mesc -V}
 
-\CodeInsert{cd $\sim$\newline
-gunzip -c /\textit{path-to}/jasspa-metree-\textit{yyyymmdd}.tar.gz | tar xvf -\newline
-mv jasspa .jasspa}
+This should printout the version and exit MicroEmacs.
 
-  Add downloaded spelling dictionaries by unpacking them into the
-  \texttt{$\sim$/.jasspa/spell} subdirectory. Install the binary into your
-  local binary directory - we assume \texttt{$\sim$/bin} e.g.
+For the single image then the macros are added to the end of the executable
+image. On some systems then the executable should be made read only ensuring
+that the system does not automatically remove the appended macros from the
+executable image.
 
-\CodeInsert{cd $\sim$/bin\newline
-gunzip -c /\textit{path-to}/jasspa-me-linux-2.\textit{x}-\textit{yyyymmdd}.gz > me\newline
-chmod a+rx me}
+\subsection{Installation Details}
 
-  Assuming that the binary directory is already on the users path then the
-  installation is complete.
+Where an installation script is not used then MicroEmacs may be built and
+installed manually. Installation should adhere to the following directory
+structure to ensure that MicroEmacs is able to locate all of the program
+assets.
+
+\begin{scriptsize}
+\begin{verbatim}
+               jasspa
+                 |
+ +-------+-------+-------+------+ 
+ |       |       |       |      |
+bin   macros spelling company  man 
+\end{verbatim}
+\end{scriptsize}
+
+Where the directory (or folder) contents are defined as follows:
+
+\begin{itemize}
+
+  \item \textit{jasspa} - the root (or parent) directory may be assigned any
+  name, typically it is \textbf{jasspa} or a versioned name i.e.
+  \textbf{jasspa-20261102}. 
+
+  \item \textbf{bin} - the executable image(s).
+  
+  \item \textbf{macros} - the macro files.
+  
+  \item \textbf{spelling} - the spelling dictionary(s).
+  
+  \item \textbf{company} - Optional, any local organization specific files.
+  
+  \item \textbf{man} - Optional, MicroEmacs manual pages for \textbf{man}(1).
+
+\end{itemize}
+
+When MicroEmacs executes then it uses the location of the executable in the
+file system to determine the location of the macro and spelling files.
+Therefore there is no requirement to provide any additional search path
+information to MicroEmacs to find these files. Where this directory structure
+is not used then the environment variable \texttt{\$MEINSTALLPATH} or
+\texttt{\$MEPATH} should be defined to identify the location of the macros.
+
+\subsubsection{UNIX / Linux / macOS / Cygwin / MSYS installation}
+
+The \textbf{jasspa} would typically be installed on UNIX / Linux / macOS /
+Cygwin / MSYS in a system in a system wide location such as
+\texttt{/usr/share}, \texttt{/usr/local/share}, \texttt{/opt} etc. depending
+on the conventions of the underlying system.
+
+The MicroEmacs executable would then be symbolically linked, as administrator,
+to provide system access to all users. For example, installing MicroEmacs in
+\texttt{/usr/bin} would be performed as follows:
+
+\begin{scriptsize}
+\begin{verbatim}
+user% cd /usr/bin
+user% sudo ln -s /usr/share/jasspa/bin/mecw me
+\end{verbatim}
+\end{scriptsize}
+
+The use of a single symbolic link to the executable means that different
+versions of Jasspa MicroEmacs may be installed on the same system and may be
+updated by simple changing the symbolically linked executable.
+
+Alternatively, if MicroEmacs is not being installed globally on a system then
+users may modify any start up shell script to locate the executable i.e. the
+start-up shell script may be modified to include the following:
+
+\begin{scriptsize}
+\begin{verbatim}
+#
+# Set up Microemacs
+#
+MICROEMACS_DIR="/usr/local/share/jasspa"
+if [ -d $MICROEMACS_DIR/bin ]
+then
+    PATH=$MICROEMACS_DIR/bin:$PATH
+fi
+if [ -d $MICROEMACS_DIR/man ]
+then
+    MANPATH=$MANPATH:$MICROEMACS_DIR/man
+fi
+...
+export $PATH
+export $MANPATH
+\end{verbatim}
+\end{scriptsize}
+
+\subsubsection{MS-DOS installation}
 
 \subsubsection{MS-DOS}
 
@@ -501,32 +600,14 @@ chmod a+rx me}
   is performed. Select the installation directory, we shall assume
   \texttt{c:$\backslash$jasspa}.
 
-  Unpack the \texttt{metree} zip package to form the macro tree, this creates
-  the directory \textit{jasspa}.
-
-\CodeInsert{c:\newline
-cd $\backslash$\newline
-unzip jasspa-metree-\textit{yyyymmdd}.zip}
-
-  The binary is placed in the \texttt{c:$\backslash$jasspa} directory. It is
-  important that the binary is placed in the JASSPA tree as this allows the
-  executable to locate the \textit{macros} and \textit{spelling} directories
-  without any further configuration. If the binary is placed in a separate
-  location from the tree then the \textit{\$MExxxPATH} environment variables
-  must be defined to enable the editor to locate the tree.
-
-  Two different binaries are provided which are built with DJGPP V1.0 and
-  V2.0. If you have DJGPP V2.0 installed in your system then install the V2.0
-  binary, otherwise install the V1.0 binary (as this is a self contained
-  executable and has no run-time library dependencies).
-
-\CodeInsert{cd $\backslash$jasspa\newline
-unzip jasspa-me-msdos-djgpp1-\textit{yyyymmdd}.zip}
-
   The location of the executable should be added to the \texttt{autoexec.bat}
   file e.g.
 
-\CodeInsert{SET PATH=\%PATH\%;c:$\backslash$jasspa}
+\begin{scriptsize}
+\begin{verbatim}
+SET PATH=%PATH%;c:\jasspa\bin
+\end{verbatim}
+\end{scriptsize}
 
   The system may be re-booted and the editor should be available on the
   command line \texttt{me}.
@@ -535,22 +616,9 @@ unzip jasspa-me-msdos-djgpp1-\textit{yyyymmdd}.zip}
 
   Manual installation is required under \textbf{Win32s} and may be optionally
   performed in \textbf{Win32} environments (95/98/NT/2K/XP). This is very
-  similar to the \textbf{MS-DOS} installation.
-
-  Unpack the \texttt{metree} zip package to form the macro tree, this creates
-  the directory \textit{jasspa}. This is typically extracted to
-  \textit{c:$\backslash$Program Files} (\textbf{Win32s} may use
-  \textit{c:$\backslash$me}).
-
-\CodeInsert{c:\newline
-cd "$\backslash$Program Files"\newline
-unzip jasspa-metree-\textit{yyyymmdd}.zip}
-
-  The executable is placed in the \textit{jasspa} directory:
-
-\CodeInsert{cd "$\backslash$Program Files$\backslash$jasspa"\newline
-unzip jasspa-me-win32-\textit{yyyymmdd}.zip
-}
+  similar to the \textbf{MS-DOS} installation. The \textbf{jasspa} directory
+  could be created in \textit{c:$\backslash$Program Files} (\textbf{Win32s}
+  may use \textit{c:$\backslash$me}).
 
   Unlike \textbf{MS-DOS} then short cuts are typically used to launch the
   editor. The editor short-cut is typically edited with command line option
@@ -575,12 +643,12 @@ unzip jasspa-me-win32-\textit{yyyymmdd}.zip
   To install then the archive is unpacked into the \textit{jasspa/spelling}
   directory that was created when \textit{metree} was unpacked. Simply unpack
   the contents of the archive into this directory.
-
-\CodeInsert{cd /\textit{path-to}/jasspa/spelling\newline
-unzip enus.zip}
-
-  With the directory installed then set up MicroEmacs using \textbf{Help
-  $\rightarrow$ User Setup} or from the command line \textbf{M-x user-setup}.
+  
+  The spelling dictionaries may be prompted to install automatically when the
+  user changes the spelling configuration in the user set-up. 
+  
+  Set up MicroEmacs spelling language using \textbf{Help $\rightarrow$ User
+  Setup} or from the command line \textbf{M-x user-setup}.
 
   \begin{itemize}
     \item Select the \textbf{Platform} tab.
@@ -598,47 +666,219 @@ unzip enus.zip}
 
 \subsection{Building from Source}
 
-  Where a particular platform does not exist then MicroEmacs may be built from
-  source. It is expected that the environment is set up with the appropriate
-  tools to perform the build.
+Where a particular platform does not exist then MicroEmacs may be built from
+source. It is expected that the environment is set up with the appropriate
+tools to perform the build.
 
-  A simple build script is provided for both UNIX and DOS/Windows systems
-  called \textbf{build}. Download the source bundle
-  \texttt{jasspa-mesrc-\textit{yyyymmdd}} and unpack, this creates a directory
-  \textbf{meYYMMDD}. Change directory to \textbf{src} and issue a build
-  command:
-
-\CodeInsert{\# DOS\newline
-c:> build}
-
-\CodeInsert{\# UNIX\newline
->sh> ./build}
-
-  On most systems then \textbf{build} is performed, alternatively an explicit
-  \textbf{make} operation may be used. As of 2006 then the build script is the
-  preferred method of compiling on UNIX as the script file performs a number
-  of tests to locate the X-Windows \textbf{xpm} library and configures the
-  makefile appropriately.
+A simple build script is provided for both UNIX and DOS/Windows systems called
+\textbf{build}. 
   
-  A selection of \textit{make} files exist for different platforms
-  \textbf{.mak} indicates a native platform compiler and \textbf{.gmk}
-  indicates a GNU compiler.
+\subsubsection{Downloading the source code}
 
-\CodeInsert{make -f \textit{platform}.mak}
+The source code may be downloaded from GitHub as a zip file or using Git:
 
-  The platform specific makefiles may be modified with compiler specific
-  options for the target platform to produce a more optimal executable.
+\CodeInsert{%
+\# git clone https://github.com/bjasspa/jasspa.git}
 
-  For Microsoft Windows environments then a Microsoft Project file is
-  provided.
+This will download the source bundle within a directory called \textbf{jasspa}
+This directory contains three different directories as follows:
 
-\subsection{Running For the First Time}
+  \begin{itemize}
+  
+    \item \textbf{microemacs} - contains the MicroEmacs source, macros and
+    documentation.
+    
+    \item \textbf{tools} - some simple utility tools (obsolete)
+    
+    \item \textbf{nroff} - the tools used to compile and process the
+    MicroEmacs nroff documentation.
 
-  On running MicroEmacs for the first time with the command \textbf{me} then
-  the user is asked to set up the environment. This process collects some very
-  basic information and creates the user private files that store context and
-  state. The user may decline to perform the set-up and is prompted next time
-  the editor is executed.
+  \end{itemize}
+  
+On most systems then \textbf{build} is performed, alternatively an explicit
+\textbf{make} operation may be used. The build script is the preferred method
+of compiling on UNIX/Linux/macOS as the script file performs a number of tests
+to locate the X-Windows \textbf{xpm} library and configures the makefile
+appropriately.
+
+A selection of \textit{make} files exist for different platforms.
+
+\CodeInsert{%
+\# cd jasspa/microemacs/src
+\# build.sh (or build.bat) -t c}
+
+Use \textbf{build -h} for help.
+  
+\subsubsection{Simple GIT management}
+
+If you are not familiar with GIT then the a simple set of commands may be used
+to maintain the local repository as follows:
+
+  \begin{itemize}
+  
+    \item Get the source code:
+
+    \CodeInsert{git clone https://github.com/bjasspa/jasspa.git}    
+      
+    \item Update your local branch to match the remote:
+    
+    \CodeInsert{git pull}
+    
+    Where the repository has been changed then the changes will have to be
+    stashed or removed before the local repository is able to be updated.
+    
+    \item Remove any local modifications and update (discards any changes):
+    
+    \CodeInsert{git reset --hard\newline 
+                git pull}
+
+    \item Clean up untracked files and directories which discards any changes and
+    unversioned files or directories:
+    
+    \CodeInsert{git clean -fd}
+
+  \end{itemize}
+  
+\subsubsection{Compilation on Linux/UNIX}
+
+On a Linux system you can compile the code yourself using the build scripts in
+microemacs/src. You need the \textit{ncurses} library for the terminal version
+and the \textit{x11}, \textit{libxpm} and \textit{libxft} libraries for the
+X-Windows version. Optionally for https support you will need the
+\textit{libssl} library. Below is the procedure for a Debian based system like
+Ubuntu or MX Linux:
+
+\begin{scriptsize}
+\begin{verbatim}
+### install required packages
+sudo apt install libncurses-dev libx11-dev libxft-dev libssl-dev git
+### download the current source code
+git clone https://github.com/bjasspa/jasspa.git
+cd jasspa/microemacs/src
+### compile the barebone executables
+bash build.sh -t c
+bash build.sh -t w
+# An executable for both windows and console may be built as follows
+bash build.sh -t wc
+### these are Unicode builds, add -ec for an 8-bit code page build (not installed)
+### the executables are now in a folder .linux-PLATFORM-GCCVERSION-release-utf8-meX
+### and in a folder bin in the parent directory
+### create a standalone executable with embedded macro files
+cd ../dev/mesingle
+PATH=`pwd`/../../bin/linux6-intel64-gcc14:$PATH bash mesgen.sh \
+    -t ../../3rdparty/tfs/.linux6-intel64-gcc14-release/tfs \
+    -p ../../bin/linux6-intel64-gcc14/mec -o mesc
+PATH=`pwd`/../../bin/linux6-intel64-gcc14:$PATH bash mesgen.sh \
+    -t ../../3rdparty/tfs/.linux6-intel64-gcc14-release/tfs \
+    -p ../../bin/linux6-intel64-gcc14/mew -o mesw
+\end{verbatim}
+\end{scriptsize}
+
+You should replace the \texttt{LINUX-PLATFORM-GCC} part with your kernel,
+platform and \texttt{GCC} versions you are using.
+
+Follows are a few hints to compile the program yourself on different
+platforms.
+
+On SunOS or derivative platforms then always use \textbf{gmake} in preference
+to \textbf{make} as the Makefiles use GNU make extensions.
+
+Debian based systems like Ubuntu or MX-Linux:
+
+\CodeInsert{sudo apt install ncurses-dev libssl-dev libxt-dev libxft-dev}
+
+Red Hat based systems like Fedora, Alma Linux:
+
+\CodeInsert{sudo dnf install ncurses-devel libXt-devel libXft-devel}
+
+Arch based systems like Manjaro Linux:
+
+\CodeInsert{sudo pacman -S make gcc ncurses xorg-xfontsel ttf-fira-mono}
+
+\subsubsection{Compilation on macOS}
+
+One way to compile the code yourself on a macOS system is to use the
+\href{https://ports.macports.org/}{MacPorts}
+package manager and to install the
+\href{https://www.xquartz.org/}{XQuartz}
+system for macOS to run X11 applications on macOS. If you compile the native
+macOS version using the \textbf{-nw} option for the build script, then
+\textbf{XQuartz} is not required.
+
+Here are the required install commands after installing \textbf{MacPorts} and
+\textbf{XQuartz}:
+
+\begin{scriptsize}
+\begin{verbatim}
+sudo port install git curl fontconfig pkgconfig gcc15 ncurses Xft2 openssl xorg-libX11
+git clone https://github.com/bjasspa/jasspa.git
+### compile the barebone executables
+cd jasspa/microemacs/src
+### the following commands should create executable files 
+### within the jasspa/microemacs/bin folder
+bash build.sh -t c   ## Console version
+bash build.sh -t w   ## X11 version
+bash build.sh -t nw  ## Native macOS version
+### for older macOS systems like Catalina 
+### which do not support the -flto=auto option you might try:
+bash build.sh -t c  -v LDFLAGSR="-O3" ## Console version
+bash build.sh -t w  -v LDFLAGSR="-O3" ## X11 version
+bash build.sh -t nw -v LDFLAGSR="-O3" ## Native macOS version
+### the executables are as well in a folder .macosVERSION-intel64-GCCVERSION-release-meX
+### and in a folder bin in the parent directory
+### create a standalone executable with embedded macro files Console and X11 version
+cd ../dev/mesingle
+## change macos12 and cc14 against your OS and gcc/cc version:
+PATH=`pwd`/../../bin/macos12-intel64-cc14:$PATH bash mesgen.sh \
+    -t ../../3rdparty/tfs/.macos12-intel64-cc14-release/tfs \
+    -p ../../src/.macos12-intel64-cc14/mec -o mesc
+PATH=`pwd`/../../bin/macos12-intel64-cc14:$PATH bash mesgen.sh \
+    -t ../../3rdparty/tfs/.macos12-intel64-cc14-release/tfs \
+    -p ../../src/.macos12-intel64-cc14/mew -o mesw
+\end{verbatim}
+\end{scriptsize}
+
+\subsection{Documentation and help}
+
+Jasspa's MicroEmacs ships with a comprehensive set of documentation which
+covers most aspects of the use of the editor. It can also be browsed on-line
+\href{https://bjasspa.github.io/jasspa/}{here}.
+
+Further there is a \href{https://github.com/bjasspa/jasspa/wiki}{GitHub Wiki} with
+some tips and tricks. New documentation and scripts will be often described
+therein first and later go into the official editor release.
+
+\subsection{Running the Single Image For the First Time}
+
+  Running the single image, after starting your first real session you are
+  proposed to do call the init-session function if you like to save your
+  settings on the current system. You can do this by calling the
+  \textbf{init-session} function. Press \textbf{Esc} and then the \textbf{x}
+  key, you see that you are in the command line at the bottom can write some
+  text, write \textbf{init-session} press \textbf{ENTER}.
+
+  Then you should select your keyboard layout. Either you use the menubar on
+  top to find that functionality or \textbf{Esc =} should work in the terminal
+  and in the GUI application, the latter can use as well mouse or the
+  \textbf{Alt-t} key and then \textbf{u} combination, or you enter the command
+  \textbf{Esc x user-setup}. In the Menu you have to access the
+  "\texttt{(T)ools - (U)ser Setup}" entry.
+
+  In \textbf{User setup} select in the "\textbf{Start-Up}" tab your keyboard
+  layout and in GUI mode in the "\textbf{Platform}" tab your font. X11 users
+  here will greatly benefit if they installed the \textbf{xfontsel} tool as it
+  allows to visually select the font on a MacOS or Linux system.
+
+  If you are ready use "\textbf{File-Save All}" to save your settings. The
+  next ME session should start with these saved settings.
+
+\subsection{First Time Running}
+
+  On running MicroEmacs and no user environment is located then the the user
+  is asked to set up the environment. This process collects some very basic
+  information and creates the user private files that store context and state.
+  The user may decline to perform the set-up and is prompted next time the
+  editor is executed.
 
   The environment is analyzed and the system directory locations and search
   paths are determined. These can typically be accepted as is.
@@ -693,8 +933,7 @@ c:> build}
   customization is typically required. The \textit{User Setup} dialog allows
   the user to perform this process and is invoked as follows:
 
-  \textbf{esc-x user-setup} $\dots$ \textit{OR}\newline
-  \textbf{Tools$\rightarrow$User Setup}
+  \textbf{esc-x user-setup} \textit{OR} \textbf{Menu$\rightarrow$Tools$\rightarrow$User Setup}
 
 \begin{figure}[!hbt]
   \begin{center}
@@ -712,8 +951,8 @@ c:> build}
 \subsubsection{Common Options}
 
   For a quick setup then the \textit{User Setup} dialog is traversed by tab,
-  the most common options are described below, other options may be ignored. 
-  In a console environment use the cursor keys to move from tab to tab whilst 
+  the most common options are described below, other options may be ignored.
+  In a console environment use the cursor keys to move from tab to tab whilst
   the tab is in focus.
 
   \begin{itemize}
@@ -729,27 +968,47 @@ c:> build}
       is changed. The default is enabled but is typically disabled.
 
       \item \textbf{Company File} the name of the company file, excluding the
-      extension.
+      extension. A company macro file should contain all company wide standard
+      settings such as \texttt{\%company-name}, \texttt{\%company-url} and
+      \texttt{\%company-license}. The value given should not include the
+      \texttt{.emf} extension.
 
       \item \textbf{Emulation} select the preferred emulation mode of the
       editor. The standard key bindings are adjusted to be more consistent
       with the selected emulation. If the emulation is changed then it is
-      advisable to re-start the editor when \textit{User Setup} is complete. 
+      advisable to re-start the editor when \textit{User Setup} is complete.
+      The emulation modes include \textbf{GNU Emacs}, \textbf{CUA} Windows
+      style key bindings and interface, \textbf{MicroEmacs v3.8} the legacy
+      MicroEmacs key bindings and \textbf{NEdit v5}.
 
       \item \textbf{Re-bind Home Keys} when disabled then the keys
       \textit{Home} and \textit{End} move to the beginning and end of the
       buffer respectively. When enabled then \textit{Home} and \textit{End}
-      move to the beginning and end of the line respectively.
+      move to the beginning and end of the line respectively. Microsoft users
+      will typically want this enabled.
 
       \item \textbf{MS Shift Bindings} enabled performs Microsoft region
       selection using the cursor keys whilst the \texttt{SHIFT} key is
-      pressed.
+      pressed. When enabled, pressing the shift key in conjunction with the
+      cursor movement keys selects a region which is hilighted. Once the
+      region is selected then the \texttt{<DELETE>} or \texttt{<BACKSPACE>} key
+      erases the selected region. This also enables a similar behaviour
+      with the Mouse \textit{Drag region} driver.
+
+      \item \textbf{C-\# to Favorites} When enabled, \textbf{C-0} opens the
+      favorites menu and \textbf{C-1} to \textbf{C-9} opens favorite file with
+      the hotkey of the given number. \textbf{C-c 0} adds the current file to
+      the end to the favorite file list, \textbf{C-c 1} to \textbf{C-c~9} adds
+      the current file as a favorite file with the given number as a hotkey,
+      replacing the previous file if it exists. See \textbf{Favorites} within
+      the File menu section of the \textbf{MainMenu}(3) for more information
+      on favorites.
 
       \item \textbf{Keyboard} select your keyboard type, the keyboard bindings
       are corrected for the locale.
 
       \item \textbf{Language} the default spelling language. This has no
-      effect if the dictionaries are not loaded. 
+      effect if the dictionaries are not loaded.
 
       \item \textbf{Auto Save Dictionaries} typically enabled, causes the user
       defined spelling dictionary to be automatically saved on exiting the
@@ -767,7 +1026,7 @@ c:> build}
       the spelling error presents a list of alternative correct spelling
       guesses.
 
-      \textbf{M-x spell-buffer} to spell check the buffer via spell dialog.
+      \textbf{M-x spell-buffer} to spell check the buffer via spell dialogue.
 
     \end{itemize}
 
@@ -780,33 +1039,86 @@ c:> build}
 
       \item \textbf{Organizer File} defines the organizer file base name,
       defaults to the log name.
+      
+      \item \textbf{Global Modes} global settings:
+      
+        \begin{itemize} 
+        
+          \item \textbf{quiet} when quiet mode is enabled, visual warnings are
+          given instead of the default \textit{beep} audible warning.
+
+        \end{itemize}
+        
+      \item \textbf{Search Modes} search settings:
+      
+      \begin{itemize}
+
+        \item \textbf{Exact} when enabled sets the searching and line sorting
+        commands to case sensitive. By default this is disabled and case
+        insensitive.
+        
+        \item \textbf{Magic} enables the regular expression search capability
+        used in the search and the replace commands such as
+        \textbf{search-forward}(2) and \textbf{query-replace-string}(2).
+        
+      \end{itemize}
 
       \item \textbf{Auto-Save Time} defines the length of time in seconds
       between buffer automatic saves, a setting of \texttt{0} or an empty
       string disables auto-saving. The default setting is 300 seconds or 5
-      minutes. 
+      minutes.
 
       \item \textbf{Keep Undo} when enabled then the undo history is kept
       after a save allowing the \textbf{undo} command to back-up changes
       beyond the last save. The default is disabled and the undo history is
-      discarded after the buffer is saved. 
+      discarded after the buffer is saved.
 
       \item \textbf{Hide Backups} enables MicroEmacs generated backup files to
       be hidden. On Windows and DOS platforms the \textit{Hidden} file
       attribute is used to hide the file, on UNIX the backup file name is
-      prepended with a dot '\texttt{.}'. 
+      prepended with a dot '\texttt{.}'.
 
-      \item \textbf{Main Menu} disable if the Main Menu is not required.
+      \item \textbf{Main Menu} provides options for the main menu bar at the
+      top of the window/screen.
 
-      \item \textbf{Alt Action} defines the behavior of the \texttt{ALT} key.
-      Enable \textbf{Esc Prfx} if the \texttt{ALT} key may be used as a
-      \texttt{ESC} key prefix (most Emacs users). Disable \textbf{Main menu
-      Hot-keys} if the \texttt{ALT} key should not be used as a hot key to the
-      Main menu. When both are enabled then the Main menu has priority.
+      \begin{itemize}
 
+        \item \textbf{Enable} display of the menu, disable if the Main Menu is
+        not required.
+        
+        \item \textbf{F-Type Buffer Sel} When enabled the main \textit{File}
+        menu's \textit{Buffer} selection sub-menu changes from being a simple
+        complete list of buffers to being a list of \textit{File Types}.
+        Selecting one of these file types opens a further sub-menu listing all
+        buffers of this type; this option is useful when the current session
+        of MicroEmacs has a large number of buffers.
+  
+      \end{itemize}
+      
+      \item \textbf{Alt Action} provides options for the behaviour of the
+      \textbf{Alt} key:
+
+      \begin{itemize}
+
+        \item \textbf{Esc Prfx} if enabled the Alt key acts as a
+        \textit{prefix 1} modifier key when no direct binding exists. By
+        default '\texttt{Alt-n}' or \texttt{A-n} is not bound, when enabled,
+        the Alt key is inferred to be \texttt{esc~n} which is bound to
+        \textit{forward-paragraph}. Note that any global, local and menu
+        hot-key \textit{bindings} override these. 
+
+        \item \textbf{Main Menu Hot-keys} If enabled the main menu Alt hot-key
+        bindings are enabled. These are dynamic bindings automatically
+        generated from the main menu. Typically the first item in the main
+        menu is "\textit{File}" with a hot key of '\textit{F}', with this
+        option enabled '\textit{Alt-f}' opens this menu item. Note that any
+        global and local key bindings override these. 
+
+      \end{itemize}
+                
       \item \textbf{Abbrev Setup} defines the behavior of the abbreviation key
-      binding \textbf{esc esc}.
-
+      binding \textbf{esc esc}. 
+      
       \begin{itemize}
 
         \item Enabling \textbf{Accent} completes accented characters i.e.
@@ -821,17 +1133,27 @@ c:> build}
 
       \end{itemize}
 
-      \item \textbf{Tab to Indent} controls the behavior of the TAB key. By
-      default, where indent rules exist for a buffer then the \texttt{TAB} key
-      causes the indentation of the line to be re-evaluated rather than
-      inserting a literal \texttt{TAB} character. Select the operation
-      required, the default is \textit{Always Indent}.
+      \item \textbf{Tab to Indent} controls the behavior of the \texttt{TAB}
+      key. By default, where indent rules exist for a buffer then the
+      \texttt{TAB} key causes the indentation of the line to be re-evaluated
+      rather than inserting a literal \texttt{TAB} character. Select the
+      operation required, the default is \textit{Always Indent}.
+
+      \item \textbf{Show Modes} selects which modes are to be displayed on the
+      \textbf{mode-line} at the bottom of buffer. 
 
     \end{itemize}
 
-    \item \textbf{Platform} -- general platform specific settings.
+    \item \textbf{Platform} -- general platform specific settings. The options
+    presented are determined by the current platform.
 
     \begin{itemize}
+
+      \item \textbf{Graphic Mode \#} and \textbf{Double Lines (MS-DOS Only)}
+      sets the MS-DOS graphics mode number and whether the number of text
+      lines can be doubled. In some graphic modes the number of text lines can
+      be doubled via a MS-DOS terminal call, this option is worth trying if
+      more visible text lines are required.
 
       \item \textbf{Termcap Color (Termcap Only)} enables use of colors.
 
@@ -843,23 +1165,110 @@ c:> build}
       window. For MS-Windows then use the \textbf{Choose Font} button to
       select the font.
 
+      On Windows then sets the windows font name and size. This indirectly
+      executes \textbf{change-font}(2) with the given font name. MicroEmacs
+      may only use a Fixed Mono Font, either an OEM font as used by the MS-DOS
+      command line, or the more conventional ANSI fonts. The fonts are
+      selected using the \textbf{Change Font} button which invokes a dialog to
+      allow the available fonts to be selected. True-Type mono fonts such as
+      \texttt{Courier New} or \texttt{Lucida Console} are typically used.
+
+      \item \textbf{Weight \& Size (Windows Only} allows the size and weight of
+      the font to be selected, specified as \textit{weight}, \textit{width}
+      and \textit{height}. The \textit{weight} is typically 4, this
+      corresponds to a regular weighting, 7 is bold. \textit{width} is the
+      width of the font in pixels, this may be 0 when the height is specified
+      as negative. \textit{height} is the height of the font, typically a
+      negative value (where the \textit{width} is 0), which produces a
+      proportionally sized font, values of in the range
+      \texttt{-11}..\texttt{-14} generally produce reasonably sized fonts. The
+      \textit{hight} and \textit{width} may be specified as positive values
+      and allow explicit font dimensions to be specified, generally used to
+      achieve a precise font size requirement.
+
+      \item \textbf{8-bit Code Page} selects the 8-bit (single byte) code page
+      MicroEmacs uses for text which is not Unicode. A file which is not
+      \texttt{UTF-8}, \texttt{UTF-16} or \texttt{UTF-32} encoded is read with
+      this code page (see \textbf{\$buffer-encoding}(5)), and a terminal which
+      does not use \texttt{UTF-8} is taken to use it. In a version of
+      MicroEmacs without Unicode support it is also the code page used to
+      render the window, dependent on the \textit{Font} being used,and its
+      setting configures MicroEmacs's internal character maps (using command
+      \textbf{set-char-mask}(2)) so the letters of foreign languages are
+      correctly supported. 
+
+      \item \textbf{Use Font Styles} when enabled the bold, italic, light and
+      underline characteristics of the font will be used depending on their
+      availability and the Color Scheme being used. 
+
+      \item \textbf{Minimize Font Height} some fonts, for some sizes, report a
+      font height that is typically 1 pixel smaller than the sum of the font
+      ascent and descent. When this occurs and this option is selected,
+      MicroEmacs will use the smaller font height value, however this can lead
+      to an unacceptable amount of debris left in the window during normal
+      use. By default this option is not selected, minimising rendering
+      issues. This option has no effect when the two height calculations
+      agree.
+      
+      \item \textbf{Choose Font} if the current system supports FreeType
+      fonts, MicroEmacs will open a font selection dialog, the \textbf{Font
+      Name} drop-down lists all FreeType monospaced fonts found on the system
+      that support the current language. 
+
+      \item \textbf{Draw White Spaces} enables the drawing of visible white
+      spaces, i.e. space, tab and new-line characters. 
+
+      \item \textbf{Capture Alt Space (Windows Only} is used to enable/disable
+      the capture and interpretation of the '\texttt{Alt-space}' key sequence.
+      If this key sequence is not captured by MicroEmacs it is passed back to
+      Windows which opens the top left window menu, allowing keyboard access
+      to Window commands like Maximize.
+
       \item \textbf{Enable Tool Bar} enable if the tool bar at the left of the
       screen is required. Add tools to the tool bar, this provides short cuts,
       itemized lists for specific buffers. The tool bar is buffer sensitive.
+      When enabled the toolbar is opened and displayed at start-up, when
+      disabled the toolbar is not displayed but it can be opened (or closed)
+      by simply executing the \textbf{toolbar}(3) command.
+
+      \item \textbf{Client Server} enables the file based external macro
+      command driver to be enabled - see \textbf{Client-Server}(2). This by
+      default is disabled, when enabled it is used by the command-line
+      \textbf{me}(1) options \textbf{-m} and \textbf{-o}.
+
+      \item \textbf{DOS File Names} DOS has a restricted 8.3 file naming
+      convention (i.e. "\texttt{BBBBBBBB.XXX}"), if this option is enabled
+      MicroEmacs will adhere to this system for auto-save and backup file
+      names whenever possible. 
+      
+      \item \textbf{\# Backups} this option only has an effect when
+      \textbf{DOS File Names} is disabled. Setting this to a number greater
+      than zero enables multiple backup files to be created, the number
+      determined by this value. If set to zero (or less) then only a single
+      backup file is created. 
 
       \item \textbf{Ignore files} the list of files to be ignored in directory
-      listings. e.g. \texttt{$\sim$ .o CVS}
+      listings. e.g. , e.g. MicroEmacs backup files (\texttt{\textasciitilde})
+      
+      \item \textbf{System Clipboard} sets the required interaction with the
+      external system clipboard. The default value is \textit{Interact}
+      \textit{with} \textit{Clipboard} \textit{only}.
+
+      \item \textbf{Blink Rate} sets the cursor blink period in milliseconds.
+      The first entry box sets the cursor visible time, a setting of zero
+      disables blinking. The second box sets the hidden time. A visible time
+      of 600 and hidden time of 200 provides a reasonable blink cycle. 
 
       \item \textbf{Fence Display} defines the behavior of the cursor at fence
-      characters (i.e. \texttt{(,\{,\},),..}). \textbf{Always draw and jump on
-      close} is the most popular, the brackets are colorized and the cursor
-      jumps to the opening fence on entering a close. A miss-matched fence is
-      highlighted in an error color.
+      characters i.e. \texttt{(~)},\texttt{\{~\}} or \texttt{[~]}.
+      \textbf{Always draw and jump on close} is the most popular, the brackets
+      are colorized and the cursor jumps to the opening fence on entering a
+      close. A miss-matched fence is highlighted in an error color.
 
       \item \textbf{Scroll Bars} generally \textbf{Wide with Splitter} is
-      preferred in desktop environments. A wide scroll bar is two characters
-      wide, the \textit{splitter} is a control point to split the window with
-      the mouse.
+      preferred in desktop environments where scroll bars are required. A wide
+      scroll bar is two characters wide, the \textit{splitter} is a control
+      point to split the window with the mouse.
 
       \item \textbf{Horizontal Scroll} defines the behavior of horizontal
       scrolling when the cursor is moved to the end of the line. By default
@@ -872,19 +1281,194 @@ c:> build}
       preferred.
 
       \item \textbf{Color Scheme} the highlighting color of the buffer window.
-      In a console environment then use the special scheme for
-      \textit{Termcap}.
+      In a \texttt{*NIX} termcap console environment then use the special
+      scheme for \textit{Termcap}.
 
     \end{itemize}
 
-    \item \textbf{Mouse} -- behavior of the mouse.
+    \item \textbf{Mouse} -- behavior of the mouse. The mouse device creates
+    keys in a similar way to regular keyboard keys and, like the keyboard
+    keysm they must be bound before they are used. MicroEmacs does not have
+    the mouse functionality hard coded into the editor, it provides a macro
+    interface to the mouse for ultimate flexibility and a set of default
+    functionality which can be bound to the mouse in a variety of ways.
+
+    The mouse may be enabled on \texttt{UNIX} Termcap systems and will operate
+    provided the terminal definition supports the mouse (including a mouse
+    wheel). Where the mouse is found to work then scroll bars may be enabled
+    to allow navigation of the buffer with the mouse.
+
+    The mouse dialogue for configuration is is shown in
+    Figure~\ref{fig:mousesetup} and described in the following section.
+    
+\begin{figure}[!hbt]
+  \begin{center}
+    \includegraphics[keepaspectratio,height=3in]{mousescreen}
+    \caption{User Setup Mouse Dialogue}
+    \label{fig:mousesetup}
+  \end{center}
+\end{figure}
 
     \begin{itemize}
+    
+      \item \textbf{Enable Mouse} enables or disables the mouse, when disabled
+      the mouse cannot be used and does not generate any key events. 
+
+      \item \textbf{Number Buttons} sets the number of buttons on the mouse,
+      which may be 1, 2 or 3. MicroEmacs usually obtains the correct number
+      for the system, but sometimes this can be wrong. This entry may be used
+      to correct this problem. For one button mice, the button is considered
+      to be the \textit{left} mouse button, two button mice have \textit{left}
+      and \textit{right} buttons. Three button mice have \textit{left},
+      \textit{right} and \textit{middle} buttons.
+
+      \item \textbf{Swap Buttons} if enabled then the \textit{left} and
+      \textit{right} buttons are swapped, i.e. when the left button is pressed
+      it executes the right button bindings. 
+
+      \item \textbf{Simulate 3 Buttons} for two button mice. If enabled then
+      pressing the \textit{left} and \textit{right} buttons together will
+      generate a \textit{middle} button press event. The two buttons must be
+      pressed or released within 10 millisecond of each other.
 
       \item \textbf{Mouse Button Bindings} control the action on pressing a
       button, optionally in conjunction with the \texttt{SHIFT},
       \texttt{CONTROL} and \texttt{ALT} modifier keys. The wheel mouse setting
-      is bound here.
+      is bound here. The following four fields determine which mouse button
+      binding the user wishes to view and change:
+
+      \begin{itemize}
+
+        \item \textbf{Button} the mouse button, \textit{Left}, \textit{Right}
+        or \textit{Middle} for the normal buttons and \textit{Wheel Up} or
+        \textit{Wheel Down} for the pilot wheel events.
+
+        \item \textbf{Modifier - Shift} the action of the mouse can be
+        different for every modifier key setting, if this is enabled then the
+        binding being modified is for the \textbf{Button} being pressed with
+        the \textbf{Shift} key held down.
+        
+        \item \textbf{Modifier - Control} if enabled, 
+        then modifying the action when the \textbf{Button} is pressed
+        with the \textbf{Control} key held down.
+        
+        \item \textbf{Modifier - Alt} if enabled, then modifying the action
+        when the \textbf{Button} is pressed with the \textbf{Alt} key held
+        down.
+
+      \end{itemize}
+
+      \item \textbf{Bound To} determines the functionality of the button
+      defined by the previous four fields. The functions available depend on
+      the type of button being bound, the following is a list of functions
+      available for normal buttons:
+        
+      \begin{itemize}
+
+        \item \textit{<not bound>} the button is not bound.
+
+        \item \textbf{Drag region} a \textbf{set-mark}(2) is called at the
+        pick location, until the button is dropped, the area of text between
+        this point and the current mouse position is highlighted. When the
+        mouse button is dropped, if the drop position is the same as the pick
+        then a double click is tested for, if a double click is entered then
+        the \textbf{Select Word} function is executed, otherwise the cursor is
+        simply moved to the drop position. If the pick and drop position are
+        different then the enclosed text is copied to the kill buffer using
+        \textbf{copy-region}(2). Note this behaviour is altered by the setting
+        of \textbf{MS Shift Region} setting on the \textbf{Start-Up} page.
+        
+        \item \textbf{Copy Rectangle} one corner of a rectangle is defined on
+        the pick and the diagonally opposite corner is defined when the button
+        is dropped, the text enclosed within the rectangle is copied to the
+        kill buffer using \textbf{copy-rectangle}(3).
+
+        \item \textbf{Kill Rectangle} the same as \textbf{Copy Rectangle}
+        except the text is killed using \textbf{kill-rectangle}(2).
+  
+        \item \textbf{Select Word} executed from a double click bound to
+        \textbf{Drag Region}, \textbf{Select Word} copies the word under the
+        mouse into the kill buffer using \textbf{copy-region}(2), unless a
+        double click is entered in which case the whole line is copied.
+
+        \item \textbf{Default Pan} while the mouse button is pressed the
+        current buffer pans with any mouse movement.
+
+        \item \textbf{MS Pan} MicroSoft style Pan; while the mouse button is
+        pressed the current buffer pans vertically according to the mouse
+        position relative to the point where the button was pressed.
+
+        \item \textbf{Find Buffer} opens a buffer selection dialog, the buffer
+        selected is displayed in the window.
+
+        \item \textbf{Find Tag} executes \textbf{find-tag}(2) with the word
+        currently under the mouse.
+        
+        \item \textbf{Find ME Help} executes \textbf{help-item}(2) with the
+        word currently under the mouse.
+
+        \item \texttt{Undo} simply executes \textbf{undo}(2) without moving
+        the cursor to the position of the mouse. Subsequent calls to this
+        binding will undo multiple edits.
+
+        \item \textbf{No Move Yank} executes \textbf{yank}(2) without moving
+        the cursor to the position of the mouse.
+
+        \item \textbf{Replace Yank} similar to \textbf{No move yank} except
+        when there is a current region (typically defined by \textbf{Drag
+        region} above), in which case the region is deleted first and replaced
+        with the yank text.
+
+        \item \textbf{Move to Yank} moves the cursor to the current position
+        of the mouse and executes \textbf{yank}(2).
+
+        \item \textbf{Reyank} executes \textbf{reyank}(2) without moving the
+        cursor. Note, to enable this functionality some sanity checks have had
+        to be removed, as a result it should not be misused as seeming bizarre
+        things can occur.
+
+        \item \textbf{Rectangle Yank} moves the cursor to the current position
+        of the mouse and executes \textbf{yank-rectangle}(2).
+
+        \item \textbf{Collapse Current} toggles the collapse status of the
+        current block, only applicable in buffers supporting
+        \textbf{collapse-current}(3), such as \texttt{.c} and \texttt{.emf} files.
+
+        \item \textbf{Collapse All} toggles the collapse status of the whole
+        buffer, opening or closing all found blocks. Only applicable in
+        buffers supporting \textbf{collapse-all}(3), such as \texttt{.c} and
+        \texttt{.emf} files.
+
+        \item \textbf{Main Menu} opens the main menu from any where on the
+        screen.
+
+        \item \textbf{Context Menu} opens a context sensitive menu dependent
+        on the position of the mouse, i.e. opens the \textit{main menu} if
+        over it, opens a different menu when executed on the
+        \textit{mode-line} etc.
+       
+      \end{itemize}
+      
+      The following is a list of functions  available for mouse wheel events:
+
+      \begin{itemize}
+
+        \item \textbf{Not bound} the Button is not bound.
+
+        \item \textbf{Scroll Up/Down N Line(s)} etc. scrolls the current
+        buffer by the specified amount.
+      
+      \end{itemize}
+
+      \item \textbf{Handle Scroll Bars} when enabled, if the button is pressed
+      with the mouse on the main menu, a scroll bar or mode-line the standard
+      action is performed, such as opening the main menu or scrolling up or
+      down the window etc. The \textbf{Bound To} command is only called if the
+      mouse is in a main window. If disabled, the \textbf{Bound To} command is
+      always called. 
+    
+      \item \textbf{Defaults} rests the mouse configuration to the default
+      settings.
 
     \end{itemize}
 
@@ -892,27 +1476,38 @@ c:> build}
 
     \begin{itemize}
 
-      \item \textbf{Session} configures how the user session is saved.
-      
       \item \textbf{Alias Path} define file short cuts of the form
       \textbf{$\sim$/name}, the short name is defined to be an alias of a
-      longer file path. 
-      
-      \item \textbf{File Types} associate file extensions with a file type.
-      
-      \item \textbf{File Tools} configure tools and automatic open actions
-      used by the \textbf{file-browser}.
-      
-      \item \textbf{Shell Tools} configure launching of external shell tools.
-      
-      \item \textbf{E-Mail} configure MicroEmacs mailer.
-      
-      \item \textbf{CVS} configure CVS. Note that CVS should not be configured
-      in MicroEmacs if the CVS environment variables are defined in the
-      working environment. 
-      
+      longer file path.
+
       \item \textbf{ClearCase} configure MicroEmacs to work with IBM Rational
       ClearCase source control system.
+
+      \item \textbf{CVS} configure Concurrent Versions System (CVS) interface.
+      Note that CVS should not be configured in MicroEmacs if the CVS
+      environment variables are defined in the working environment.
+
+      \item \textbf{File Tools} configure tools and automatic open actions
+      used by the \textbf{file-browser}.
+
+      \item \textbf{File Types} associate file extensions with a file type.
+    
+      \item \textbf{Find} configures the \textbf{find}(3), \textbf{grep}(3)
+      and \textbf{replace-string-in-files}(3) commands, see
+      \textbf{find-setup}(3).
+
+      \item \textbf{GIT} configure the GIT version control software system
+      interface, see \textbf{git-setup}(3).
+      
+      \item \textbf{Session} configures how the user session is saved.
+
+      \item \textbf{Shell Tools} configure launching of external shell tools.
+      These are an alternative to \textbf{File Tools} as they are typically
+      used to operate on the current buffer's file. For more information see
+      \textbf{shell-tool-setup}(3). 
+
+      \item \textbf{Subversion} configure the Subversion (SVN) interface, see
+      \textbf{svn-setup}(3).
 
     \end{itemize}
   \end{itemize}
@@ -923,21 +1518,27 @@ c:> build}
   parameters and settings for the user session. User modifiable configuration
   parameters also exist on a buffer basis, settings such as
   \textit{indentation} are modified, per buffer type, using the command:
-  
-  \textbf{esc-x buffer-setup} $\dots$ \textit{OR}\newline
-  \textbf{Tools$\rightarrow$Buffer Setup}
-  
+
+  \textbf{esc-x buffer-setup} $\dots$ \textit{OR}
+  \textbf{Menu$\rightarrow$Tools$\rightarrow$Buffer Setup}
+
   The settings for the buffer, Figure~\ref{fig:buffersetup}, are saved in the
   user session file (\textbf{\textit{user}.esf}) and are retained when the
   buffer is re-loaded. The buffer setup dialog is tailored to a specific
   buffer type i.e. the Buffer Setup for the LaTeX programming language
-  includes specific LaTeX options. 
+  includes specific LaTeX options.
+
+  The \textbf{buffer-setup} dialog may be used to quickly reconfigure the
+  attributes of a given buffer. The settings are only temporary and expire
+  once the buffer has been closed or re-loaded. \textbf{buffer-setup}(3)
+  should be used to associate user specific settings with different buffer
+  types.
   
   \textbf{buffer-setup} may be used to change the \textit{major mode} or
   language template of the buffer (i.e. \textbf{C}, \textbf{C++},
   \textbf{Java} etc.). The buffer mode may also be assigned quickly from the
-  command line using \textbf{M-x buffer-major-mode}.
-  
+  command line using \textbf{M-x major-mode}.
+
 \begin{figure}[!hbt]
   \begin{center}
     \includegraphics[keepaspectratio,height=4in]{buffersetup}
@@ -945,45 +1546,72 @@ c:> build}
     \label{fig:buffersetup}
   \end{center}
 \end{figure}
-  
+
   The following notable fields exist in the Buffer Setup dialog:
-  
+
   \begin{itemize}
 
-    \item Major Mode, selects the mode that MicroEmacs should adopt for the buffer.
+    \item \textbf{Major Mode} selects the mode that MicroEmacs should adopt
+    for the buffer and associates a file type with the content of the file and
+    is used to modify the buffer highlighting and content assisted controls if
+    the file type has not been recognized correctly. Changing the major mode
+    causes the new file type template to be loaded and may cause the
+    buffer key bindings to change. The default major mode settings are set
+    with \textbf{major-mode-setup}(3).
 
-    \item Indent Width, the indentation width for the buffer, the default is 4
-    (controlled by the variable \textit{\$buffer-indent-width}).
+    \item \textbf{Indent Width} the indentation width for the buffer, the
+    default is 4 (controlled by the variable \textit{\$buffer-indent-width}).
 
-    \item Tab Width, the width of a rendered \texttt{TAB} character, the
-    default is 8 characters.
+    \item \textbf{Tab Width} the width of a rendered \texttt{TAB} character,
+    the default is 8 characters. Where files have been edited with a
+    non-standard tab width then modification of this value (to typically 2 or
+    4) may correct the problem. To correct the styling of the buffer to be
+    editor independent then the command \textbf{tabs-to-spaces}(3) may be used
+    to change all of the tab characters to spaces once the tab width has been
+    correctly set.
 
-    \item Fill Column, the right-hand column where text should be wrapped,
-    used for comments and text modes.
+    \item \textbf{Fill Column}, the right-hand column where text should be
+    wrapped, used for comments and text modes, typically set to 78.
 
-    \item Fill Mode, the mode which should be used to wrap text.
+    \item \textbf{Fill Mode}, the mode which should be used to wrap text. The
+    default is \textbf{B} which causes automatic detection of paragraph
+    layout, defaulting to full justification against the left and right
+    margins
 
-    \item Buffer Modes, the general modes of the buffer.
+    \item \textbf{Use Auto Indentation} toggles automatic indentation on and
+    off, this setting is only present if the buffer type supports a
+    \textbf{indent}(2) scheme. Typically used for files such as \textbf{lex}(9)
+    and \textbf{yacc}(9) which use a special syntax combination with C.
+    
+    \item \textbf{Use Hilighting} toggles hilighting on and off, this setting
+    is only present if the buffer type supports a \textbf{hilight}(2) scheme.
+    
+    \item Buffer Modes, the general modes of the buffer. Refer to
+    \textbf{Operating Modes} for more information in the main documentation.
+    
+    A notable mode switch here is \textbf{tab}(2m) which changes the behavior
+    of the \texttt{TAB} key, when set tabs are simulated with the insertion of
+    spaces, when disabled literal tab characters are used.
 
   \end{itemize}
-  
+
   \textbf{Note:} the \textit{indentation} and \textit{tab width} are
   temporarily controlled for the buffer only. This is useful when dealing with
   code from a different source where the \textit{indentation} and \textit{Tab
   width} may be aligned to match the original authoring, the command
   \textbf{M-x tabs-to-spaces} may be used to expand the tabs back to spaces to
-  make the file editor portable. 
+  make the file editor portable.
 
-\subsection{Major Modes}    
-  
+\subsection{Major Modes}
+
   The \textbf{buffer-setup} effects local changes on the buffer, persistent
   changes to the buffer mode which are applied to all buffers of the same type
   are defined using \textbf{major-mode-setup}. The command presents a dialog
   that permits the attributes of the file type to be changed - this is known
-  as the \textit{Major Mode}. 
+  as the \textit{Major Mode}.
 
-  \textbf{esc-x major-mode-setup} $\dots$ \textit{OR}\newline
-  \textbf{Tools$\rightarrow$Major Mode Setup}
+  \textbf{esc-x major-mode-setup} $\dots$ \textit{OR}
+  \textbf{Menu$\rightarrow$Tools$\rightarrow$Major Mode Setup}
 
   This is similar to the \textbf{buffer-setup} but applies to all subsequent
   buffers that are loaded of the given type.
@@ -995,34 +1623,145 @@ c:> build}
     \label{fig:majormodesetup}
   \end{center}
 \end{figure}
-  
+
   The settings for the Major Mode, Figure~\ref{fig:majormodesetup}, are saved
   in the user session file (\textbf{\textit{user}.esf}) and are retained
   through sessions. The major mode setup dialog is tailored to a specific mjor
   mode type i.e. the Major Mode Setup for the LaTeX programming language
-  includes specific LaTeX options. 
-  
-  The following notable fields exist in the Major Mode Setup dialog:
-  
+  includes specific LaTeX options.
+
+  The contents of the dialog change, depending on the features the current
+  buffers' file type supports. These features are implemented and installed
+  within the buffers' file hook. The following controls are always present at
+  the bottom of the Major Mode Setup dialog:
+
   \begin{itemize}
+
+    \item \textbf{Tools} opens the \textbf{major-mode-tools-setup}(3) dialog
+    for the current buffers file type.
+
+    \item \textbf{Save} saves the changes made to the configuration back to
+    the users registry file, i.e. '\textit{<Log-Name>}\texttt{.erf}' but does
+    not re-initialize the current buffer. No changes made will affect the
+    current buffer unless the \textbf{Apply} button is pressed. Buffers of the
+    same type created after the save may inherrit some of the changes.
+
+    \item \textbf{Apply} makes the current buffer reflect the changes made,
+    dismissing the \textbf{major-mode-setup} dialog. This also performs the
+    aforementioned '\textbf{Save}' operation. Some changes such as dialog
+    creation changes, will only take effect when MicroEmacs is restarted.
+
+    \item \textbf{Cancel} quits \textbf{major-mode-setup}, if changes where
+    not \textbf{Save}'d or \textbf{Apply}'d they will be lost.
+
+    \item The following configurable features which may be available:
     
-    \item \textit{Miscellaneous} which are Major mode specific.
-     
-    \item Indent Width, the indentation width for the buffer, the default is 4
-    (controlled by the variable \textit{\$buffer-indent-width}).
+    \begin{itemize}
 
-    \item Tab Width, the width of a rendered \texttt{TAB} character, the
-    default is 8 characters.
+      \item \textbf{Create Help Page} enables or disables the creation of a
+      help page dialog for the tools available for the current file type.
+      
+      \item \textbf{Create Tools Menu} enables or disables the creation of a
+      file type specific sub menu located within the main menu's
+      \textbf{Tools} sub-menu.
 
-    \item Fill Column, the right-hand column where text should be wrapped,
-    used for comments and text modes.
+      \item \textbf{Use Author Mode} for file types which have an automatic
+      formatter/viewer (currently only \texttt{HTML}) enabling this will load
+      the file enabling the source code to be viewed and edited. When disabled
+      files of this type will be automatically processed giving a more
+      readable 'formatted' representation.
 
-    \item Fill Mode, the mode which should be used to wrap text.
+      \item \textbf{Insert New Template} when creating a new buffer/file of
+      this type, a default template will be inserted if this is enabled. When
+      disabled the buffer will remain empty.
+
+      \item \textbf{Fence Display} enables or disables the displaying of
+      matching fences for this file type. Note that the way in which the
+      matching fence is displayed is determined by the \textbf{Fence Display}
+      option on the Platform page of \textbf{user-setup}(3); the
+      \textbf{major-mode-setup} option is ignored if this option is set to
+      \textbf{Never Display}.
+
+      \item \textbf{Setup Hilighting} creates and enables the token highlighting
+      \textbf{hilight}(2) for the current file type.
+      
+      \item \textbf{Setup Auto Indent} enables automatic formating (indenting)
+      for the current file type. The indentation rules are either the built in
+      'C' indentation \textbf{indent}(2) or created explicitly using the
+      \textbf{indent}(2) command. When enabled the \textbf{tab}(2m) is still
+      adhered to, but the \textbf{indent}(2m) mode is ignored; when disabled
+      the indent mode can be used.
+
+      \item \textbf{Setup Auto Spell} enables the setting up of
+      \textbf{auto-spell}(3). When enabled the auto-spell key bindings are
+      created and auto-spell is enabled if enabled within the user-setup
+      dialog.
+
+      \item \textbf{Setup Folding} enables the setting up of section folding,
+      when enabled the folding key bindings are created. See
+      \textbf{collapse-current}(3).
+
+      \item \textbf{Add Abbreviations} adds the file type's abbreviation file
+      to the buffer using \textbf{buffer-abbrev-file}(2).
+      
+      \item \textbf{Search Modes: Exact} enables or disables the
+      \textbf{exact}(2m) mode over-riding the setting within the
+      \textbf{user-setup}(3) dialog. If this setting is changed the setting
+      within user-setup will be ignored for the current file type.
+
+      \item \textbf{Search Modes: Magic} enables or disables the
+      \textbf{magic}(2m) mode over-riding the setting within the
+      \textbf{user-setup}(3) dialog. If this setting is changed the setting
+      within user-setup will be ignored for the current file type.
+
+      \item \textbf{Buffer Modes: Auto} enables or disables the
+      \textbf{auto}(2m) mode.
+
+      \item \textbf{Buffer Modes: Backup} enables or disables the
+      \textbf{backup}(2m) mode.
+
+      \item \textbf{Buffer Modes: Indent} enables or disables the
+      \textbf{indent}(2m) mode.
+
+      \item \textbf{Buffer Modes: Justify} enables or disables the
+      \textbf{justify}(2m) mode.
+
+      \item \textbf{Buffer Modes: Tab} enables or disables the
+      \textbf{tab}(2m) mode over-riding the setting within the
+      \textbf{user-setup}(3) dialog. If this setting is changed the setting
+      within user-setup will be ignored for the current file type.
+
+      \item \textbf{Buffer Modes: Time} enables or disables the
+      \textbf{time}(2m) mode.
+
+      \item \textbf{Buffer Modes: Undo} enables or disables the
+      \textbf{undo}(2m) mode over-riding the setting within the
+      \textbf{user-setup}(3) dialog. If this setting is changed the setting
+      within user-setup will be ignored for the current file type.
+
+      \item \textbf{Buffer Modes: Wrap} enables or disables the
+      \textbf{wrap}(2m) mode.
+
+    \end{itemize}
     
+    \item \textbf{Indent Width} the indentation width for the buffer, the
+    default is 4 (controlled by the variable \textit{\$buffer-indent-width}).
+
+    \item \textbf{Tab Width} the width of a rendered \texttt{TAB} character,
+    the default is 8 characters.
+
+    \item \textbf{Fill Column} the right-hand column where text should be
+    wrapped, used for comments and text modes.
+
+    \item \textbf{Fill Mode} the mode which should be used to wrap text.
+
+    \item \textbf{Fold Open} the text pattern to identify an opening fold.
+    This is typically blank and is defined within the File Hook.
+
+    \item \textbf{Fill Close} the text pattern to identify a closing fold.
+    This is typically blank and is defined within the File Hook.
+
   \end{itemize}
-
-  The configuration may be saved permanently using \textbf{Save} and installed
-  into the current session using \textbf{Apply}.
 
 \subsection{MicroEmacs Integration}
 
@@ -1039,10 +1778,13 @@ c:> build}
     window and released then the file(s) is opened in the drop window.
 
     \textbf{UNIX} environments support \textit{Xdnd}. Under X-Windows the
-    MicroEmacs window is not raised following the drop.
+    MicroEmacs window is not raised following the drop. 
 
     \textbf{Microsoft Windows} the MicroEmacs window is raised following
     a drop operation.
+    
+    \textbf{macOS} native window supports drag and drop and the window is
+    raised following a drop operation.
 
     \item Different size bitmaps are provided for the desktop.
 
@@ -1208,6 +1950,12 @@ c:> build}
 
   \CodeInsert{set-variable \%cygwin-path "c:/cygwin"}
 
+\subsubsection{Microsoft Windows and MSYS2}
+
+  MicroEmacs integrates with \textbf{MSYS2}
+  (\href{http://www.msys2.com}{www.msys2.com}) for both building and runtime
+  utilities.
+
 \cleardoublepage
 \section{MicroEmacs Basics}
 
@@ -1235,7 +1983,7 @@ c:> build}
   editing session is restored i.e.
 
   \CodeInsert{me -c }
-  
+
   additional files may be specified with \textbf{-c} if required.
 
 \subsection{MicroEmacs Screen}
@@ -1860,8 +2608,8 @@ c:> build}
 
   The mouse interaction is configured from \textit{User Setup}
 
-  \textbf{esc-x user-setup} $\dots$ \textit{OR}\newline
-  \textbf{Tools$\rightarrow$User Setup}
+  \textbf{esc-x user-setup} $\dots$ \textit{OR}
+  \textbf{Menu$\rightarrow$Tools$\rightarrow$User Setup}
 
   using the \textbf{Mouse} tab. The tab defines the behavior of the mouse,
   including the mouse wheel. The default mouse interaction is summarized in

@@ -123,13 +123,7 @@ endif
 
 ifeq "$(BCOR)" "ne"
 
-ifeq "$(BENC)" "u"
-$(error ERROR: Unicode Utf8 encoding (-eu) is not supported by NanoEmacs)
-endif
-
-BENC = c
-BCOR_CDF = -D_NANOEMACS
-PRGLIBS  = 
+$(error ERROR: NanoEmacs (-ne) is not supported by the native window build, build it for the terminal)
 
 else
 
@@ -159,6 +153,7 @@ ifeq "$(OPENSSLP)" ""
 $(warning WARNING: No OpenSSL support found, https support will be disabled.)
 else
 OPENSSLDEFS = -DMEOPT_OPENSSL=1 -I$(OPENSSLP)/include -D_OPENSSLLNM=libssl$(OPENSSLV).dylib -D_OPENSSLCNM=libcrypto$(OPENSSLV).dylib
+LDLIBS  += -framework Security -framework CoreFoundation
 endif
 BCOR     = me
 BCOR_CDF = -D_SOCKET $(OPENSSLDEFS)

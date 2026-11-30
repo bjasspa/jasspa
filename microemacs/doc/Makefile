@@ -151,7 +151,7 @@ CMD2_150=	$(DOCDIR)m2cmd150.2 $(DOCDIR)m2cmd151.2 $(DOCDIR)m2cmd152.2\
 		$(DOCDIR)m2cmd156.2 $(DOCDIR)m2cmd157.2 $(DOCDIR)m2cmd158.2\
 		$(DOCDIR)m2cmd159.2
 CMD2_160=	$(DOCDIR)m2cmd160.2 $(DOCDIR)m2cmd161.2 $(DOCDIR)m2cmd162.2\
-		$(DOCDIR)m2cmd163.2 $(DOCDIR)m2cmd164.2
+		$(DOCDIR)m2cmd163.2 $(DOCDIR)m2cmd164.2 $(DOCDIR)m2cmd165.2
 #
 CMD2_200=	$(DOCDIR)m2cmd200.2 $(DOCDIR)m2cmd201.2 $(DOCDIR)m2cmd202.2\
 		$(DOCDIR)m2cmd203.2 $(DOCDIR)m2cmd204.2
@@ -305,8 +305,7 @@ VAR5_060=	$(DOCDIR)m5var060.5 $(DOCDIR)m5var061.5 $(DOCDIR)m5var062.5\
 		$(DOCDIR)m5var069.5
 VAR5_070=	$(DOCDIR)m5var070.5 $(DOCDIR)m5var071.5 $(DOCDIR)m5var072.5\
 		$(DOCDIR)m5var073.5 $(DOCDIR)m5var074.5 $(DOCDIR)m5var075.5\
-		$(DOCDIR)m5var076.5 $(DOCDIR)m5var077.5 $(DOCDIR)m5var078.5\
-		$(DOCDIR)m5var079.5
+		$(DOCDIR)m5var076.5 $(DOCDIR)m5var077.5 $(DOCDIR)m5var078.5
 VAR5_080=	$(DOCDIR)m5var080.5 $(DOCDIR)m5var081.5 $(DOCDIR)m5var082.5\
 		$(DOCDIR)m5var083.5 $(DOCDIR)m5var084.5 $(DOCDIR)m5var085.5\
 		$(DOCDIR)m5var086.5 $(DOCDIR)m5var087.5 $(DOCDIR)m5var088.5\
@@ -512,6 +511,7 @@ clean::
 	$(RMDIR) htm
 	$(RM) $(MEHTMZIP)
 	$(RM) me.hhp
+	$(RM) jasspa-mehtm-[0-9]*.zip
 # Tar 8.4 HTML (.html) archive
 $(MEHTMLTGZ): me.hts
 	$(RMDIR) html
@@ -525,6 +525,7 @@ $(MEHTMLTGZ): me.hts
 clean::
 	$(RMDIR) html
 	$(RM) $(MEHTMLTGZ)
+	$(RM) jasspa-mehtml-[0-9]*.tar.gz
 # Github pages docs (.html) dir
 web_pages/me/index.html: me.hts
 	$(RMDIR) web_pages

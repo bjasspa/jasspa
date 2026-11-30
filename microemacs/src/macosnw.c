@@ -1072,9 +1072,9 @@ TTinitMouse(meInt nCfg)
 /*
  * waitForEvent - block until something interesting happens.
  *
- * mode 0 - return on key, timer expiry, resize, quit, or ipipe data
- * mode 1 - same as 0, explicit ipipe-event return
- * mode 2 - return only on non-key events (timer, resize, quit, ipipe data)
+ * mode 0 - return on key, timer expiry, resize, focus, quit or frame close
+ * mode 1 - return on key, timer expiry or ipipe data (TTsleep)
+ * mode 2 - return on timer expiry or ipipe data (TTsleep)
  *
  * Uses select() so that ipipe file descriptors are watched alongside the
  * self-pipe wake channel.  SIGALRM wakes select() via wakeSelect().
@@ -1097,7 +1097,10 @@ waitForEvent(int mode)
 #if MEOPT_SOCKET
             isTimerExpired(SOCKET_TIMER_ID) ||
 #endif
-            (sgarbf == meTRUE) || gResizePending || gQuitPending || gFocusChange || gDeleteFrameView != NULL)
+            (sgarbf == meTRUE))
+            return;
+        /* only TTwaitForChar handles these, a TTsleep would spin until it ends */
+        if((mode == 0) && (gResizePending || gQuitPending || gFocusChange || (gDeleteFrameView != NULL)))
             return;
 
         if ((mode & 2) == 0 && TTahead())
@@ -1113,7 +1116,7 @@ waitForEvent(int mode)
             while(ip)
             {
                 meIPipe *next = ip->next;
-                if(ip->pid < 0)
+                if((ip->pid < 0) && !meIPipeIsUrl(ip))
                 {
                     ipipeRead(ip);
                     ipipeEvent = 1;
@@ -1133,6 +1136,10 @@ waitForEvent(int mode)
         /* ---- Build fd_set: self-pipe + active ipipe read fds ---- */
         {
             fd_set rset;
+#if MEOPT_IPIPES && MEOPT_SOCKET
+            fd_set wset;
+            int urlPoll=0;
+#endif
             struct timeval tv;
             int maxfd = gWakePipe[0];
             int rc;
@@ -1145,7 +1152,7 @@ waitForEvent(int mode)
                 meIPipe *ip = ipipes;
                 while(ip)
                 {
-                    if(ip->pid >= 0)
+                    if((ip->pid >= 0) && !meIPipeIsUrl(ip))
                     {
                         FD_SET(ip->rfd, &rset);
                         if(ip->rfd > maxfd)
@@ -1158,11 +1165,24 @@ waitForEvent(int mode)
 
             tv.tv_sec  = 0;
             tv.tv_usec = (long)ME_MAX_WAIT_MS * 1000L;
+#if MEOPT_IPIPES && MEOPT_SOCKET
+            /* ipipe-find-file loads wait to read or write, one with data ready is polled */
+            FD_ZERO(&wset);
+            maxfd = ffUrlIpipeFdSet(&rset,&wset,maxfd,&urlPoll);
+            if(urlPoll)
+                tv.tv_usec = 0;
+            rc = select(maxfd + 1, &rset, &wset, NULL, &tv);
+#else
             rc = select(maxfd + 1, &rset, NULL, NULL, &tv);
+#endif
 
             drainWakePipe();
             drainQueue();
 
+#if MEOPT_IPIPES && MEOPT_SOCKET
+            if((rc >= 0) && ffUrlIpipeService(&rset,&wset) && mode)
+                return;
+#endif
 #if MEOPT_IPIPES
             if (rc > 0)
             {
@@ -1171,7 +1191,9 @@ waitForEvent(int mode)
                 while(ip)
                 {
                     meIPipe *next = ip->next;
-                    if(ip->pid < 0 || FD_ISSET(ip->rfd, &rset))
+                    if(meIPipeIsUrl(ip))
+                        ;
+                    else if(ip->pid < 0 || FD_ISSET(ip->rfd, &rset))
                     {
                         ipipeRead(ip);
                         ipipeEvent = 1;
@@ -1248,7 +1270,10 @@ TTwaitForChar(void)
             savcle = clexec;
             clexec = meFALSE;
             if(!exitEmacs(1, 3))
+            {
                 sgarbf = meTRUE;
+                meNativeQuitCancelled();
+            }
             clexec = savcle;
         }
         /* Handle a pending window resize */
@@ -1821,6 +1846,7 @@ TTopenClientServer(void)
         }
         meModeCopy(globMode,sglobMode);
         bp->intFlag |= BIFNODEL;
+        memset(ipipe,0,sizeof(meIPipe));
         ipipe->next = ipipes;
         ipipe->pid = 0;
         ipipe->rfd = meCSSock;
@@ -1860,7 +1886,7 @@ TTkillClientServer(void)
         ipipe = ipipes;
         while(ipipe != NULL)
         {
-            if(ipipe->pid == 0)
+            if((ipipe->pid == 0) && !meIPipeIsUrl(ipipe))
                 break;
             ipipe = ipipe->next;
         }

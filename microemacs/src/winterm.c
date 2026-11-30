@@ -207,6 +207,9 @@ CellMetrics eCellMetrics;               /* Cell metrics */
 RECT   ttRect;                          /* Area of screen to update */
 static int ttshowState;                 /* Show state of the window */
 static HBRUSH ttBrush = NULL;           /* Current background brush */
+static HDC ttStripDC=NULL;              /* Memory DC a frame row is drawn in */
+static HBITMAP ttStripBmp=NULL;         /* Its bitmap, ttStripW x ttStripH */
+static int ttStripW=0, ttStripH=0;
 #endif /* _ME_WINDOW */
 
 #if MEOPT_CLIENTSERVER
@@ -520,6 +523,7 @@ TTopenClientServer(void)
         }
         meModeCopy(globMode,sglobMode);
         bp->intFlag |= BIFNODEL;
+        memset(ipipe,0,sizeof(meIPipe));
         ipipe->next = ipipes;
         ipipe->pid = 0;
         ipipe->rfd = serverHandle;
@@ -594,7 +598,7 @@ TTkillClientServer(void)
         ipipe = ipipes;
         while(ipipe != NULL)
         {
-            if(ipipe->pid == 0)
+            if((ipipe->pid == 0) && !meIPipeIsUrl(ipipe))
                 break;
             ipipe = ipipe->next;
         }
@@ -1144,6 +1148,7 @@ meGetConsoleMessage(MSG *msg, int mode)
 /* WinSpecialChar; Draw a special character to the screen. x is the lefthand
  * edge of the character, y is the top of the character. The background is
  * assumed to be filled. A foreground pen is expected to be selected. */
+#define WIN_SHADE_MAX 64
 static void
 WinSpecialChar(HDC hdc, CharMetrics *cm, int x, int y, meUByte cc, COLORREF fcol)
 {
@@ -1422,20 +1427,50 @@ WinSpecialChar(HDC hdc, CharMetrics *cm, int x, int y, meUByte cc, COLORREF fcol
         break;
         
     case 0x1b:          /* Scroll box - vertical */
-        for(ii = (y+1) & ~1; ii < y + cm->sizeY; ii += 2)
+        /* a line on every other pixel row, in one call as a GDI call costs more than its drawing */
         {
-            MoveToEx (hdc, x, ii, NULL);
-            LineTo(hdc, x + cm->sizeX, ii);
+            POINT pl[2*WIN_SHADE_MAX];
+            DWORD pc[WIN_SHADE_MAX];
+            int nn=0;
+            for(ii = (y+1) & ~1; ii < y + cm->sizeY; ii += 2)
+            {
+                pl[2*nn].x = x;
+                pl[2*nn+1].x = x + cm->sizeX;
+                pl[2*nn].y = pl[2*nn+1].y = ii;
+                pc[nn] = 2;
+                if(++nn == WIN_SHADE_MAX)
+                {
+                    PolyPolyline(hdc,pl,pc,nn);
+                    nn = 0;
+                }
+            }
+            if(nn)
+                PolyPolyline(hdc,pl,pc,nn);
         }
         break;
         
         /* 0x1c is difficult to use as its the meCHAR_LEADER char - only use if value not used in variables such as $window-chars */ 
         
     case 0x1d:          /* Scroll box - horizontal */
-        for(ii = (x+1) & ~1; ii < x + cm->sizeX; ii += 2)
+        /* a line on every other pixel column, in one call */
         {
-            MoveToEx(hdc, ii, y, NULL);
-            LineTo(hdc, ii, y + cm->sizeY + 1);
+            POINT pl[2*WIN_SHADE_MAX];
+            DWORD pc[WIN_SHADE_MAX];
+            int nn=0;
+            for(ii = (x+1) & ~1; ii < x + cm->sizeX; ii += 2)
+            {
+                pl[2*nn].y = y;
+                pl[2*nn+1].y = y + cm->sizeY + 1;
+                pl[2*nn].x = pl[2*nn+1].x = ii;
+                pc[nn] = 2;
+                if(++nn == WIN_SHADE_MAX)
+                {
+                    PolyPolyline(hdc,pl,pc,nn);
+                    nn = 0;
+                }
+            }
+            if(nn)
+                PolyPolyline(hdc,pl,pc,nn);
         }
         break;
         
@@ -2197,6 +2232,34 @@ WinLoadFont(int font)
     }
 }
 
+/* WinStripDC; Returns the memory DC a frame row is drawn in, at least width by height, NULL if it
+ * cannot be made. A row is drawn there and copied to the window in one BitBlt: a GDI call drawing
+ * to a window costs many times one drawing to memory, and a row is a fraction of a whole window
+ * buffer's memory */
+static HDC
+WinStripDC(HDC hdc, int width, int height)
+{
+    HBITMAP bmp;
+    
+    if((ttStripDC != NULL) && (width <= ttStripW) && (height == ttStripH))
+        return ttStripDC;
+    if((ttStripDC == NULL) && ((ttStripDC = CreateCompatibleDC(hdc)) == NULL))
+        return NULL;
+    if(width < ttStripW)
+        width = ttStripW;
+    if((bmp = CreateCompatibleBitmap(hdc,width,height)) == NULL)
+        return NULL;
+    SelectObject(ttStripDC,bmp);
+    if(ttStripBmp != NULL)
+        DeleteObject(ttStripBmp);
+    ttStripBmp = bmp;
+    ttStripW = width;
+    ttStripH = height;
+    SetMapMode(ttStripDC,MM_TEXT);
+    SetMapperFlags(ttStripDC,1);
+    return ttStripDC;
+}
+
 /*
  * WinPaint Paint to the screen the updated region of text from the virtual
  * screen store. Note that we are only painting the regions of the screen that
@@ -2219,6 +2282,8 @@ static void
 meFrameDraw(meFrame *frame)
 {
     PAINTSTRUCT ps;                     /* Paint structure */
+    HDC winDC;                          /* The window's DC, ps.hdc is the row strip */
+    int stripRight;                     /* Right edge of the row's strip to copy */
     RECT rline;                         /* Rectangle of line */
     int col;                            /* Current column position */
     meStyle schm;                       /* Current style */
@@ -2261,10 +2326,25 @@ meFrameDraw(meFrame *frame)
         return;
     }
     
+    /* each row is drawn in a memory strip and copied to the window, else drawn to the window */
+    winDC = ps.hdc;
+    {
+        RECT cr;
+        GetClientRect(meFrameDataGetWinHandle(fd),&cr);
+        if(cr.right < eCellMetrics.cellColPos[frame->width])
+            cr.right = eCellMetrics.cellColPos[frame->width];
+        if((ps.hdc = WinStripDC(winDC,cr.right,eCellMetrics.cell.sizeY)) == NULL)
+            ps.hdc = winDC;
+    }
     if(eCellMetrics.pInfo.hPal != NULL)
     {
         SelectPalette(ps.hdc, eCellMetrics.pInfo.hPal, meFALSE);
         RealizePalette(ps.hdc);
+        if(ps.hdc != winDC)
+        {
+            SelectPalette(winDC, eCellMetrics.pInfo.hPal, meFALSE);
+            RealizePalette(winDC);
+        }
     }
     
     /* Initialise some variables now. */
@@ -2345,10 +2425,13 @@ meFrameDraw(meFrame *frame)
             col++;
 #endif
 
-        /* Set up the drawing borders. */
+        /* Set up the drawing borders, the strip's origin at the row */
+        if(ps.hdc != winDC)
+            SetViewportOrgEx(ps.hdc,0,-eCellMetrics.cellRowPos[srow],NULL);
         rline.top    = eCellMetrics.cellRowPos[srow];
         rline.bottom = eCellMetrics.cellRowPos[srow+1];
         rline.right  = eCellMetrics.cellColPos[col];
+        stripRight = rline.right;
         
         /* Set up text start position */
         clientRow = eCellMetrics.cellRowPos[srow];
@@ -2616,9 +2699,12 @@ meFrameDraw(meFrame *frame)
             
             rline.right = rline.left;
         }
+        if(ps.hdc != winDC)
+            BitBlt(winDC,rline.left,rline.top,stripRight-rline.left,rline.bottom-rline.top,
+                   ps.hdc,rline.left,rline.top,SRCCOPY);
     }
     if(drawCursor)
-        meFrameDrawCursor(frame,ps.hdc);
+        meFrameDrawCursor(frame,winDC);
     
     meFrameDataGetWinPaintAll(fd) = 0;
     
@@ -2632,6 +2718,13 @@ meFrameDraw(meFrame *frame)
     if(bbrush)
         DeleteObject(bbrush);
     
+    if(ps.hdc != winDC)
+    {
+        /* the strip is kept, so frees the font else it cannot be deleted on a font change */
+        SetViewportOrgEx(ps.hdc,0,0,NULL);
+        SelectObject(ps.hdc,GetStockObject(SYSTEM_FONT));
+        ps.hdc = winDC;
+    }
     EndPaint(meFrameDataGetWinHandle(fd),&ps);
 }
 
@@ -5382,6 +5475,71 @@ TTcolour(int fcol, int bcol)
         ttbcol = meBColorCheck(bcol);
 }
 
+#if MEOPT_IPIPES && (defined _WINSOCK2)
+static WSAEVENT urlEvent=WSA_INVALID_EVENT;
+
+/* Points the event select of each ipipe-find-file load's socket at urlEvent, then steps the loads ready now. Selecting after
+ * registering misses nothing: what was ready before is seen by the select, what follows sets urlEvent. Returns -1 if no load
+ * waits, 1 if one was stepped or has data ready so the wait must only poll, else 0 */
+static int
+meUrlIpipePoll(void)
+{
+    struct sockaddr_in sa;
+    struct timeval tv;
+    fd_set rfds, wfds, efds;
+    int poll=0, ret=0, ll;
+    long events;
+    u_int ii;
+
+    FD_ZERO(&rfds);
+    FD_ZERO(&wfds);
+    ffUrlIpipeFdSet(&rfds,&wfds,0,&poll);
+    if((rfds.fd_count == 0) && (wfds.fd_count == 0))
+    {
+        if(!poll)
+            return -1;
+    }
+    else
+    {
+        if((urlEvent != WSA_INVALID_EVENT) || ((urlEvent = WSACreateEvent()) != WSA_INVALID_EVENT))
+        {
+            WSAResetEvent(urlEvent);
+            /* event select is edge triggered but registering records what is already true, so this acts as a select */
+            for(ii=0 ; ii<rfds.fd_count ; ii++)
+                WSAEventSelect(rfds.fd_array[ii],urlEvent,FD_READ|FD_CLOSE);
+            for(ii=0 ; ii<wfds.fd_count ; ii++)
+            {
+                /* FD_CONNECT is recorded again for a connected socket, it would spin while the send buffer is full */
+                events = FD_WRITE|FD_CLOSE;
+                ll = sizeof(sa);
+                if(getpeername(wfds.fd_array[ii],(struct sockaddr *) &sa,&ll) != 0)
+                    events |= FD_CONNECT;
+                WSAEventSelect(wfds.fd_array[ii],urlEvent,events);
+            }
+        }
+        else
+            /* nothing to wait on */
+            poll = 1;
+        /* a failed connect is only reported in the except set */
+        efds = wfds;
+        tv.tv_sec = tv.tv_usec = 0;
+        if((ret = select(0,&rfds,&wfds,&efds,&tv)) > 0)
+        {
+            for(ii=0 ; ii<efds.fd_count ; ii++)
+                FD_SET(efds.fd_array[ii],&wfds);
+        }
+        else
+        {
+            FD_ZERO(&rfds);
+            FD_ZERO(&wfds);
+        }
+    }
+    if(((ret > 0) || poll) && (ffUrlIpipeService(&rfds,&wfds) > 0))
+        return 1;
+    return (poll) ? 1:0;
+}
+#endif
+
 /*
  * meGetMessage
  * Get a new message from the windows message queue. Handle
@@ -5414,6 +5572,9 @@ meGetMessage(MSG *msg, int mode)
         static HANDLE *hTable;
         static int hTableSize=0;
         int ii, jj;
+#if MEOPT_IPIPES && (defined _WINSOCK2)
+        int urlWait;
+#endif
 #if MEOPT_IPIPES
         meIPipe *ipipe, *pp;
         ii = noIpipes;
@@ -5448,6 +5609,9 @@ meGetMessage(MSG *msg, int mode)
             {
                 DWORD doRead;
                 pp = ipipe->next;
+                if(meIPipeIsUrl(ipipe))
+                    ;
+                else
 #if MEOPT_CLIENTSERVER
                 if(ipipe->pid == 0)
                 {
@@ -5501,8 +5665,17 @@ meGetMessage(MSG *msg, int mode)
                 ipipe = pp;
             }
 #endif
+#if MEOPT_IPIPES && (defined _WINSOCK2)
+            if((urlWait = meUrlIpipePoll()) > 0)
+                jj = 1;
+#endif
             if(mode && jj)
+            {
+                /* the caller looks at msg */
+                msg->hwnd = meHWndNull;
+                msg->message = WM_NULL;
                 return meFALSE;
+            }
             
             /* Now simply loop through creating a wait object list of all remaining
              * processes & console.
@@ -5524,6 +5697,9 @@ meGetMessage(MSG *msg, int mode)
             ipipe = ipipes;
             while(ipipe != NULL)
             {
+                if(meIPipeIsUrl(ipipe))
+                    ;
+                else
 #if MEOPT_CLIENTSERVER
                 if(ipipe->pid > 0)
 #endif
@@ -5536,8 +5712,17 @@ meGetMessage(MSG *msg, int mode)
                 ipipe = ipipe->next;
             }
 #endif
+#if MEOPT_IPIPES && (defined _WINSOCK2)
+            if((urlWait >= 0) && (urlEvent != WSA_INVALID_EVENT))
+                hTable[ii++] = urlEvent;
+            /* Wait for either user, process or load activity, only polling while a load has more to do */
+            if((jj = MsgWaitForMultipleObjects(ii,hTable,meFALSE,(urlWait > 0) ? 0:INFINITE,QS_ALLINPUT)) == WAIT_TIMEOUT)
+                continue;
+            jj -= WAIT_OBJECT_0;
+#else
             /* Wait for either user or process activity */
             jj = MsgWaitForMultipleObjects(ii,hTable,meFALSE,INFINITE,QS_ALLINPUT) - WAIT_OBJECT_0;
+#endif
 #ifdef _ME_CONSOLE
 #ifdef _ME_WINDOW
             if(meSystemCfg & meSYSTEM_CONSOLE)

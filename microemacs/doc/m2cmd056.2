@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m2cmd056.2,v 2.11 2026/05/11 11:05:14 jon Exp $
+.Id $Id: m2cmd056.2,v 2.11 2026/11/28 18:29:23 jon Exp $
 .Im MicroEmacs command|file
 .ds C0 "(\fB\*(cX\*cf\fR)\ \&
 .so me.tni
@@ -119,10 +119,6 @@ mandatory, the rest can usually be omitted. e.g.:
 .CS
 find-file "http://www.jasspa.com/index.html"
 .CE
-See help page on
-.Ht %http-proxy-addr 5
-for information on HTTP proxy server support.
-.PP
 The progress of the HTTP transfer, and the HTTP commands  issued, may be viewed
 in the \fC*http-console*\fR  buffer. This is popped up depending on the setting
 of the
@@ -213,7 +209,6 @@ to an appropriate size.
 .Ht $rcs-file 5 ,
 .Ht %ftp-flags 5 ,
 .Ht %http-flags 5 ,
-.Ht %http-proxy-addr 5 ,
 .Ht %sock-send-timeout 5 .
 .ad
 .rm C0
