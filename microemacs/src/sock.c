@@ -1776,7 +1776,8 @@ meSockConnectExpire(int all)
     pp = &meSockPool;
     while((cn = *pp) != NULL)
     {
-        if(all || (cn->expire <= now))
+        /* as the timer can go off up to TIMER_MIN early */
+        if(all || (cn->expire <= now+TIMER_MIN))
         {
             *pp = cn->next;
             meSockConnectFree(cn,(all) ? ", exit":", idle timeout");

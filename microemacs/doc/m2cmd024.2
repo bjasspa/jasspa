@@ -82,6 +82,9 @@ minimum timer period to 10 milliseconds.
 constraints, the resultant  callback  intervals may be of a slightly different
 duration than requested.
 .PP
+In the \s-1macOS\s0 native app a callback may be delayed by several seconds
+while the app is not visible, due to App Nap.
+.PP
 When a callback macro is executed, the key given by
 .Ht @cck 4
 is "\fCcallback\fR. If the current buffer has a

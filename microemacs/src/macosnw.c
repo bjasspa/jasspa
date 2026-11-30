@@ -244,12 +244,31 @@ meNativeMarkDirty(int row, int startCol, int endCol)
  * itself, mark any expired timers, and reschedule the itimer.  Then we
  * signal the condvar so blockUntilEvent() wakes up immediately.
  * ====================================================================== */
+static pthread_t gEngineThread;
+static volatile int gEngineThreadSet = 0;
+
+/* SIGALRM and SIGCHLD go to any thread not blocking them but meSigHold only blocks them in the engine
+ * thread, so a handler run in another thread would race with the engine, it is passed on to the engine
+ * where it waits while held. Returns 1 if passed on */
+int
+meNativeSignalForward(int sig)
+{
+    if(gEngineThreadSet && !pthread_equal(pthread_self(),gEngineThread))
+    {
+        pthread_kill(gEngineThread,sig);
+        return 1;
+    }
+    return 0;
+}
+
 void
 sigAlarm(SIGNAL_PROTOTYPE)
 {
 #if !((defined _POSIX_SIGNALS) || (defined _BSD_SIGNALS))
     signal(SIGALRM, sigAlarm);
 #endif
+    if(meNativeSignalForward(SIGALRM))
+        return;
     timerCheck(0);
     wakeSelect();
 }
@@ -1035,6 +1054,8 @@ TTgetClipboard(int flag)
 void
 meStartEngine(int argc, char **argv)
 {
+    gEngineThread = pthread_self();
+    gEngineThreadSet = 1;
     meMain(argc, argv);
 }
 

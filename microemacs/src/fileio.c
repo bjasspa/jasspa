@@ -3823,9 +3823,10 @@ ffUrlIpipeNextDue(meUInt pass, fd_set *rfds, fd_set *wfds, int timer, meTime now
         }
         else
         {
-            if((ld->state == meURLST_REQUEST) && ((dl = meSockHttpDeadline(ld->req)) != 0) && (now >= dl))
+            /* the timer can go off up to TIMER_MIN early, a time due within it is due or the timer is set again at once */
+            if((ld->state == meURLST_REQUEST) && ((dl = meSockHttpDeadline(ld->req)) != 0) && (now+TIMER_MIN >= dl))
                 how = (meSockReady(&ld->io,ld->want)) ? meURL_READY:meURL_TIMEOUT;
-            else if((ld->flush != 0) && (now >= ld->flush))
+            else if((ld->flush != 0) && (now+TIMER_MIN >= ld->flush))
                 how = meURL_FLUSH;
         }
         if(how >= 0)

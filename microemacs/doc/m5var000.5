@@ -53,6 +53,9 @@ are written to the system's temporary  directory. This avoids potentially slow
 auto-saves. This can however lead to recovery problems as the buffer name must
 be used to avoid  auto-saving  conflict  with other buffers with the same base
 file name but different paths.
+.PP
+In the \s-1macOS\s0 native app an auto-save may be delayed by several seconds
+while the app is not visible, due to App Nap.
 .SH "SEE ALSO"
 .na
 .Ht autosv 2m ,
