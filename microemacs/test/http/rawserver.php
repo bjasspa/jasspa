@@ -20,6 +20,7 @@
 //   /echo        the request, header and body, exactly as received
 //   /longrel?len= a redirect to a relative Location of len x's (2040)
 //   /bytes?n=    n bytes (5000) of every value, chunked in chunk byte pieces (1000) written delay ms apart (0)
+//   /setcookie?c= a Set-Cookie header for each |-separated value of c, the body is the Cookie header received
 // Each request is logged to stdout.
 
 $port = (int) ($argv[1] ?? 8080);
@@ -38,9 +39,9 @@ function lines($n)
     return $s."END $n lines\n";
 }
 
-function head($status,$extra='')
+function head($status,$extra='',$type='text/plain')
 {
-    return "HTTP/1.1 $status\r\nContent-Type: text/plain\r\n$extra\r\n";
+    return "HTTP/1.1 $status\r\nContent-Type: $type\r\n$extra\r\n";
 }
 
 function chunks($body,$size,$fmt="%x")
@@ -138,11 +139,19 @@ function respond($s,$target,$nreq,$blen,$req)
     case '/echo':
         put($s,head('200 OK',"Content-Length: ".strlen($req)."\r\n$ka").$req);
         return true;
+    case '/setcookie':
+        $h = '';
+        foreach(explode('|',$q['c'] ?? '') as $c)
+            if($c !== '')
+                $h .= "Set-Cookie: $c\r\n";
+        $b = "received: ".(preg_match('/^cookie:\s*(.*)$/mi',$req,$m) ? trim($m[1]):'(none)')."\n";
+        put($s,head('200 OK',$h."Content-Length: ".strlen($b)."\r\n$ka").$b);
+        return true;
     case '/bytes':
         $b = '';
         for($i = 0, $l = max(0,(int) ($q['n'] ?? 5000)); $i < $l; $i++)
             $b .= chr((($i*37)+($i >> 8)) & 255);
-        put($s,head('200 OK',"Content-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\n$ka"));
+        put($s,head('200 OK',"Transfer-Encoding: chunked\r\n$ka",'application/octet-stream'));
         $d = max(0,(int) ($q['delay'] ?? 0))*1000;
         foreach(str_split($b,max(1,(int) ($q['chunk'] ?? 1000))) as $c)
         {

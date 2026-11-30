@@ -2221,10 +2221,15 @@ meSockHttpHeaderLine(meIo *io, meSockHttpReq *req, meUByte *ln)
             ss = ln+11;
             while(((cc=*ss) == ' ') || (cc == '\t'))
                 ss++;
-            if((cc != '\0') && (cc != '=') && ((vv = (meUByte *) strchr((char *) ss,'=')) != NULL) && ((ee = (meUByte *) strchr((char *) vv,';')) != NULL))
+            if((cc != '\0') && (cc != '=') && ((vv = (meUByte *) strchr((char *) ss,'=')) != NULL))
             {
-                vv++;
+                /* the value runs to the attributes or the end of the line, less trailing white space */
+                if((ee = (meUByte *) strchr((char *) vv,';')) == NULL)
+                    ee = vv + strlen((char *) vv);
+                while((ee > vv+1) && ((ee[-1] == ' ') || (ee[-1] == '\t')))
+                    ee--;
                 *ee = '\0';
+                vv++;
                 if((req->rcookie->value != NULL) && (req->rcookie->value[0] != '\0'))
                 {
                     ll = (meInt) (vv - ss);
@@ -2294,7 +2299,10 @@ meSockHttpHeaderLine(meIo *io, meSockHttpReq *req, meUByte *ln)
                         free(ov);
                 }
                 else if(de == NULL)
-                    req->rcookie->value[0] = '\0';
+                {
+                    if(req->rcookie->value != NULL)
+                        req->rcookie->value[0] = '\0';
+                }
                 else if(de != req->rcookie->value)
                 {
                     dd = req->rcookie->value;

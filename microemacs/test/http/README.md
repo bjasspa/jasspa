@@ -103,7 +103,7 @@ lines.
 | Extra header | `echo.php`, `%http-header` `X-Me-Test: 1` | `header X-Me-Test: 1` |
 | Basic auth | `http://me:secret@localhost/metest/echo.php` | `header Authorization: Basic bWU6c2VjcmV0` |
 | Close option | `echo.php`, `%http-flags` containing `C` | `header Connection: close`, console: Closing |
-| Cookies | `cookie.php` twice, `%http-cookies` set to `""` first | second load receives `count=1`, `%http-cookies` holds `count=2` |
+| Cookies | `cookie.php` twice, `%http-cookies` set to `""` first | second load receives `count=1; plain=1`, `%http-cookies` holds `count=2; plain=2` |
 | Upload loop | `echo.php` with `upload-100k.bin`, repeated 200 times, as a post file and as a form | all succeed, Apache closes after 100 requests per connection (`MaxKeepAliveRequests`) and ME opens a new one |
 
 ## Raw server
@@ -135,6 +135,7 @@ every connection. Paths take `n`, a line count (20), the lines are as `lines.php
 | Recv timeout | `/hold?s=5`, `%sock-recv-timeout` 2 | fails after 2s, "Timed out waiting to read" |
 | Ready while busy | `ipipe-find-file` of `/hold?s=1` then a 2.7s `find-file`, `%sock-send-timeout` 2 | `hold page ok`, the late timer finds the connect done |
 | Bytes | `/bytes?n=5000&chunk=7&delay=2`, in `binary` or `rbin` mode | 5000 bytes of every value, chunked 7 bytes at a time 2ms apart |
+| Cookie merge | `/setcookie?c=a%3D1\|b%3D2`, then further values, `%http-cookies` set to `""` first | each cookie added, replaced or deleted (empty value) in `%http-cookies`, the page shows the `Cookie` header sent |
 
 ## Apache config
 
@@ -180,9 +181,3 @@ first of them in a session decides what is remembered.
 | Server max requests | `http://localhost:8081/metest/small.php` 5 times, each within 0.5s of the last | console: New, Reusing 3 times then Closing (Apache sends `Connection: close` on the fourth), New |
 | Short idle timeout | `http://localhost:8081/metest/small.php`, wait 1s | console: Pooling with idle timeout 0.500s, then Closing |
 
-## Known
-
-- `cookie.php` also sets `plain=<n>` without attributes, ME ignores a `Set-Cookie` value not
-  followed by `;`, so `plain` never appears.
-- With `%http-post-file`, the code tests `%http-header` for `Content-Type:` (case sensitive),
-  the documentation says `Content-type:`.

@@ -266,8 +266,8 @@ define-macro httest-apache
   set-variable %http-flags "c"
   set-variable %http-cookies ""
   httest-run "cookie first" &cat #l9 "cookie.php" "received: (none)" "200" "" "" "" "" ""
-  httest-run "cookie second" &cat #l9 "cookie.php" "received: count=1" "200" "" "" "" "" ""
-  httest-check "cookie variable" &seq %http-cookies "count=2" &cat "%http-cookies is " %http-cookies
+  httest-run "cookie second" &cat #l9 "cookie.php" "received: count=1; plain=1" "200" "" "" "" "" ""
+  httest-check "cookie variable" &seq %http-cookies "count=2; plain=2" &cat "%http-cookies is " %http-cookies
   httest-run "cookie redirect abs" &cat #l9 "redirect.php?type=abs" "redirect chain done" "200" "" "" "" "" ""
   unset-variable %http-cookies
   httest-run "post file loop 200" &cat #l9 "echo.php" "raw body: 102400 bytes" "200" "|Reusing|Closing|New|" "" "200" %httest-u100 ""
@@ -358,6 +358,13 @@ define-macro httest-timeout
   httest-irun "ipipe ready while busy" &cat &cat "http://" %httest-raw "/hold?s=1" "hold page ok" "200"
 !emacro
 
+; httest-cookie "name" "c" "received" "cookies" - loads /setcookie?c=c, the page must report received as the Cookie header sent
+; and %http-cookies must then be cookies
+0 define-macro httest-cookie
+  httest-run @1 &cat &cat &cat "http://" %httest-raw "/setcookie?c=" @2 &cat "received: " @3 "200" "" "" "" "" ""
+  httest-check &cat @1 " variable" &seq %http-cookies @4 &spr "is '%s' not '%s'" %http-cookies @4
+!emacro
+
 define-macro httest-raw
   set-variable #l9 &cat &cat "http://" %httest-raw "/"
   httest-run "raw keep-alive, first" #l9 "request 1 on this connection" "200" "New" "" "" "" ""
@@ -394,6 +401,18 @@ define-macro httest-raw
   httest-run "raw no retry with form data, first" &cat #l9 "drop" "request 1 on this connection" "200" "" "" "" "" ""
   httest-run "raw no retry with form data, second" &cat #l9 "drop" "" "-8" "Reusing" "Reconnecting" "" "" "a=1"
   set-variable %http-flags "c"
+  ; Set-Cookie merged into %http-cookies: added, replaced at the end and start, trailing space, a name ending another's,
+  ; deleted in the middle, at the start and the last ones
+  set-variable %http-cookies ""
+  httest-cookie "raw cookie no attributes" "a%3D1|b%3D2" "(none)" "a=1; b=2"
+  httest-cookie "raw cookie replace last" "b%3D3" "a=1; b=2" "a=1; b=3"
+  httest-cookie "raw cookie replace first" "a%3D4%3B%20path%3D/" "a=1; b=3" "b=3; a=4"
+  httest-cookie "raw cookie trailing space" "c%3D5%20%20" "b=3; a=4" "b=3; a=4; c=5"
+  httest-cookie "raw cookie name suffix" "xa%3D6" "b=3; a=4; c=5" "b=3; a=4; c=5; xa=6"
+  httest-cookie "raw cookie delete middle" "a%3D%3B%20Max-Age%3D0" "b=3; a=4; c=5; xa=6" "b=3; c=5; xa=6"
+  httest-cookie "raw cookie delete first" "b%3D" "b=3; c=5; xa=6" "c=5; xa=6"
+  httest-cookie "raw cookie delete all" "xa%3D|c%3D" "c=5; xa=6" ""
+  unset-variable %http-cookies
 !emacro
 
 ; httest-ipipe-cb - the $buffer-ipipe of ipipe-find-file loads, records the calls in httest-load
@@ -611,8 +630,8 @@ define-macro httest-ipipe
   !force 0 delete-buffer .httest-load.bname
   set-variable %http-cookies ""
   httest-irun "ipipe cookie first" &cat #l9 "cookie.php" "received: (none)" "200"
-  httest-irun "ipipe cookie second" &cat #l9 "cookie.php?a=1" "received: count=1" "200"
-  httest-check "ipipe cookie variable" &seq %http-cookies "count=2" &cat "%http-cookies is " %http-cookies
+  httest-irun "ipipe cookie second" &cat #l9 "cookie.php?a=1" "received: count=1; plain=1" "200"
+  httest-check "ipipe cookie variable" &seq %http-cookies "count=2; plain=2" &cat "%http-cookies is " %http-cookies
   unset-variable %http-cookies
   set-variable %http-post-form "|tname=value|"
   httest-irun "ipipe post form" &cat #l9 "echo.php" "|method: POST|value value|" "200"
