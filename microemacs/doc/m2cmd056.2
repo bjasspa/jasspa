@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m2cmd056.2,v 2.11 2026/11/28 18:29:23 jon Exp $
+.Id $Id: m2cmd056.2,v 2.11 2026/12/01 14:19:57 jon Exp $
 .Im MicroEmacs command|file
 .ds C0 "(\fB\*(cX\*cf\fR)\ \&
 .so me.tni
@@ -131,6 +131,10 @@ runtime, if they are not available the function returns an error. The
 .Ht %http-flags 5
 variable can be used to alter the behaviour, in particular the '\fBi\fR' flag which can be used to ignore  certificate
 errors.
+.PP
+See 
+.Ht ipipe-find-file 2 
+which loads an http URL in the background without suspending.
 .SS "FTP support"
 \*(mS  supports  ftp file  loading,  this is  identical to http except the prefix  \fCftp://\fR  is used as opposed to
 \fChttp://\fR. The user name and password defaults to \fIanonymous\fR  and  "\fIftp@example.com\fR"  in the absence of
@@ -196,6 +200,7 @@ to an appropriate size.
 .Ht file-op 2 ,
 .Ht find-hfile 3 ,
 .Ht ftp 3 ,
+.Ht ipipe-find-file 2 ,
 .Ht next-window-find-file 2 ,
 .Ht major-mode 2 ,
 .Ht page-bfile 3 ,
