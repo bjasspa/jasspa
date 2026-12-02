@@ -12,7 +12,7 @@
 .\" Created By: Jon Green
 .\" Created   : Mon May 24 17:48:03 1999
 .\"
-.Id $Id: me.nrs,v 2.58 2026/12/01 20:10:07 jon Exp $
+.Id $Id: me.nrs,v 2.58 2026/12/02 18:20:36 jon Exp $
 .Im MicroEmacs
 .so me.tni
 .\" me is a link burnt into executable (bind.c)
@@ -2028,7 +2028,7 @@ prompts and incremental search.
 .B "Combining and invisible characters:"
 every character is shown, so what is on screen is what is in the file. A
 combining mark is a character of its own, drawn as its spacing form in its own
-cell, e.g. \fCe\fR followed by \fCU+0301\fR shows as \fCe´\fR, never combined
+cell, e.g. \fCe\fR followed by \fCU+0301\fR shows as \fCe'\fR, never combined
 with the letter before. A mark with no spacing form, e.g. a Devanagari vowel
 sign or a Hebrew point, is drawn on its own, centred in its cell, in the
 Windows and X11 window versions; elsewhere it is drawn as a character of the
@@ -2084,7 +2084,7 @@ so text from different sources can be made consistent.
 .B "Macros:"
 string functions such as 
 .Ht &len 4 , 
-.Ht &lef 4 
+.Ht &left 4 
 and
 .Ht &mid 4
 count characters, 
