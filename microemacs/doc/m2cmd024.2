@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m2cmd024.2,v 2.7 2025/09/09 10:38:33 jon Exp $
+.Id $Id: m2cmd024.2,v 2.7 2026/12/01 15:05:50 jon Exp $
 .Im MicroEmacs command|macrodevelop
 .so me.tni
 .TH create-callback 2
@@ -53,11 +53,14 @@ define-macro Callback-test
   set-variable #g0 $unix-time
   set-variable #g8 &add #g8 #g2
   !if &equ &inc #g1 1 100
-    ml-write &spr "Result: %d iterations took %.3fsec, average time %.2fms, average value for command-wait %.2f" #g1 &fsub #g0 #g7 &fmul 1000 &fdiv &fsub #g0 #g7 #g1 &fdiv #g8 #g1
+    ml-write  &spr "Result: %d iterations  took %.3fsec, \\
+    average time %.2fms, average value for command-wait %.2f" \\
+    #g1 &fsub #g0 #g7 &fmul 1000 &fdiv &fsub #g0 #g7 #g1 &fdiv #g8 #g1
   !else
     ; Do work here...
     ml-write &spr "Loop: %4d %s" #g1 &mid #g0 7 6
-    ; This gets the current time and removes the time at the start of our work, this is then removed from our target frame-rate
+    ; This gets the current time and removes the time at the start of our
+    ;  work, this is then removed from our target frame-rate
     !iif &les &set #g2 &sub #g9 &fmu 1000 &fsub $unix-time #g0 1  set-variable #g2 1
     #g2 create-callback Callback-test
   !endif
@@ -66,7 +69,7 @@ define-macro Callback-test
 Callback-test
 .CE
 .Me $ehf-scheme
-Global register variables are being used for ease but should not be for any 
+Global register variables are being used for ease but should not be for any
 code needing to be reliable!
 .SH NOTES
 A call-back  cannot  interrupt while \*(mS is active, instead the call-back is
@@ -82,12 +85,13 @@ minimum timer period to 10 milliseconds.
 constraints, the resultant  callback  intervals may be of a slightly different
 duration than requested.
 .PP
-In the \s-1macOS\s0 native app a callback may be delayed by several seconds
-while the app is not visible, due to App Nap.
+.B Note:
+for the native window \s-1macOS\s0 application, the callback may be delayed by
+several seconds while the application is not visible, due to \fIApp Nap\fR.
 .PP
 When a callback macro is executed, the key given by
 .Ht @cck 4
-is "\fCcallback\fR. If the current buffer has a
+is "\fCcallback\fR". If the current buffer has a
 .Ht $buffer-input 5
 command set, this command will be called instead of the callback  command with
 \fB@cc\fR and \fB@cck\fR set  appropriately. It is the  responsibility  of the

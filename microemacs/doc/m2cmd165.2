@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m2cmd165.2,v 1.1 2026/11/30 12:01:28 steve Exp $
+.Id $Id: m2cmd165.2,v 1.1 2026/12/01 14:53:47 steve Exp $
 .Im MicroEmacs command|file|shell
 .so me.tni
 .TH ipipe-find-file 2
@@ -20,9 +20,9 @@ ipipe-find-file \- Load a file, an http URL without suspending
 ["\|\fIbuffer-ipipe-command\fR\|"]
 .ad
 .SH PLATFORM
-UNIX - All currently supported UNIX based systems, i.e. \fIlinux\fR, \fImacos\fR etc.
+UNIX - All currently supported UNIX based systems, i.e. Linux, macOS etc.
 .PP
-Windows - All versions of MS \fIWindows\fR with Winsock v2.2 or later.
+Windows - All versions of MS Windows with Winsock v2.2 or later.
 .SH DESCRIPTION
 .B ipipe-find-file
 is
@@ -39,46 +39,52 @@ mode.
 .PP
 The numeric argument \fIn\fR has the same bits as \fBfind-file\fR, plus:
 .IP \fB0x80\fR
-Supply a command \fIbuffer-ipipe-command\fR to be invoked as the load progresses and when it ends. This is equivalent
-to setting the buffer variable
+Supply a command \fIbuffer-ipipe-command\fR to be invoked as the load progresses and when it ends. This is
+equivalent to setting the buffer variable
 .Ht $buffer-ipipe 5
 except that no call is missed, the variable cannot be set until the command returns and a load which fails at once,
 e.g. an unknown host, has ended by then.
 .PP
 While the URL loads, mode
 .Ht pipe 2m
-is enabled and the cursor remains at the top of the buffer, the user may move freely. The loaded text does not go on
-the undo list or flag the buffer as changed and, as with \fBfind-file\fR, the buffer is in
+is enabled and the cursor remains at the top of the buffer, the user may move freely. The loaded text does not go
+on the undo list or flag the buffer as changed and, as with \fBfind-file\fR, the buffer is in
 .Ht view 2m
-mode. The line ending, encoding and major mode are set as the data allows, giving the same result as \fBfind-file\fR.
-When the server redirects the request the buffer is renamed to the final URL.
+mode. The line ending, encoding and major mode are set as the data allows, giving the same result as
+\fBfind-file\fR. When the server redirects the request the buffer is renamed to the final URL.
 .PP
 A load is stopped by
 .Ht ipipe-kill 2 ,
 the text loaded so far is kept. Deleting the buffer or exiting \*(mS while it loads prompts to kill the active
 process, as the request may be a long running process on the server. Stopping a load closes the connection, whether
-the server's process then stops is up to the server.
-.PP
-Running \fBipipe-find-file\fR on a URL which is loaded or still loading switches to its buffer, as \fBfind-file\fR.
+the server's process then stops is up to the server. Where the ipipe has been killed then
 .Ht reread-file 3
-loads it again in the background, with the same \fB$buffer-ipipe\fR command.
+reloads it again in the background, with the same
+.B $buffer-ipipe
+command.
 .PP
-The \fB$buffer-ipipe\fR command is called with a numeric argument of 1 when the buffer is shown and then only after
-new text has been added or the load has reached a new stage, marks '\fCi\fR' and '\fCI\fR' are set around the new
-text, they are equal when there is none. Text held back to detect its encoding, up to half a second, is not new until
-it is added.
-Once the response header has been received, bit \fB0x400\fR of
+Running
+.B ipipe-find-file
+on a URL which is loaded or still loading switches to its buffer, as
+.B find-file.
+.PP
+The
+.B $buffer-ipipe
+command is called with a numeric argument of 1 when the buffer is shown and then only after new text has been added
+or the load has reached a new stage, marks '\fCi\fR' and '\fCI\fR' are set around the new text, they are equal when
+there is none. Text is held back to detect its encoding, by up to half a second, and is not new until the text is
+added. Once the response header has been received, bit \fB0x400\fR of
 .Ht $buffer-ipipe-flags 5
 is set and
 .Ht $result 5
-holds the HTTP status code during the call. The last call has a numeric argument of 0, marks \fCi\fR and \fCI\fR are set around any text which arrived with
-the end, and \fB$result\fR holds the
-HTTP status code, the negative error code documented with \fBfind-file\fR if the request failed or \fC-1009\fR if
-the load was killed. As with \fBfind-file\fR, a \fC404\fR or other error page is loaded and is not a failure.
-\fB$buffer-ipipe-flags\fR records the progress of the load.
+holds the HTTP status code during the call. The last call has a numeric argument of 0, marks \fCi\fR and \fCI\fR
+are set around any text which arrived with the end, and \fB$result\fR holds the HTTP status code, the negative
+error code documented with \fBfind-file\fR if the request failed or \fC-1009\fR if the load was killed. As with
+\fBfind-file\fR, a \fC404\fR or other error page is loaded and is not a failure. \fB$buffer-ipipe-flags\fR records
+the progress of the load.
 .PP
-The command fails if the load fails before it returns, \fB$result\fR is then set as by \fBfind-file\fR. A load which
-fails later reports the failure on the message line.
+The command fails if the load fails before it returns, \fB$result\fR is then set as by \fBfind-file\fR. A load
+which fails later reports the failure on the message line.
 .SH NOTES
 The variables
 .Ht %http-header 5 ,

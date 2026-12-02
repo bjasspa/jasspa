@@ -12,7 +12,7 @@
 .\" Created By: Jon Green
 .\" Created   : Mon May 24 17:48:03 1999
 .\"
-.Id $Id: me.nrs,v 2.58 2026/11/24 10:46:32 jon Exp $
+.Id $Id: me.nrs,v 2.58 2026/12/01 20:10:07 jon Exp $
 .Im MicroEmacs
 .so me.tni
 .\" me is a link burnt into executable (bind.c)
@@ -1972,8 +1972,141 @@ common editor across all working platforms has been achieved!
 .B "Release - 1st November 2026"
 .br
 Release date specified as 2026-11-01.
+.PP
+MicroEmacs now edits Unicode text. Text is held as \s-1UTF-8\s0, so any
+character can be typed, searched for, sorted and saved. The window and
+terminal versions draw wide (e.g. \s-1CJK\s0) characters in two cells and
+characters above \s-1U+FFFF\s0. A wide character cut by the edge of a scrolled
+window is shown as \fB$$\fR.
 .BS
 Unicode / wide character support by default on all supported platforms.
+.BU
+.B "File encodings:"
+\s-1UTF-8\s0, \s-1UTF-16\s0 and \s-1UTF-32\s0 (little and big endian, with or
+without a \s-1BOM\s0) are detected when a file is read, other files are read
+in the current single byte code page (ISO-8859-x, cp125x, KOI8 etc.), and a
+file is written back in the encoding it was read with. The new variable
+.Ht $buffer-encoding 5 
+gives a buffers encoding and setting it converts the buffer,
+.Ht change-buffer-encoding 3
+re-reads or converts a buffer, and the mode line shows the encoding
+(\fC%e\fR). Legacy multi-byte encodings (Shift-JIS, EUC, GBK, Big5) are not
+supported and are read as a code page.
+.BU 
+.B "Lossless reading:"
+a file is read without changing it irrespective of whatever it holds. Bytes
+that are not valid in the files encoding, NULs, mixed line endings and a
+missing final newline are all kept and reported when the file is read, and on
+saving you are asked whether to keep or fix each one. If you add characters a
+code page file cannot hold, e.g. by pasting Greek into a cp1252 file, saving
+first asks whether to convert the file to \s-1UTF-8\s0 or write them as \fC?\fR. The new
+variable 
+.Ht $file-checks 5
+sets the action of each check, so you can e.g. always add a final newline
+without being asked.
+.BU
+.B "Code pages:"
+.Hl set-char-mask set-char-mask 2 
+"\fCC\fR" names and selects code pages, 
+.Ht code-page-define 3 
+sets one up, and the 
+.Ht user-setup 3
+option is now called 8-bit Code Page. It is used for files not in
+\s-1UTF-8\s0, for a terminal not using \s-1UTF-8\s0, and for the spelling
+dictionaries (see
+.Hl set-char-mask set-char-mask 2 
+"\fCS\fR").
+.BU
+.B "Input:"
+characters typed in any keyboard layout, pasted text and the clipboard are
+Unicode. 
+.Ht quote-char 2
+with a negative argument (\fCesc C-q\fR) inserts a character by its code (hex
+or U+hex, xHH for a byte of the code page, rHH for a raw byte), also in
+prompts and incremental search.
+.BU
+.B "Combining and invisible characters:"
+every character is shown, so what is on screen is what is in the file. A
+combining mark is a character of its own, drawn as its spacing form in its own
+cell, e.g. \fCe\fR followed by \fCU+0301\fR shows as \fCe´\fR, never combined
+with the letter before. A mark with no spacing form, e.g. a Devanagari vowel
+sign or a Hebrew point, is drawn on its own, centred in its cell, in the
+Windows and X11 window versions; elsewhere it is drawn as a character of the
+same shape where there is one, e.g. \fC.\fR for the Tamil virama, else as
+\fC\\uXXXX\fR. Zero width and format characters are drawn as a one cell
+stand-in: a joiner (\s-1ZWJ\s0) as \fC+\fR, a non-joiner as \fC|\fR, a zero
+width space as the displayed space character, a soft hyphen as \fC-\fR and the
+rest, e.g. an emoji variation selector, as \fCx\fR. The bidirectional text
+controls, which can make source code display in an order other than how it
+runs, are always shown as \fC\\uXXXX\fR.
+.BU
+.B "Show white space:"
+with show white space on (see 
+.Hl $system $system 5
+\fC0x80000\fR, F11), every character which is not what it looks like is drawn
+as a dotted circle in the same cells, i.e. a non-ASCII space such as a
+no-break space, a stand-in and a combining mark, so the text does not move
+when it is toggled. In the window versions the mark is drawn on its circle;
+where the font has no dotted circle character then a drawn dotted circle is
+used instead.
+.BU
+.B "Fonts:"
+in the window versions a character the font lacks is drawn from another
+installed font which has it, scaled to fit its cells, colour emoji included; a
+character no font has is drawn as a box. In X11 a characters pixels are kept
+to its cells, so moving the cursor no longer leaves stray pixels behind, while
+italic letters keep the part that leans into the next cell.
+.BU
+.B "Search and replace:"
+literal and regular expression (regex) searches match characters, ignore case
+for all scripts, and \fC[[:alpha:]]\fR style classes and word boundaries know
+non-ASCII letters.
+.BU
+.B "Editing:"
+character movement, deletion, transpose, case changes in all scripts, columns,
+fill and 
+.Hl sort-lines sort-lines 2
+work on characters, and 
+.Hl buffer-info buffer-info 2 
+gives a characters code. The new 
+.Ht describe-char 3
+command shows a characters code point and \s-1UTF-8\s0 bytes, and its name and
+category when a \fCUnicodeData.txt\fR is on the search path. 
+.BU " "
+The new commands 
+.Ht accents-compose-region 2
+and
+.Ht accents-decompose-region 2
+change the accents in the region to the single character form (\fCe'\fR) or
+the letter and combining mark form (\fCe\fR + U+0301), Unicode's NFC and NFD,
+so text from different sources can be made consistent.
+.BU
+.B "Macros:"
+string functions such as 
+.Ht &len 4 , 
+.Ht &lef 4 
+and
+.Ht &mid 4
+count characters, 
+.Ht &atoi 4 
+and
+.Ht &itoa 4
+use code points, and strings take \fC\\uXXXX\fR and \fC\\UXXXXXX\fR escapes. 
+.BU " "
+New functions 
+.Ht &blen 4 ,
+.Ht &bmid 4 ,
+.Ht &batoi 4 ,
+and
+.Ht &bitoa 4 
+work on bytes.
+.BU
+Functions  
+.Ht &hexb 4 
+and
+.Ht &bhex 4
+may be used to convert byte strings to
+2-digit hexadecimal strings.
 .BU
 .Ht &opt 4
 includes the new option \fCuni\fR indicating Unicode support. Text is held as
@@ -1988,33 +2121,79 @@ See also
 and
 .Ht &ufi 4 .
 .BU
-New  byte  based  functions   
-.Ht &blen 4 ,   
-.Ht &bmid 4 ,
-.Ht &batoi 4 
-and
-.Ht &bitoa 4 .
+.B "Known Unicode limits:"
+a combining mark is never drawn over its base character, there is no right to
+left text or shaping, and characters the font, and fallback fonts, lack are
+drawn as a box. The help stays single byte.
 .BU
-Functions  
-.Ht &hexb 4 
-and
-.Ht &bhex 4
-may be used to convert byte strings to
-2-digit hexadecimal strings.
-.BU
-Support  for   \fB\\u####\fR  &   \fB\\U#######\fR   code  point  entry  (like
-\fB\\x##\fR only for unicode).
-.BU
-The 
-.Ht $buffer-encoding 5
-variable indicates the buffers full encoding.
-.BU
-Macro  internal  execution  has changed  from a line  interpreter  to internal
+The release binaries (\fBmec\fR and \fBmew\fR) are the Unicode versions. An
+8-bit version, without Unicode support but a little faster, can be built from
+source with \fCbuild.sh -ec\fR (\fCbuild.bat -ec\fR on Windows); 
+.BU " "
+.B "mec -V"
+shows which version you have, e.g. \fCMicroEmacs 26\fR \fC-\fR 
+\fCDate 2026-11-01\fR \fC-\fR \fClinux64-utf8\fR.
+.BE
+.B "Other Changes"
+.BS
+.B "Macro  internal  execution"
+has changed  from a line  interpreter  to internal
 compilation  followed by execution. This changes the macro debugging behaviour
 and to debug you must put a \fBset-variable $debug 1\fR line at the top, or or
 appropriate  place, in your macro file. If you do not the code is  compiled as
 normal and so will not be debug-able. See
 .Ht $debug 5 .
+.BU 
+.B "Faster macros:"
+a macro is now compiled when it is defined, so macros run about twice as fast
+as before. Byte compiled macro files (\fC.emb\fR) and \fCbytecomp.emf\fR are
+no longer needed and have been removed; 
+.Ht $debug 5 
+set when a macro is defined keeps its source for insert-macro and debugging.
+.BU
+.B "Terminal:"
+focus in/out reports from terminals such as xterm no longer insert \fCI\fR and
+\fCO\fR into the buffer. Terminal mouse handling is more robust.
+.BU
+.B "http:"
+fetching files from a server that closes the connection after each reply (an
+HTTP/1.0 server, or one sending \fCConnection: close\fR) no longer returns
+every second file empty, and a request on a kept connection the server has
+since closed is sent again.
+.BU
+.B "Writing a URL buffer to a local file:"
+a macro's file name is taken relative to the buffer's location, so from an
+http buffer \fC/tmp/out.txt\fR names a \s-1URL\s0, which cannot be written.
+This now fails with 
+.I "Cannot write to: <name>"
+rather than silently; prefix the name with file: to write a local file.
+.BU
+.B "Read messages in macros:"
+bit \fC0x40\fR of 
+.Ht find-file 2 
+and 
+.Ht read-file 2
+shows the read message, e.g. \fC[Read 12 lines - 2 NULs]\fR, even when run
+from a macro, and the file browser now uses it so a file opened from a
+directory listing reports what was found.
+.BU
+.B "Version:"
+\fC-V\fR and 
+.Ht about 2
+show the build, e.g. \fClinux64-utf8\fR, \fCwindows64-cdpg-debug\fR etc.
+.BE
+.B "Removed"
+.BS
+.BR translate-buffer ,
+the xlate mode and 
+.BR $buffer-xlate ,
+replaced by the Unicode support above.
+.BU
+Commands
+.B find-ufile
+and
+.BR find-lfile ,
+which loaded a file translating it to or from \s-1UTF-8\s0.
 .BE
 .\"
 .B "Release - 1st October 2026"
