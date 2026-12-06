@@ -754,6 +754,104 @@ define-macro httest-ipipe
   set-variable .httest-start.mode 0
 !emacro
 
+; httest-hdrvars-cb - a $buffer-ipipe recording :http-x-multi at the call which first has the header stage
+0 define-macro httest-hdrvars-cb
+  !iif &and &band 0x400 $buffer-ipipe-flags &seq .hdr ""  set-variable .hdr &cond &exi :http-x-multi :http-x-multi "unset"
+  @# httest-ipipe-cb
+!emacro
+set-variable .httest-hdrvars-cb.hdr ""
+
+; httest-hdrvars-load "url" n - loads url with find-file and argument n, leaving its buffer current
+0 define-macro httest-hdrvars-load
+  set-variable #l0 @2
+  find-buffer "*scratch*"
+  !force #l0 find-file @1
+!emacro
+
+0 define-macro httest-hdrvars-done
+  !iif &not &seq $buffer-bname "*scratch*"  !force 0 delete-buffer $buffer-bname
+  find-buffer "*scratch*"
+!emacro
+
+; the :http-* buffer variables set by bit 0x100 of find-file and ipipe-find-file
+define-macro httest-hdrvars
+  set-variable #l8 &cat &cat "http://" %httest-raw "/"
+  set-variable #l9 &cat &cat "http://" %httest-host "/metest/"
+  httest-hdrvars-load &cat #l8 "headers" 0x100
+  httest-check "hdrvars status" &seq :http_status "200" &spr "'%s'" :http_status
+  httest-check "hdrvars status header" &seq :http-status "999 bogus" &spr "'%s'" :http-status
+  httest-check "hdrvars content-type" &seq :http-content-type "text/plain" &spr "'%s'" :http-content-type
+  httest-check "hdrvars case and padding" &seq :http-x-mixed-case "padded value" &spr "'%s'" :http-x-mixed-case
+  httest-check "hdrvars repeated" &seq :http-x-multi "one, two" &spr "'%s'" :http-x-multi
+  httest-check "hdrvars folded" &seq :http-x-folded "first second part" &spr "'%s'" :http-x-folded
+  httest-check "hdrvars set-cookie" &seq :http-set-cookie "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT\nb=2" &spr "'%s'" :http-set-cookie
+  httest-check "hdrvars empty" &and &exi :http-x-empty &seq :http-x-empty "" "missing or not empty"
+  httest-check "hdrvars utf-8" &equ &len :http-x-utf8 4 &spr "length %s" &len :http-x-utf8
+  httest-check "hdrvars raw byte" &and &equ &len :http-x-latin 4 &not &seq :http-x-latin :http-x-utf8 &spr "length %s" &len :http-x-latin
+  httest-check "hdrvars control dropped" &seq :http-x-ctl "ab" &spr "'%s'" :http-x-ctl
+  !force 0x21 read-file $buffer-fname
+  httest-check "hdrvars read-file without the bit" &and &seq @wl "headers ok" &not &exi :http_status &spr "'%s' status %s" @wl &exi :http_status
+  httest-hdrvars-done
+  httest-hdrvars-load &cat #l8 "headers?s=1" 0
+  httest-check "hdrvars off" &not &exi :http_status "set"
+  httest-hdrvars-done
+  httest-hdrvars-load &cat #l9 "redirect.php" 0x100
+  httest-check "hdrvars redirect" &and &seq :http_status "200" &not &exi :http-location &spr "'%s' location %s" :http_status &exi :http-location
+  httest-hdrvars-done
+  httest-hdrvars-load &cat #l8 "redirto?to=http://127.0.0.1:9/x" 0x100
+  httest-check "hdrvars redirect then refused" &and &not &exi :http_status &not &exi :http-x-redirect &spr "status %s x-redirect %s" &exi :http_status &exi :http-x-redirect
+  httest-hdrvars-done
+  set-variable %http-flags "ch"
+  httest-hdrvars-load &cat #l8 "redirto?to=small" 0x100
+  set-variable %http-flags "c"
+  httest-check "hdrvars redirect halted" &and &seq :http_status "302" &seq :http-x-redirect "yes" &spr "'%s' x-redirect %s" :http_status &exi :http-x-redirect
+  httest-hdrvars-done
+  httest-hdrvars-load &cat #l8 "continue" 0x100
+  httest-check "hdrvars 100 continue" &seq :http_status "200" &spr "'%s'" :http_status
+  httest-hdrvars-done
+  httest-hdrvars-load &cat #l8 "nothere" 0x100
+  httest-check "hdrvars 404" &seq :http_status "404" &spr "'%s'" :http_status
+  httest-hdrvars-done
+  httest-hdrvars-load &cat #l8 "badchunk" 0x100
+  httest-check "hdrvars body failure" &seq :http_status "200" &spr "'%s'" :http_status
+  httest-hdrvars-done
+  httest-hdrvars-load "http://127.0.0.1:9/x" 0x100
+  httest-check "hdrvars refused" &not &exi :http_status "set"
+  httest-hdrvars-done
+  ; ipipe-find-file, set before the header stage call
+  set-variable .httest-load.calls 0
+  set-variable .httest-load.ended 0
+  set-variable .httest-load.want 1
+  set-variable .httest-load.order ""
+  set-variable .httest-hdrvars-cb.hdr ""
+  set-variable .httest-start.mode 0x100
+  httest-start &cat #l8 "headers" "httest-hdrvars-cb"
+  set-variable .httest-start.mode 0
+  httest-iwait
+  find-buffer .httest-load.fbname
+  httest-check "hdrvars ipipe" &seq :http-x-multi "one, two" &spr "'%s'" :http-x-multi
+  httest-check "hdrvars ipipe header call" &seq .httest-hdrvars-cb.hdr "one, two" &spr "'%s'" .httest-hdrvars-cb.hdr
+  httest-hdrvars-done
+  set-variable .httest-load.calls 0
+  set-variable .httest-load.ended 0
+  set-variable .httest-hdrvars-cb.hdr ""
+  httest-start &cat #l8 "headers?s=1" "httest-hdrvars-cb"
+  httest-iwait
+  find-buffer .httest-load.fbname
+  httest-check "hdrvars ipipe off" &and &not &exi :http_status &seq .httest-hdrvars-cb.hdr "unset" &spr "status %s call '%s'" &exi :http_status .httest-hdrvars-cb.hdr
+  httest-hdrvars-done
+  set-variable .httest-load.calls 0
+  set-variable .httest-load.ended 0
+  set-variable .httest-hdrvars-cb.hdr ""
+  set-variable .httest-start.mode 0x100
+  httest-start &cat #l8 "redirto?to=/" "httest-hdrvars-cb"
+  set-variable .httest-start.mode 0
+  httest-iwait
+  find-buffer .httest-load.fbname
+  httest-check "hdrvars ipipe redirect" &and &seq :http_status "200" &not &exi :http-x-redirect &spr "'%s' x-redirect %s" :http_status &exi :http-x-redirect
+  httest-hdrvars-done
+!emacro
+
 define-macro start-up
   set-variable %http-flags "c"
   set-variable %httest-verbose "0"

@@ -2063,6 +2063,92 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
     return 0;
 }
 
+/* Adds response header line ln to io->hdrBuf, a status line starts a new header (an interim response is replaced by the next)
+ * and a folded line continues the last value */
+static void
+meSockHttpHeaderKeep(meIo *io, meUByte *ln)
+{
+    meUByte *ss, *vs, *ve, *dd, cc;
+    meInt nl, vl, need;
+
+    cc = ln[0];
+    if(cc == '\0')
+    {
+        if((io->hdrStatus < 100) || (io->hdrStatus >= 200) || (io->hdrStatus == 101))
+            io->hdrDone = 1;
+        return;
+    }
+    if(((cc|0x20) == 'h') && ((ln[1]|0x20) == 't') && ((ln[2]|0x20) == 't') && ((ln[3]|0x20) == 'p') && (ln[4] == '/'))
+    {
+        ss = ln+5;
+        while(((cc=*ss) != '\0') && (cc != ' ') && (cc != '\t'))
+            ss++;
+        io->hdrStatus = atoi((char *) ss);
+        io->hdrLen = 0;
+        io->hdrDone = 0;
+        return;
+    }
+    if((cc == ' ') || (cc == '\t'))
+    {
+        if(io->hdrLen == 0)
+            return;
+        nl = -1;
+        vs = ln;
+    }
+    else
+    {
+        for(ss=ln ; ((cc=*ss) != ':') ; ss++)
+        {
+            if((cc <= ' ') || (cc >= 0x7f) || (strchr("\"(),/;<=>?@[\\]{}",cc) != NULL))
+                return;
+        }
+        if((nl = (meInt) (ss-ln)) == 0)
+            return;
+        vs = ss+1;
+    }
+    while(((cc=*vs) == ' ') || (cc == '\t'))
+        vs++;
+    ve = vs + strlen((char *) vs);
+    while((ve > vs) && (((cc=ve[-1]) == ' ') || (cc == '\t')))
+        ve--;
+    vl = (meInt) (ve-vs);
+    if(nl < 0)
+    {
+        if(vl == 0)
+            return;
+        /* the last value's terminator becomes the separating space */
+        need = io->hdrLen + vl + 1;
+    }
+    else
+        need = io->hdrLen + nl + vl + 2;
+    if(need > io->hdrSize)
+    {
+        if(need < 256)
+            need = 256;
+        if(need < (io->hdrSize << 1))
+            need = io->hdrSize << 1;
+        if((dd = meRealloc(io->hdrBuf,need)) == NULL)
+            return;
+        io->hdrBuf = dd;
+        io->hdrSize = need;
+    }
+    dd = io->hdrBuf + io->hdrLen;
+    if(nl < 0)
+        dd[-1] = ' ';
+    else
+    {
+        for(ss=ln ; nl > 0 ; nl--)
+        {
+            cc = *ss++;
+            *dd++ = ((cc >= 'A') && (cc <= 'Z')) ? (meUByte) (cc+0x20):cc;
+        }
+        *dd++ = '\0';
+    }
+    memcpy(dd,vs,vl);
+    dd[vl] = '\0';
+    io->hdrLen = (meInt) (dd + vl + 1 - io->hdrBuf);
+}
+
 /* Parses a response header line, returns 1 at the blank line ending the header, 0 for more or a negative error code */
 static int
 meSockHttpHeaderLine(meIo *io, meSockHttpReq *req, meUByte *ln)
@@ -2072,6 +2158,8 @@ meSockHttpHeaderLine(meIo *io, meSockHttpReq *req, meUByte *ln)
     
     if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
         ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,ln);
+    if(io->urlOpts & meSOCKOPT_HDRVARS)
+        meSockHttpHeaderKeep(io,ln);
     if(ln[0] == '\0')
     {
         if((req->status >= 100) && (req->status < 200) && (req->status != 101))

@@ -3698,7 +3698,7 @@ ipipeFindFile(int f, int n)
             return ret;
         ipipeFunc = decode_fncname(pbuf,1);
     }
-    bflag = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK)) | BFND_MKNAM | ((n & 0x40) ? BFND_READMSG:0);
+    bflag = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK|BFND_HTTPHDR)) | BFND_MKNAM | ((n & 0x40) ? BFND_READMSG:0);
 #if (defined _WIN32) && (!defined _WINSOCK2)
     /* winsock 1 has no WSAEventSelect to wake the event loop */
     return findSwapFileList(fname,bflag,0,0);

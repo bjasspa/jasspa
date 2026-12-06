@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the ME http client tests in httptest.emf, see README.md. From the source root:
 #   test/http/run.sh [group ...]
-# Groups: apache tls auth limit slow 8081 timeout raw ipipe (default all). MEC selects the binary, the
+# Groups: apache tls auth limit slow 8081 timeout raw ipipe hdrvars (default all). MEC selects the binary, the
 # upload-*.bin files are looked for in the current directory. Uses a scratch HOME so the user's
 # own setup is not loaded or changed, and starts rawserver.php on 8080 if nothing listens there.
 # HTTEST_HOST is the Apache server's host (localhost). HTTEST_RAW is the rawserver.php host:port
@@ -9,7 +9,7 @@
 
 dir=$(cd "$(dirname "$0")" && pwd)
 mec=${MEC:-$dir/../../src/.linux6-intel64-gcc14-debug-utf8-mec/mec}
-groups=${*:-apache tls auth limit slow 8081 timeout raw ipipe}
+groups=${*:-apache tls auth limit slow 8081 timeout raw ipipe hdrvars}
 host=${HTTEST_HOST:-localhost}
 home=$(mktemp -d)
 # stdin is held open, ipipe-find-file tests wait in the event loop which treats the end of stdin as the terminal gone

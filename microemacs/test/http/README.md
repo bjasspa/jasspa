@@ -27,7 +27,7 @@ root, with the upload files in the current directory:
 
     test/http/run.sh [group ...]
 
-The groups are `apache tls auth limit slow 8081 timeout raw ipipe`, all by default, each in a fresh
+The groups are `apache tls auth limit slow 8081 timeout raw ipipe hdrvars`, all by default, each in a fresh
 mec with a scratch `HOME`. It prints PASS or FAIL for each test, and the http console for a failure.
 `MEC` selects the binary, the default is the debug mec in `src/`. `HTTEST_HOST` is the Apache
 server's host, default `localhost`, e.g. `HTTEST_HOST=shelob test/http/run.sh`. It starts
@@ -37,6 +37,11 @@ To use one on another machine instead, start it there with `php rawserver.php 80
 
 The tests check `$result`, the HTTP status or a negative error code as documented with `find-file`,
 and that `find-file` fails when the request does.
+
+The `hdrvars` group checks the `:http-*` buffer variables of `find-file` and `ipipe-find-file` bit
+0x100 against `rawserver.php`'s `/headers` (case, padding, repeats, folding, bytes), a redirect, an
+interim response, a 404, a body failure, a refused connection, and that a load without the bit,
+including `read-file` of the same URL, sets none.
 
 The `ipipe` group, and the `ipipe` tests in `tls` and `timeout`, load with `ipipe-find-file` and wait
 for the last `$buffer-ipipe` call with `0 command-wait`, up to 30 seconds. The wait runs the event

@@ -45,6 +45,11 @@ equivalent to setting the buffer variable
 except that no call is missed, the variable cannot be set until the command returns and a load which fails at once,
 e.g. an unknown host, has ended by then.
 .PP
+With bit \fB0x100\fR the \fB:http-\fR buffer variables described with \fBfind-file\fR are set before the call which
+first has bit \fB0x400\fR of
+.Ht $buffer-ipipe-flags 5 ,
+the response header received.
+.PP
 While the URL loads, mode
 .Ht pipe 2m
 is enabled and the cursor remains at the top of the buffer, the user may move freely. The loaded text does not go

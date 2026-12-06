@@ -998,6 +998,90 @@ ffHttpUrlName(meUByte *url, meUByte *ups, meUByte *buff)
     return buff;
 }
 
+#if MEOPT_EXTENDED
+/* Copies a header value to dd as a macro string, control chars are dropped and in a Unicode build bytes which are not valid
+ * UTF-8 become raw bytes, so dd needs len*3+1 bytes */
+static void
+ffHttpHeaderValue(meUByte *dd, meUByte *ss, meInt len)
+{
+    meUByte cc;
+    int ll;
+    while(len > 0)
+    {
+        ll = 1;
+        if((cc = *ss) < 0x80)
+        {
+            if(((cc >= ' ') && (cc != 0x7f)) || (cc == '\t'))
+                *dd++ = cc;
+        }
+#if MEOPT_UNICODE
+        else if((ll = meUtf8SeqLen(ss,len)) > 0)
+        {
+            memcpy(dd,ss,ll);
+            dd += ll;
+        }
+        else
+        {
+            dd += meUtf8Encode(dd,meUNI_RAW_BASE+cc);
+            ll = 1;
+        }
+#else
+        else
+            *dd++ = cc;
+#endif
+        ss += ll;
+        len -= ll;
+    }
+    *dd = '\0';
+}
+
+/* Sets bp's :http-* variables from the complete header in io->hdrBuf, once for a load so bp has none, a repeated header's
+ * values joined by ", " except set-cookie's, joined by a newline as its dates hold commas. :http_status cannot be a header's.
+ * Frees the header */
+static void
+ffHttpHeaderVarsSet(meIo *io, meBuffer *bp)
+{
+    meUByte name[meSBUF_SIZE_MAX], *ss, *se, *vv, *val, *nv;
+    meVariable *vp;
+    meInt nl, vl, ol;
+    
+    if(io->hdrDone)
+    {
+        memcpy(name,"http-",5);
+        ss = io->hdrBuf;
+        se = ss + io->hdrLen;
+        while(ss < se)
+        {
+            nl = (meInt) meStrlen(ss);
+            vv = ss + nl + 1;
+            vl = (meInt) meStrlen(vv);
+            if((nl < meSBUF_SIZE_MAX-6) && ((val = meMalloc((vl*3)+1)) != NULL))
+            {
+                memcpy(name+5,ss,nl+1);
+                ffHttpHeaderValue(val,vv,vl);
+                if((vp = getUsrLclCmdVarP(name,bp->varList)) == NULL)
+                    SetUsrLclCmdVar(name,val,&(bp->varList));
+                else if((nv = meMalloc((ol = (meInt) meStrlen(vp->value)) + meStrlen(val) + 3)) != NULL)
+                {
+                    memcpy(nv,vp->value,ol);
+                    meStrcpy(nv+ol,(meStrcmp(ss,"set-cookie")) ? ", ":"\n");
+                    meStrcat(nv+ol,val);
+                    meFree(vp->value);
+                    vp->value = nv;
+                }
+                meFree(val);
+            }
+            ss = vv + vl + 1;
+        }
+        SetUsrLclCmdVar((meUByte *) "http_status",meItoa(io->hdrStatus),&(bp->varList));
+    }
+    meNullFree(io->hdrBuf);
+    io->hdrBuf = NULL;
+    io->hdrLen = io->hdrSize = 0;
+    io->hdrDone = 0;
+}
+#endif
+
 static int
 ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName,
                meUByte *postForm, meBuffer *bp)
@@ -1023,7 +1107,12 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
     if(ffUrlGetInfo(io,&hst,&prt,&usr,&psw) <= 0)
         return meFALSE;
     
-    if((ii=meSockHttpOpen(io,flags,hst,ii,usr,psw,fl,cookie,hdr,fdLen,frmData,postFName,postForm,buff)) < 0)
+    ii = meSockHttpOpen(io,flags,hst,ii,usr,psw,fl,cookie,hdr,fdLen,frmData,postFName,postForm,buff);
+#if MEOPT_EXTENDED
+    if((ii != 0) && (io->urlOpts & meSOCKOPT_HDRVARS))
+        ffHttpHeaderVarsSet(io,bp);
+#endif
+    if(ii < 0)
     {
         ii = meSockHttpResult(ii);
         meStrcpy(resultStr,meItoa(ii));
@@ -1037,7 +1126,14 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
         /* the body is not read so the connection is only reusable if there is none */
         meSockClose(io,(io->conn->urlLen != 0));
         if((dd = ffHttpRedirect(io,rwflag,url,fl,hst,buff,urlBuff,&cookie,((fdLen != 0) || (postFName != NULL) || (postForm != NULL)))) == NULL)
+        {
+#if MEOPT_EXTENDED
+            if(io->urlOpts & meSOCKOPT_HDRVARS)
+                ffHttpHeaderVarsSet(io,bp);
+#endif
             return meABORT;
+        }
+        io->hdrDone = 0;
         return ffHttpFileOpen(io,rwflag,dd,cookie,hdr,0,NULL,NULL,NULL,bp);
     }
     meStrcpy(resultStr,meItoa(ii));
@@ -1190,6 +1286,19 @@ ffUrlFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
     io->fp = meBadFile;
     io->length = -1;
     ffUrlFileSetupFlags(io,rwflag);
+#if MEOPT_EXTENDED
+    if((bp != NULL) && (bp->fileKeep & meFILEKEEP_HTTPHDR) && ((rwflag & (meRWFLAG_READ|meRWFLAG_INSERT)) == meRWFLAG_READ))
+    {
+        bp->fileKeep &= ~meFILEKEEP_HTTPHDR;
+        if(ffUrlTypeIsHttp(io->type))
+        {
+            /* a load which fails before a header must not see the last one */
+            io->urlOpts |= meSOCKOPT_HDRVARS;
+            io->hdrLen = 0;
+            io->hdrDone = 0;
+        }
+    }
+#endif
     
     /* is it a http: or ftp: */
     if(!ffUrlTypeIsFtpDict(io->type))
@@ -3426,16 +3535,25 @@ ffUrlIpipeHeader(meUrlLoad *ld)
         meStrcpy(resultStr,nbuff);
         if(dd == NULL)
         {
+#if MEOPT_EXTENDED
+            if(io->urlOpts & meSOCKOPT_HDRVARS)
+                ffHttpHeaderVarsSet(io,bp);
+#endif
             ffUrlIpipeEnd(ld,meSOCKRES_REDIRECT,1);
             return 0;
         }
         if(cp == NULL)
             ld->useCookie = 0;
+        io->hdrDone = 0;
         meStrrep(&ld->url,dd);
         bp->ipipeFlags &= ~meBUFFER_IPIPE_STAGES;
         return ffUrlIpipeRequest(ld,0,NULL,NULL,NULL);
     }
     ld->status = status;
+#if MEOPT_EXTENDED
+    if(io->urlOpts & meSOCKOPT_HDRVARS)
+        ffHttpHeaderVarsSet(io,bp);
+#endif
     io->length = io->conn->urlLen;
     meSockHttpEnd(ld->req);
     ld->req = NULL;
@@ -3635,6 +3753,10 @@ ffUrlIpipeStep(meUrlLoad *ld, int how)
             {
                 if(ret != -1)
                     ret = meSockHttpResult(ret);
+#if MEOPT_EXTENDED
+                if(io->urlOpts & meSOCKOPT_HDRVARS)
+                    ffHttpHeaderVarsSet(io,bp);
+#endif
                 ffUrlIpipeEnd(ld,ret,1);
                 break;
             }
@@ -3700,6 +3822,13 @@ ffUrlIpipeStart(meIPipe *ipipe, meUByte *url)
     io->type = ffUrlGetType(url);
     ffUrlFileSetupFlags(io,meRWFLAG_READ);
     io->urlOpts &= ~(meSOCKOPT_SHOW_STATUS|meSOCKOPT_SHOW_CONSOLE|meSOCKOPT_SHOW_PROGRESS);
+#if MEOPT_EXTENDED
+    if(ipipe->bp->fileKeep & meFILEKEEP_HTTPHDR)
+    {
+        ipipe->bp->fileKeep &= ~meFILEKEEP_HTTPHDR;
+        io->urlOpts |= meSOCKOPT_HDRVARS;
+    }
+#endif
     ffHttpVars(&ld->hdr,&s1l,&s1,&s2,&s3);
     if(ld->hdr != NULL)
         ld->hdr = meStrdup(ld->hdr);
@@ -3784,6 +3913,7 @@ ffUrlIpipeFree(meIPipe *ipipe, int cancel)
         ffCloseSockets(&ld->io,1);
     }
     meNullFree(ld->io.conn);
+    meNullFree(ld->io.hdrBuf);
     meNullFree(ld->url);
     meNullFree(ld->hdr);
     meNullFree(ld->cookie.value);

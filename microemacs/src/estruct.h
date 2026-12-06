@@ -872,6 +872,7 @@ typedef struct  meBuffer {
 #define meFILEKEEP_EOL   0x02
 #define meFILEKEEP_NOEOL 0x04
 #define meFILEKEEP_RAW   0x08
+#define meFILEKEEP_HTTPHDR 0x10                 /* the load sets the :http-* variables, cleared as it starts */
 
 
 #define BIFBLOW    0x01                         /* Buffer is to be blown away (bclear)  */
@@ -1619,6 +1620,7 @@ struct s_DragAndDrop
 #define meSOCKOPT_IGN_CRT_ERR   0x0100
 #define meSOCKOPT_REDIR_HALT    0x0200
 #define meSOCKOPT_ASYNC         0x0400          /* an ipipe-find-file load, messages only go to the console */
+#define meSOCKOPT_HDRVARS       0x0800          /* keep the response header in hdrBuf for the :http-* variables */
 #define meSOCKOPT_CLOSE         0x1000
 
 #define meSOCKFLG_USE_SSL       0x0001
@@ -1756,6 +1758,11 @@ typedef struct meIo {
 
     meUShort   urlOpts;                 /* Option flags such as logging etc */
     meConnect *conn;
+    meUByte   *hdrBuf;                  /* with meSOCKOPT_HDRVARS the last response header, lowercase name\0value\0 pairs */
+    meInt      hdrLen;
+    meInt      hdrSize;
+    meInt      hdrStatus;
+    meUByte    hdrDone;                 /* the header in hdrBuf is complete */
     meUByte   *memBuf;                  /* a write to memory, memLen bytes of memSize, see ffWriteBufferMemory */
     meInt      memLen;
     meInt      memSize;

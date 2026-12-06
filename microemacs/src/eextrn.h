@@ -179,6 +179,7 @@ extern  meBuffer *createBuffer(register meUByte *bname);
 #define BFND_MKNAM  0x20
 #define BFND_CLEAR  0x40
 #define BFND_READMSG 0x80                       /* Show the read message, even in a macro */
+#define BFND_HTTPHDR 0x100                      /* Set the :http-* buffer variables from the response header */
 
 extern	meBuffer *bfind(meUByte *bname, int cflag);
 extern	void    resetBufferWindows(meBuffer *bp);
