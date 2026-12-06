@@ -92,6 +92,15 @@ Not a word. The current word found contains no alphabetic characters so is not
 deemed to be a word, e.g. 3.141593. 
 .IP \fBO\fR
 Okay. The word was found and is not an erroneous word.
+.PP
+In a Unicode build a word is converted to the form the dictionaries hold before
+it is  checked:  the  apostrophes  U+2018,  U+2019,  U+02BC, U+2032 and U+FF07
+become '\fC'\fR', the hyphens U+2010 and U+2011 become  '\fC-\fR', a soft hyphen
+(U+00AD) is dropped and decomposed letters are composed (NFC). In the buffer
+they continue a word as their mapped char does. Guesses, derivatives and
+auto-replace corrections are returned in the forms of the given word (its
+apostrophe, hyphen and decomposed letters), and an added word is stored in the
+dictionaries' form, so both forms match it.
 .SH "SEE ALSO"
 .na
 .Ht add-dictionary 2 ,

@@ -215,11 +215,18 @@ static meSpellRule   *sfwRp3;
  * it has no char for is Latin-1), words from the buffer and prompts are converted to and from
  * them. A char the code page lacks becomes spellBYTE_NONE, which no word holds */
 #define spellBYTE_NONE  0x01
+/* the most bytes a word's UTF-8 can take, its accents decomposed */
+#define spellDISPWORD_MAX (meWORD_SIZE_MAX*meUNI_NORMAL_MAX*meUTF8_LEN_MAX)
 static meUShort *spellCp=NULL;
 static meUByte  spellLowerTbl[256];
 static meUByte  spellToggleTbl[256];
 static meUByte  spellUpperFlg[256];
 static meUInt   spellCodePageSum=0xffffffff;
+/* The checked word's forms, given back to dictionary words: its apostrophe and hyphen chars and
+ * whether its accents were decomposed, the last one met in the word wins */
+static meUInt   spellFormApos='\'';
+static meUInt   spellFormHyph='-';
+static meUByte  spellFormNfd=0;
 
 #define toLatinLower(c)       (spellLowerTbl[(meUByte) (c)])
 #define toggleLatinCase(c)    (spellToggleTbl[(meUByte) (c)])
@@ -309,6 +316,110 @@ spellUtf8ToBytes(meUByte *dd, const meUByte *ss, int max)
     return (int) (dd-d0);
 }
 
+/* The dictionaries' ASCII ' or - for a char text uses in its place, 0 to drop it, else uc */
+static meUInt
+spellUniEquiv(meUInt uc)
+{
+    switch(uc)
+    {
+    case 0x2018:
+    case 0x2019:
+    case 0x02BC:
+    case 0x2032:
+    case 0xFF07:
+        return '\'';
+    case 0x2010:
+    case 0x2011:
+        return '-';
+    case 0x00AD:
+        return 0;
+    }
+    return uc;
+}
+
+#define spellFormsReset()                                                    \
+do {                                                                         \
+    spellFormApos = '\'';                                                    \
+    spellFormHyph = '-';                                                     \
+    spellFormNfd = 0;                                                        \
+} while(0)
+
+/* Converts UTF-8 word ss to dictionary bytes in dd (which may be ss), mapping the chars of
+ * spellUniEquiv and composing to NFC, records the word's forms, returns the length. Only a word
+ * with a mark is normalised (the cost of every word otherwise), which misses only singletons
+ * such as U+212B and the composition exclusions, chars no spelling code page holds */
+static int
+spellWordToBytes(meUByte *dd, const meUByte *ss, int max)
+{
+    meUInt cs[meWORD_SIZE_MAX], ns[meWORD_SIZE_MAX*meUNI_NORMAL_MAX], *up=cs, uc, mc;
+    int ii, nn=0, mark=0;
+
+    spellFormsReset();
+    while((*ss != '\0') && (nn < meWORD_SIZE_MAX))
+    {
+        ss += meUtf8Decode(ss,meUTF8_LEN_MAX,&uc);
+        if(uc >= 0x80)
+        {
+            if((uc >= 0x300) && meUniPropIsMark(meUniProps(uc)))
+                spellFormNfd = mark = 1;
+            else if(spellFormNfd && (uc >= 0xc0) && (meUniNormalize(&uc,1,ns,0) > 1))
+                spellFormNfd = 0;
+            if((mc = spellUniEquiv(uc)) == 0)
+                continue;
+        }
+        else
+            mc = uc;
+        if(mc == '\'')
+            spellFormApos = uc;
+        else if(mc == '-')
+            spellFormHyph = uc;
+        cs[nn++] = mc;
+    }
+    if(mark)
+    {
+        nn = meUniNormalize(cs,nn,ns,1);
+        up = ns;
+    }
+    if(nn > max)
+        nn = max;
+    for(ii=0 ; ii<nn ; ii++)
+        dd[ii] = (meUByte) spellUniToByte(up[ii]);
+    dd[nn] = '\0';
+    return nn;
+}
+
+/* Writes dictionary bytes ss (len bytes) to dd as UTF-8 in the checked word's forms, returns
+ * the length written */
+static int
+spellBytesToForms(meUByte *dd, const meUByte *ss, int len)
+{
+    meUInt cs[meWORD_SIZE_MAX], ns[meWORD_SIZE_MAX*meUNI_NORMAL_MAX], *up=cs, uc;
+    meUByte *d0=dd;
+    int ii;
+
+    if((spellFormApos == '\'') && (spellFormHyph == '-') && !spellFormNfd)
+        return spellBytesToUtf8(dd,ss,len);
+    if(len > meWORD_SIZE_MAX)
+        len = meWORD_SIZE_MAX;
+    for(ii=0 ; ii<len ; ii++)
+    {
+        if((uc = spellByteToUni(ss[ii])) == '\'')
+            uc = spellFormApos;
+        else if(uc == '-')
+            uc = spellFormHyph;
+        cs[ii] = uc;
+    }
+    if(spellFormNfd)
+    {
+        len = meUniNormalize(cs,len,ns,0);
+        up = ns;
+    }
+    for(ii=0 ; ii<len ; ii++)
+        dd += meUtf8Encode(dd,up[ii]);
+    *dd = '\0';
+    return (int) (dd-d0);
+}
+
 static void
 spellInsertWord(int len, meUByte *wd)
 {
@@ -328,6 +439,7 @@ spellMaskCmp(meUByte *wd)
 #define toggleLatinCase(c)    toInternalCharset(toggleCase(toDisplayCharset(c)))
 #define spellInsertWord(len,wd) lineInsertString((len),(wd))
 #define spellMaskCmp(wd)      regexStrCmp((wd),sfwMsk,meRSTRCMP_ICASE|meRSTRCMP_WHOLE)
+#define spellDISPWORD_MAX     meWORD_SIZE_MAX
 #endif
 
 #define meEntryGetAddr(ed)       (((ed)[0] << 16) | ((ed)[1] << 8) | (ed)[2])
@@ -1289,26 +1401,44 @@ spellLineCharClass(meLine *lp, int off)
     meUtf8Decode(lp->text+off,lp->length-off,&uc);
     if(meUniIsRaw(uc) || (uc == 0))
         return 0;
+    if((uc == 0x200C) || (uc == 0x200D))
+        return 1;
     pp = meUniProps(uc);
     return (meUniPropIsAlpha(pp)) ? 2:((meUniPropIsWord(pp)) ? 1:0);
 }
 #define spellLineIsAlphaNum(lp,off) (spellLineCharClass((lp),(off)) != 0)
-#define spellLineIsSpllWord(lp,off) ((meLineGetChar((lp),(off)) < 0x80) ? isSpllWord(meLineGetChar((lp),(off))):spellLineIsAlphaNum((lp),(off)))
+
+/* Non-zero if the char at off can continue a word after a letter: in set s, or a char the
+ * dictionaries hold as one in set s, or one they drop */
+static int
+spellLineIsSpllExt(meLine *lp, int off)
+{
+    meUInt uc=meLineGetChar(lp,off);
+    if(uc >= 0x80)
+    {
+        meUtf8Decode(lp->text+off,lp->length-off,&uc);
+        if((uc = spellUniEquiv(uc)) == 0)
+            return 1;
+        if(uc >= 0x80)
+            return 0;
+    }
+    return isSpllExt(uc);
+}
+#define spellLineIsSpllWord(lp,off) (spellLineIsAlphaNum((lp),(off)) || spellLineIsSpllExt((lp),(off)))
 
 static int
 meSpellGetCurrentWord(meUByte *word)
 {
     meWindow *cwp=frameCur->windowCur;
     meLine *lp=cwp->dotLine;
-    meUByte *dp=word, cc;
+    meUByte *dp=word;
     int cl, ll, alnm, nalnm=1, alphaCnt=0;
     
     for(;;)
     {
         alnm = nalnm;
-        cc = meLineGetChar(lp,cwp->dotOffset);
         cl = spellLineCharClass(lp,cwp->dotOffset);
-        if(!cl && !(alnm && isSpllExt(cc)))
+        if(!cl && !(alnm && spellLineIsSpllExt(lp,cwp->dotOffset)))
             break;
         ll = meLineNextChar(lp,cwp->dotOffset) - cwp->dotOffset;
         if((ll == 0) || ((dp-word)+ll >= meWORD_SIZE_MAX))
@@ -2579,7 +2709,7 @@ spellWordToInternalCharset(meUByte *db, meUByte *ss)
 {
     meUByte *dd;
     int len, ii;
-    len = spellUtf8ToBytes(db,ss,meWORD_SIZE_MAX);
+    len = spellWordToBytes(db,ss,meWORD_SIZE_MAX);
     caseFlags = 0;
     for(dd=db, ii=0 ; ii<len ; ii++, dd++)
     {
@@ -2591,8 +2721,8 @@ spellWordToInternalCharset(meUByte *db, meUByte *ss)
     return len;
 }
 
-/* Converts dictionary word ss to UTF-8 in dd (which may be ss) with the case of the checked
- * word, returns the length */
+/* Converts dictionary word ss to UTF-8 in dd (which may be ss) with the case and forms of the
+ * checked word, returns the length */
 static int
 spellWordToDisplayCharset(meUByte *dd, meUByte *ss)
 {
@@ -2608,7 +2738,7 @@ spellWordToDisplayCharset(meUByte *dd, meUByte *ss)
         }
         buff[ii] = cc;
     }
-    len = spellBytesToUtf8(dd,buff,ii);
+    len = spellBytesToForms(dd,buff,ii);
     return len;
 }
 #else
@@ -2780,7 +2910,11 @@ spellWord(int f, int n)
         if(meGetString((meUByte *)"Enter flags", MLNOSPACE,0,wd,meWORD_FLAG_MAX) <= 0)
             return meABORT;
 #if MEOPT_UNICODE
-        len = spellUtf8ToBytes(wd,wd,meWORD_FLAG_MAX);
+        /* an erroneous word's flags are its auto-replacement */
+        if(n & SPELLWORD_ERROR)
+            len = spellWordToBytes(wd,wd,meWORD_FLAG_MAX);
+        else
+            len = spellUtf8ToBytes(wd,wd,meWORD_FLAG_MAX);
 #else
         len = (int) meStrlen(wd);
 #endif
@@ -3105,7 +3239,7 @@ spellWord(int f, int n)
     if(n & SPELLWORD_GUESS)
     {
         meWordBuf words[meGUESS_MAX];
-        meUByte *ss, *dd;
+        meUByte buff[spellDISPWORD_MAX+1], *dd;
         int nw, cw, ll, ii;
 
         if((nw = wordGuessGetList(wd,len,words)) < 0)
@@ -3114,9 +3248,9 @@ spellWord(int f, int n)
         *dd++ = '|';
         cw = 0;
         ll = meBUF_SIZE_MAX-3;
-        while((cw < nw) && (((ii=(int) meStrlen((ss=words[cw++])))*meCHAR_LEN_MAX) < ll))
+        while((cw < nw) && ((ii = spellWordToDisplayCharset(buff,words[cw++])) < ll))
         {
-            ii = spellWordToDisplayCharset(dd,ss);
+            memcpy(dd,buff,ii);
             dd += ii;
             *dd++ = '|';
             ll -= ii+1;
@@ -3129,8 +3263,12 @@ spellWord(int f, int n)
     {
         resultStr[0] = 'A';
         f = meWordGetFlagLen(wordCurr);
+#if MEOPT_UNICODE
+        spellBytesToForms(resultStr+1,meWordGetFlag(wordCurr),f);
+#else
         memcpy(resultStr+1,meWordGetFlag(wordCurr),f);
         resultStr[f+1] = '\0';
+#endif
     }
     else if(f == meTRUE)
         resultStr[0] = 'O';
@@ -3187,6 +3325,9 @@ findWordsNext(void)
     if(sfwMsk == NULL)
         return abortm;
     caseFlags = SPELL_CASE_FLOWER|SPELL_CASE_CLOWER;
+#if MEOPT_UNICODE
+    spellFormsReset();
+#endif
     wp = evalResult+meAFFIXBUF_SIZE_MAX;
     if(sfwWrd != NULL)
     {
