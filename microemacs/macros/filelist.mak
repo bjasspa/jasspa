@@ -79,7 +79,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	majormod.emf	matchit.emf	matrix.emf	mdtools.emf	\
 	mdview.emf	\
 	me.emf		mecua.emf	meemacs.emf	melogo.emf	\
-	meme3_8.emf	menedit.emf	mepinst.emf	meserver.emf	\
+	memcua.emf	menano.emf	menedit.emf	mepinst.emf	meserver.emf	\
 	meth.emf	metris.emf	misc.emf	mouse.emf	\
 	mouseosd.emf	mouserec.emf	msshift.emf	msyswin.emf	\
 	narrow.emf	newuser.emf	notes.emf	notesutl.emf	\
@@ -87,7 +87,8 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	openbsd.emf	openstep.emf	organiza.emf	organizd.emf	\
 	organize.emf	organizi.emf	organizl.emf	organizm.emf	\
 	organizt.emf	organizw.emf	osd.emf		osdcua.emf	\
-	osdhelp.emf	osdmisc.emf	osdnedit.emf	osf1.emf	\
+	osdemacs.emf	osdmcua.emf	osdhelp.emf	osdmisc.emf	\
+	osdnano.emf	osdnedit.emf	osf1.emf				\
 	pagefile.emf	password.emf	patience.emf	perltags.emf	\
 	phptags.emf	print.emf	printall.emf	printd.emf	\
 	printepc.emf	printers.emf	printf.emf	printstp.emf	\

@@ -1,0 +1,135 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 2026 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.Id $Id: m2nar015.2,v 1.1 2026/12/06 00:00:00 jon Exp $
+.Im MicroEmacs
+.so me.tni
+.TH nanoEmulation 2
+.XI nanoEmulation - "GNU nano Emulation"
+.SH "GNU NANO EMULATION"
+The GNU nano emulation gives \*(mS the default key bindings of the nano editor. It is set with the \fBEmulation\fR option
+of
+.Ht user-setup 3
+and takes effect when \*(mS is restarted. The bindings are defined in \fCmenano.emf\fR.
+.PP
+As in nano's own help, \fC^\fR\fIkey\fR is the \fCCtrl\fR key and \fCM-\fR\fIkey\fR is the \fCAlt\fR key, or
+\fCesc\fR followed by the key. Two keys are added for \*(mS: \fCM-x\fR runs any \*(mS command by name (instead of
+hiding the help lines) and \fCM-`\fR opens the menu bar.
+.SS "File Handling"
+.IP "\fC^S\fR"
+Save the current buffer.
+.IP "\fC^O\fR, \fCf3\fR"
+Write the buffer, prompting for the file name ("Save as").
+.IP "\fC^R\fR, \fCf5\fR, \fCinsert\fR"
+Insert a file at the cursor.
+.IP "\fC^X\fR, \fCf2\fR"
+Exit, asking whether to save a modified buffer. If another window is open (e.g. this help or a buffer list) it is
+closed instead.
+.SS "Editing"
+.IP "\fC^K\fR, \fCf9\fR"
+Cut the current line, or the marked region, into the cutbuffer. Consecutive cuts are collected.
+.IP "\fCM-6\fR, \fCM-^\fR"
+Copy the current line, or the marked region, into the cutbuffer and move down a line.
+.IP "\fC^U\fR, \fCf10\fR"
+Paste the cutbuffer.
+.IP "\fC^]\fR"
+Complete the current word, using the earlier words in the buffer.
+.IP "\fCM-3\fR"
+Comment or uncomment the line or marked lines.
+.IP "\fCM-U\fR, \fCM-E\fR"
+Undo and redo.
+.SS "Search and Replace"
+.IP "\fC^W\fR, \fC^F\fR, \fCf6\fR; \fC^Q\fR, \fC^B\fR"
+Search forwards; search backwards.
+.IP "\fCM-W\fR, \fCM-F\fR; \fCM-Q\fR, \fCM-B\fR"
+Find the next occurrence forwards; backwards.
+.IP "\fC^\e\fR, \fCM-R\fR"
+Replace, answering \fCy\fR, \fCn\fR or \fCa\fR (all) at each match.
+.SS "Deletion"
+.IP "\fC^H\fR, \fC^D\fR"
+Delete the character before the cursor, and under it.
+.IP "\fCM-backspace\fR, \fC^delete\fR"
+Delete the word to the left, and to the right.
+.IP "\fCM-delete\fR"
+Delete the current line or marked region (not into the cutbuffer).
+.IP "\fCM-T\fR"
+Cut to the end of the buffer.
+.SS "Operations"
+.IP "\fC^T\fR"
+Execute a command, its output is inserted at the cursor. At the prompt \fC^S\fR runs a spell check and \fC^J\fR
+justifies the whole buffer.
+.IP "\fCtab\fR, \fCS-tab\fR, \fCM-}\fR, \fCM-{\fR"
+Indent and unindent the marked region (\fCtab\fR inserts a tab when there is no mark).
+.IP "\fC^J\fR, \fCf4\fR; \fCM-J\fR"
+Justify the paragraph; justify the whole buffer.
+.IP "\fCM-V\fR"
+Enter the next keystroke verbatim.
+.IP "\fCM-:\fR, \fCM-;\fR"
+Start or stop recording a macro, and replay it.
+.IP "\fCf12\fR"
+Spell check the buffer.
+.SS "Moving Around"
+.IP "\fC^A\fR, \fC^E\fR, \fChome\fR, \fCend\fR"
+Start and end of the line.
+.IP "\fC^P\fR, \fC^N\fR, \fC^Y\fR, \fC^V\fR"
+Up and down a line, and a page (also \fCf7\fR and \fCf8\fR).
+.IP "\fC^space\fR, \fCM-space\fR, \fC^right\fR, \fC^left\fR"
+Next and previous word.
+.IP "\fC^up\fR, \fC^down\fR, \fCM-7\fR, \fCM-8\fR, \fCM-(\fR, \fCM-)\fR, \fCM-9\fR, \fCM-0\fR"
+Previous and next block or paragraph.
+.IP "\fCM-\e\fR, \fCM-/\fR, \fC^home\fR, \fC^end\fR"
+Start and end of the buffer.
+.IP "\fCM-home\fR, \fCM-end\fR"
+The first and last row in the window.
+.IP "\fC^_\fR, \fCM-G\fR"
+Go to a line.
+.IP "\fCM-]\fR"
+Go to the complementary bracket.
+.IP "\fCM-up\fR, \fCM-down\fR, \fCM--\fR, \fCM-+\fR; \fCM-<\fR, \fCM->\fR"
+Scroll the window up and down a line; left and right.
+.IP "\fC^L\fR"
+Center the current line.
+.IP "\fCM-left\fR, \fCM-right\fR, \fCM-,\fR, \fCM-.\fR"
+Switch to the previous and next buffer.
+.SS "Information"
+.IP "\fCf11\fR"
+Report the cursor position.
+.IP "\fCM-D\fR"
+Report the line, word and character counts.
+.IP "\fC^G\fR, \fCf1\fR"
+This help.
+.SS "Various"
+.IP "\fCM-A\fR, \fC^6\fR"
+Set or unset the mark, the marked region is hilighted.
+.IP "\fCM-P\fR"
+Turn visible white space on or off.
+.IP "\fCM-I\fR, \fCM-O\fR, \fCM-L\fR"
+Turn automatic indentation, tabs to spaces, and breaking of long lines on or off.
+.IP "\fCM-K\fR"
+Make \fC^K\fR cut from the cursor to the end of the line, or the whole line.
+.SS "Differences"
+.BS
+\fC^C\fR cancels a prompt but does not report the cursor position, use \fCf11\fR.
+.BU
+\fC^X\fR exits \*(mS rather than closing the buffer when several files are open.
+.BU
+The prompt of \fC^R\fR starts with the current directory.
+.BU
+\fC^T\fR does not filter a marked region, nor run a linter or formatter.
+.BU
+Not supported: the help lines and info bars at the bottom of the screen, soft wrapping, line numbers, anchors,
+shift selection, smart home, the mouse toggle and syntax hilighting toggle (\fCM-Z\fR, \fCM-C\fR, \fCM-N\fR, \fCM-S\fR,
+\fCM-H\fR, \fCM-M\fR, \fCM-Y\fR).
+.BE 0
+.SH "SEE ALSO"
+.na
+.Ht user-setup 3 ,
+.Ht execute-named-command 2 .
+.br
+.Hl "GNU Emacs Emulation" emacsEmulation 2 ,
+.Hl "CUA Emulation Quick Start" cuaEmulation 2
+.ad
+.FH

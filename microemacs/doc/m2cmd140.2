@@ -56,6 +56,9 @@ If this bit is set then the file hook  evaluation  is not  performed  when the
 file is loaded (i.e. the 
 .Hl "buffer's file hook"  fileHooks  2 
 is not executed).
+.IP \fB0x100\fR
+HTTP(S) only: the response header is kept in \fB:http-\fR buffer variables, see
+.Ht find-file 2 .
 .SH "SEE ALSO"
 .na
 .Ht buffer-mode 2 ,

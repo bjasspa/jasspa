@@ -156,14 +156,11 @@ This redefines the C++ major-mode extension list to include "\fC.h\fR" and "\fC.
 .SH "QUESTION (\*(Qn)"
 \*(Qu
 .SH ANSWER
-No not at the moment. The GNU Emacs bindings would be added as a compatibility
-file  (meemacs.emf)  in much the same way that the me3.8  bindings  are added, see
-meme3_8.emf.
-.PP
-From the user-setup(3), the user would then ask for "gnu" compatibility.
-.PP
-We would welcome  submissions for a gnu compatibility file, gnu.emf, to add to
-the release.
+Yes, the default \*(mS bindings are already close to GNU Emacs, and setting the
+Emulation to "\fCGNU Emacs\fR" in
+.Ht user-setup 3
+changes the keys  where they differ, see
+.Hl "GNU Emacs Emulation" emacsEmulation 2 .
 .PP
 The  \fBMeta\fR  key  (typically  \fCAlt\fR)  may be bound to key  strokes, as
 opposed to the menu short-cut from the
@@ -321,11 +318,10 @@ will terminate the macro and return control back to the caller.
 .SH "QUESTION (\*(Qn)"
 \*(Qu
 .SH ANSWER
-From
-.Ht user-setup 3
-set the Emulation to "\fCMicroEmacs  v3.8\fR". On re-starting (or Current) the
-macro file  \fCmeme3_8.emf\fR  is executed and the bindings  loaded. This file
-should restore your familiar execution set.
+The default \*(mS key bindings are close to the original MicroEMACS bindings,
+but many  commands  have been  renamed. See
+.Hl Compatibility Compatibility 2
+for a list of the original command names and their \*(mS equivalents.
 .PP
 .Hl "[FAQ Index]" faq - .
 .\">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>

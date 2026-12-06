@@ -10,29 +10,15 @@
 .so me.tni
 .TH global-mode 2
 .XI global-mode - "\*(C0Change a global buffer mode"
-.XI add-global-mode 3 "Set a global buffer mode"
-.XI delete-global-mode 3 "Remove a global buffer mode"
 .SH NAME
 .Me "|global-mode"
 global-mode \- Change a global buffer mode
-.br
-.Me "|add-global-mode"
-add-global-mode \- Set a global buffer mode
-.br
-.Me "|delete-global-mode"
-delete-global-mode \- Remove a global buffer mode
 .Me $a
 .SH SYNOPSIS
 .na
 .I n
 .B global-mode
 "\fImode\fR" \*(C0
-.br
-.B add-global-mode
-"\fImode\fR"
-.br
-.B delete-global-mode
-"\fImode\fR"
 .ad
 .SH DESCRIPTION
 .B global-mode
@@ -48,23 +34,6 @@ for a full description of the use of the argument \fIn\fR.
 The
 .Ht about 2
 command gives a list of the current global and buffer modes.
-.PP
-\fBadd-global-mode\fR  and  \fBdelete-global-mode\fR  are  macros  defined  in
-meme3_8.emf  which use  global-mode  to add or remove a global  mode. They are
-defined for backward  compatibility  with MicroEMACS v3.8 and for ease of use;
-they are simple macros, add-global-mode is defined as follows:
-.Me $emf-scheme
-.CS
-define-macro add-global-mode
-    ; Has the require mode been given as an argument, if so add it
-    !force 1 global-mode @1
-    !if &not $status
-        ; No - use 1 global-mode to add a mode
-        !nma 1 global-mode
-    !endif
-!emacro
-.CE 0
-.Me $ehf-scheme
 .SH EXAMPLE
 The following example globally disables
 .Ht exact 2m

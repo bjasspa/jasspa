@@ -1,6 +1,6 @@
 ; -!- emf -!-
 ;
-; Copyright (C) 2001-2023 JASSPA (www.jasspa.com)
+; Copyright (C) 2001-2026 JASSPA (www.jasspa.com)
 ;
 ; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 ; copying information.
@@ -9,8 +9,13 @@
 ; Authors:     Steven Phillips
 ;
 ; Notes:
-;     This is currently only a partical implementation created for proof
-;     of concept, please feel free to improve and submit correction.
+;     Built on the full CUA emulation (mecua.emf) with NEdit's own keys taken
+;     from the NEdit 5.7 source (the menu accelerators in nedit.c and the
+;     text widget translations in text.c). NEdit's Shift+Ctrl+letter keys
+;     cannot be told apart from Ctrl+letter so are not supported, CUA's keys
+;     for those commands remain. CUA's C-k prefix is moved to C-b as NEdit
+;     uses C-k to replay a keyboard macro.
+;
 ;     An emulation requires:
 ;        * Additional entries added to %emulate-names ("The full name")
 ;          and %emulate-value ("label" - should be 5 or less chars).
@@ -18,98 +23,87 @@
 ;          at the end of me.emf after the editor has been configured for
 ;          normal release - this allows any aspect of the editor to be
 ;          changed.
-;        * Optionally an "osdlabel.emf" macro file (see osdedit.emf) which
+;        * Optionally an "osdlabel.emf" macro file (see osdnedit.emf) which
 ;          is executed at the end of executing osd.emf. osd.emf is executed
 ;          when the user first opens the main menu and allows the emulation
 ;          to change anything on the main menu (although care must be taken
 ;          the menu is dynamically changed so the osd-main macro may need
 ;          replacing).
 ;
-;     See osdnedit.emf for OSD main menu changes for this emulation.
-;
-define-macro-file osd osd-new-buffer osd-save osd-save-as osd-close osd-undo osd-redo
-define-macro-file osdmisc osd-find-tag osd-search osd-goto-line
-define-macro-file osdhelp osd-help
-define-macro select-all
-  beginning-of-buffer
+execute-file "mecua"
+
+define-macro nedit-delete-to-start-of-line
   set-mark
-  end-of-buffer
-!emacro
-define-macro forward-paragraph-start
   beginning-of-line
-  !force 2 forward-paragraph
-  !if $status
-    backward-paragraph
-  !endif
+  -1 kill-region
 !emacro
-define-macro forward-word-start
-  !force 2 forward-word
+define-macro nedit-delete-to-end-of-line
+  set-mark
+  end-of-line
+  -1 kill-region
+!emacro
+; learn starts recording a keyboard macro, finish learn ends it
+define-macro nedit-learn-keystrokes
+  !force end-kbd-macro
+  !iif &not $status  start-kbd-macro
+!emacro
+; search forward for the hilighted text, or the word at the cursor, from the end
+; of the selection
+define-macro nedit-find-selection
+  !force 2 cua-get-region
   !if $status
+    set-variable #l3 $window-line
+    set-variable #l4 $window-col
+    exchange-point-and-mark
+    !iif &or &les $window-line #l3 &and &equ $window-line #l3 &les $window-col #l4  exchange-point-and-mark
+  !else
+    !iif &not &inw @wc  !force backward-word
+    !iif &not &inw @wc  !abort
+    forward-char
     backward-word
+    set-mark
+    forward-word
   !endif
+  copy-region
+  set-variable #l0 @y
+  -1 yank
+  !iif &seq #l0 ""  !abort
+  set-variable #l1 &bmode "magic"
+  -1 buffer-mode "magic"
+  !force search-forward #l0
+  set-variable #l2 $status
+  !iif #l1  1 buffer-mode "magic"
+  !iif &not #l2  !abort
 !emacro
 
-; get rid of all default ME bindings
--1 global-unbind-key "y"
-; create safety bindings so we can still do things
-1 global-bind-key prefix "C-a"
-global-bind-key execute-named-command "C-a x"
-; NEdit emulation
-global-bind-key abort-command "esc"
-global-bind-key backward-char "left"
-global-bind-key backward-line "up"
-global-bind-key forward-char "right"
-global-bind-key forward-line "down"
-global-bind-key backward-word "C-left"
-global-bind-key backward-paragraph "C-up"
-global-bind-key forward-word-start "C-right"
-global-bind-key forward-paragraph-start "C-down"
-global-bind-key backward-delete-char "backspace"
-149 global-bind-key buffer-mode "insert"
-global-bind-key forward-delete-char "delete"
-global-bind-key beginning-of-line "home"
-global-bind-key beginning-of-buffer "C-home"
-global-bind-key end-of-line "end"
-global-bind-key end-of-buffer "C-end"
-global-bind-key scroll-up "page-up"
-global-bind-key scroll-down "page-down"
-global-bind-key tab "tab"
-global-bind-key newline "return"
+; move CUA's C-k prefix to C-b, all the "C-k ..." bindings move with it
+2 global-bind-key prefix "C-b"
+set-variable .buffer-bind-key.map-to   "|C-b C-c|C-b C-u|"
 
-global-bind-key select-all "C-/"
-
-global-bind-key copy-region "C-c"
-global-bind-key osd-goto-line "C-l"
 1 global-bind-key osd-search "C-f"
-global-bind-key help "C-h"
-global-bind-key major-mode-help "A-C-h"
-global-bind-key insert-file "C-i"
-global-bind-key fill-paragraph "C-j"
-global-bind-key lower-case-region "C-^"
-global-bind-key osd-new-buffer "C-n"
-global-bind-key osd-file-open "C-o"
-global-bind-key print-buffer "C-p"
-global-bind-key save-buffers-exit-emacs "C-q"
+global-bind-key hunt-forward "C-g"
+global-bind-key nedit-find-selection "C-h"
 2 global-bind-key osd-search "C-r"
-global-bind-key osd-save "C-s"
-global-bind-key set-alpha-mark "A-m"
-global-bind-key goto-alpha-mark "A-g"
-global-bind-key yank "C-v"
-global-bind-key yank-rectangle "A-C-v"
-global-bind-key osd-close "C-w"
-global-bind-key kill-region "C-x"
-global-bind-key osd-undo "C-z"
-global-bind-key osd-redo "A-C-z"
-global-bind-key split-window-vertically "C-2"
-global-bind-key delete-window "C-1"
-global-bind-key start-kbd-macro "A-k"
-global-bind-key end-kbd-macro "A-C-k"
+global-bind-key osd-goto-line "C-l"
+global-bind-key nedit-delete-to-start-of-line "C-u"
+global-bind-key find-tag "C-d"
+global-bind-key ifill-paragraph "C-j"
 global-bind-key execute-kbd-macro "C-k"
-
-; reconfigure the buffer bindings
-set-variable .buffer-bind-key.map-from "|C-c C-c|C-c C-d|"
-set-variable .buffer-bind-key.map-to   "|C-b|C-u|"
-; always want msshift
-execute-file msshift
-; redo the mouse
-execute-file mouse
+global-bind-key nedit-learn-keystrokes "A-k"
+global-bind-key insert-file "A-i"
+global-bind-key pipe-shell-command "A-x"
+global-bind-key nedit-delete-to-end-of-line "C-delete"
+global-bind-key backward-paragraph "C-up"
+global-bind-key forward-paragraph "C-down"
+; keys a terminal cannot send
+!if &not &band $system 0x01
+  global-bind-key isearch-forward "C-i"
+  global-bind-key delete-window "C-1"
+  global-bind-key split-window-vertically "C-2"
+  global-bind-key cua-upper-case-region "C-6"
+  global-bind-key cua-lower-case-region "C-^"
+  global-bind-key indent-decrease "C-9"
+  global-bind-key indent-increase "C-0"
+  global-bind-key select-all "C-/"
+  global-bind-key quote-char "A-C-i"
+!endif

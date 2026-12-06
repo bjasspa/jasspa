@@ -32,8 +32,8 @@ set-variable %scrollb-value "|0|0x13e|0x1be|0x13f|0x1bf|"
 0 execute-file "keyboard"
 0 execute-file "schemes"
 ; Implemented Emulation modes
-set-variable %emulate-names "|<No Emulation>|GNU Emacs|CUA (Windows Style)|MicroEmacs v3.8|NEdit v5|"
-set-variable %emulate-value "||emacs|cua|me3_8|nedit|"
+set-variable %emulate-names "|<No Emulation>|GNU Emacs|GNU nano|CUA (Windows Style - Minimal)|CUA (Windows Style - Full)|NEdit v5|"
+set-variable %emulate-value "||emacs|nano|mcua|cua|nedit|"
 ; List of available mouse bindings
 set-variable %user-mouse-bname "|<not bound>|Drag region|Copy Rectangle|Kill Rectangle|Select Word|Default Pan|MS Pan|Find Buffer|Find Link|Find Tag|Find ME Help|Undo|No Move Yank|Replace Yank|Move to Yank|Reyank|Rectangle Yank|Collapse Current|Collapse All|Main Menu|Context Menu|"
 set-variable %user-mouse-bpick "||mouse-pick-type1|mouse-pick-rectangle|mouse-pick-rectangle|mouse-pick-type1|mouse-pan-pick|mouse-mspan-pick|void|mouse-pick-find-link|void|void|mouse-keepcl|||void|void|mouse-keepcl|void|void|||"
@@ -991,7 +991,7 @@ osd .osd.user-gener 390 "MdtxmfH" .scheme.osd-ebtt &cat "Sho\Hw Modes  " &mid $w
 0 define-macro user-setup-emulate
   !if &les @# 0
     -1 osd .osd.tmp
-    osd .osd.tmp 0 "bs" 29 0 0 0
+    osd .osd.tmp 0 "bs" 38 0 0 0
     set-variable #l0 0
     !while &not &seq "" &set #l1 &lget %emulate-names &inc #l0 1
       osd .osd.tmp #l0 "" #l1 #l0 user-setup-emulate-set
@@ -1047,9 +1047,9 @@ osd .osd.user-start 100 "EtxHfh" .scheme.osd-entry "###############" 4 user-set-
 osd .osd.user-start 103 "fh" "    "
 osd .osd.user-start 105 "Ctpfx" &cat .osd.checkbox-chars "\} Prompt to e\Hdit" 11 user-set-checkbox
 osd .osd.user-start 110 "Sfh" "  Compan\Hy File: " 120
-osd .osd.user-start 120 "EtxHf" .scheme.osd-entry "############################" 3 user-set-entry
+osd .osd.user-start 120 "EtxHf" .scheme.osd-entry "#####################################" 3 user-set-entry
 osd .osd.user-start 130 "Sfh" "  \HEmulation:    " 140
-osd .osd.user-start 140 "OtxmsfhHzR" .scheme.osd-entry 27 1 "" .osd.tmp user-setup-emulate
+osd .osd.user-start 140 "OtxmsfhHzR" .scheme.osd-entry 36 1 "" .osd.tmp user-setup-emulate
 osd .osd.user-start 141 "BdxfHR" .scheme.osd-ebtt &mid $window-chars 10 1 140
 osd .osd.user-start 147 ""
 osd .osd.user-start 150 "fh" "  Key Bindings: "

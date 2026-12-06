@@ -9,12 +9,19 @@
 ; Authors:     Gabriel Tabares-Barreiro, Steven Phillips
 ;
 ; Notes:
-;     This is currently only a partical implementation created for proof
-;     of concept, please feel free to improve and submit correction.
+;     Follows the Windows/Linux GUI conventions, plus the IBM CUA keys where
+;     they don't clash (f10 menu, S-f10 context menu, C-insert, S-insert and
+;     S-delete). Commands without a CUA key are under the C-k prefix, as in
+;     Visual Studio & VS Code; A-0 is the numeric argument prefix. Where a
+;     key cannot be typed in a terminal (e.g. C-tab, A-f4) another key does
+;     the same job.
+;
+;     All default bindings are removed, so leaving this emulation needs a
+;     restart.
 ;
 ;     See osdcua.emf for OSD main menu changes for this emulation.
 ;
-define-macro-file osd osd-new-buffer osd-close osd-undo osd-redo
+define-macro-file osd osd-new-buffer osd-save-as osd-close osd-undo osd-redo
 define-macro-file osdmisc osd-find-tag osd-search osd-goto-line
 define-macro-file osdhelp osd-help
 
@@ -58,6 +65,35 @@ define-macro-file osdhelp osd-help
   !endif
 !emacro
 
+; typing replaces a hilighted region: msshift-input is set as the buffer input hook
+; for the command after a region is hilighted, as in msshift.emf (and mouse.emf
+; calls it directly)
+0 define-macro msshift-input
+  set-variable .status "0"
+  !if &seq @cck "redraw"
+    !abort
+  !elif &seq @cck "callback"
+    !abort
+  !elif &seq @cck "idle-pick"
+    !abort
+  !endif
+  set-variable $buffer-input &con &seq .msshift.input "msshift-input" "" .msshift.input
+  ; @cc is the key itself when it is unbound, i.e. inserts
+  !if &or &seq @cck @cc &seq @cc "newline"
+    !force 0 cua-get-region
+    !iif $status  -1 kill-region
+  !endif
+  ; abort with .status "0" so ME still executes the key
+  !abort
+!emacro
+
+0 define-macro cua-input-set
+  !if &not &seq $buffer-input "msshift-input"
+    set-variable .msshift.input $buffer-input
+    set-variable $buffer-input msshift-input
+  !endif
+!emacro
+
 ; cut & copy only operate on the current hilight region
 define-macro cut
   3 cua-get-region
@@ -68,6 +104,7 @@ define-macro copy
   copy-region
   goto-position "\x81"
   show-region
+  cua-input-set
 !emacro
 ; paste must remove the hilight region first if there is one
 define-macro paste
@@ -86,6 +123,7 @@ define-macro select-all
   3 show-region
   goto-position "\x81"
   show-region
+  cua-input-set
 !emacro
 
 define-macro backspace
@@ -119,6 +157,7 @@ define-macro cua-lower-case-region
   3 show-region
   goto-position "\x81"
   show-region
+  cua-input-set
 !emacro
 
 define-macro cua-upper-case-region
@@ -130,6 +169,7 @@ define-macro cua-upper-case-region
   3 show-region
   goto-position "\x81"
   show-region
+  cua-input-set
 !emacro
 
 define-macro forward-paragraph-start
@@ -158,14 +198,31 @@ define-macro previous-buffer
 -1 global-unbind-key "y"
 ; create safety bindings so we can still do things
 ; Must bind the first prefix (for numeric args), execute-named-command & abort
-1 global-bind-key prefix "A-a"
-global-bind-key execute-named-command "A-c"
+1 global-bind-key prefix "A-0"
+2 global-bind-key prefix "C-k"
+global-bind-key execute-named-command "A-x"
 global-bind-key abort-command "esc"
+
+!if &and &band $system 0x01 &band $system 0x80
+  ; a terminal sends Alt+key as esc then key, and here esc aborts rather than being a prefix
+  set-variable #l0 -1
+  !while &len &set #l1 &mid "abcdefghijklmnopqrstuvwxyz0123456789" &inc #l0 1 1
+    translate-key &cat "C-[ " #l1 &cat "A-" #l1
+  !done
+  ; only those bound, a general C-[ C-x would catch esc tab, esc return and esc esc
+  set-variable #l0 0
+  !while &not &seq "" &set #l1 &lget "|f|s|v|" &inc #l0 1
+    translate-key &cat "C-[ C-" #l1 &cat "A-C-" #l1
+  !done
+!endif
 
 ; CUA emulation
 global-bind-key tab "tab"
 global-bind-key next-buffer "C-tab"
 global-bind-key previous-buffer "S-C-tab"
+global-bind-key next-buffer "C-page-down"
+global-bind-key previous-buffer "C-page-up"
+global-bind-key set-mark "C-space"
 global-bind-key newline "return"
 global-bind-key backward-char "left"
 global-bind-key backward-line "up"
@@ -173,8 +230,6 @@ global-bind-key forward-char "right"
 global-bind-key forward-line "down"
 global-bind-key backward-word "C-left"
 global-bind-key forward-word-start "C-right"
-5 global-bind-key backward-line "C-up"
-5 global-bind-key forward-line "C-down"
 1 global-bind-key scroll-up "C-up"
 1 global-bind-key scroll-down "C-down"
 global-bind-key backspace "backspace"
@@ -197,42 +252,98 @@ global-bind-key copy "C-c"
 global-bind-key execute-named-command "C-d"
 global-bind-key goto-matching-fence "C-e"
 global-bind-key isearch-forward "C-f"
-global-bind-key isearch-backward "A-C-f"
 global-bind-key goto-line "C-g"
-global-bind-key insert-file "C-i"
-global-bind-key ifill-paragraph "C-j"
-global-bind-key lower-case-word "A-l"
+global-bind-key query-replace-string "C-h"
 global-bind-key cua-lower-case-region "C-l"
-global-bind-key set-alpha-mark "C-m"
 global-bind-key osd-new-buffer "C-n"
-global-bind-key find-file "C-o"
+global-bind-key osd-file-open "C-o"
 global-bind-key print-buffer "C-p"
-655360 global-bind-key osd "C-q"
-global-bind-key query-replace-string "C-r"
+global-bind-key save-buffers-exit-emacs "C-q"
+global-bind-key isearch-backward "C-r"
 global-bind-key save-buffer "C-s"
-global-bind-key write-buffer "A-C-s"
-global-bind-key goto-alpha-mark "C-t"
-global-bind-key upper-case-word "A-u"
 global-bind-key cua-upper-case-region "C-u"
 global-bind-key paste "C-v"
-global-bind-key yank-rectangle "A-C-v"
 global-bind-key osd-close "C-w"
 global-bind-key cut "C-x"
 global-bind-key osd-redo "C-y"
 global-bind-key osd-undo "C-z"
-global-bind-key split-window-horizontally "C-t"
-global-bind-key split-window-vertically "A-C-t"
+global-bind-key copy "C-insert"
+global-bind-key paste "S-insert"
+global-bind-key cut "S-delete"
+
+global-bind-key execute-named-command "A-c"
+global-bind-key goto-alpha-mark "A-g"
+global-bind-key ifill-paragraph "A-j"
+global-bind-key lower-case-word "A-l"
+global-bind-key set-alpha-mark "A-m"
+global-bind-key upper-case-word "A-u"
+global-bind-key isearch-backward "A-C-f"
+global-bind-key osd-save-as "A-C-s"
+global-bind-key yank-rectangle "A-C-v"
+!if &not &band $system 0x01
+  global-bind-key change-font-size "C-="
+  1 global-bind-key change-font-size "C-+"
+  -1 global-bind-key change-font-size "C--"
+!endif
+!if &reg "/history/bndfav" "0"
+  set-variable #l0 9
+  !repeat
+    #l0 global-bind-key favorites-goto &cat "C-" #l0
+  !until &not &dec #l0 1
+  global-bind-key favorites-goto "C-0"
+!endif
+
 global-bind-key help "f1"
+global-bind-key context-menu "S-f1"
 global-bind-key major-mode-help "C-f1"
-global-bind-key grep  "f2"
+global-bind-key collapse-current "f2"
 global-bind-key hunt-forward "f3"
 global-bind-key hunt-backward "S-f3"
+global-bind-key diff-changes "f4"
 global-bind-key osd-close "C-f4"
 global-bind-key save-buffers-exit-emacs "A-f4"
+global-bind-key reread-file "f5"
+global-bind-key grep "f6"
+2 global-bind-key occur "S-f6"
+global-bind-key spell-buffer "f7"
+global-bind-key notes "f8"
+0xa0000 global-bind-key osd "f10"
+global-bind-key context-menu "S-f10"
+global-bind-key file-browser "C-f10"
+global-bind-key display-whitespaces "S-f11"
+global-bind-key toolbar "C-f11"
+global-bind-key find-tag "f12"
+global-bind-key context-menu "menu"
+
+; commands with no CUA key, under the C-k prefix
+global-bind-key delete-window "C-k 0"
+global-bind-key delete-other-windows "C-k 1"
+global-bind-key split-window-vertically "C-k 2"
+global-bind-key split-window-horizontally "C-k 3"
+global-bind-key next-window "C-k o"
+global-bind-key previous-window "C-k p"
+global-bind-key start-kbd-macro "C-k ("
+global-bind-key end-kbd-macro "C-k )"
+global-bind-key execute-kbd-macro "C-k e"
+global-bind-key insert-file "C-k f"
+global-bind-key find-buffer "C-k b"
+global-bind-key list-buffers "C-k C-b"
+global-bind-key grep "C-k g"
+global-bind-key osd-help "C-k h"
+global-bind-key describe-key "C-k k"
+global-bind-key describe-bindings "C-k i"
+global-bind-key command-apropos "C-k a"
+global-bind-key list-commands "C-k c"
+global-bind-key list-variables "C-k v"
+global-bind-key describe-variable "C-k d"
+global-bind-key describe-word "C-k w"
+global-bind-key help-command "C-k C-h"
+global-bind-key help-variable "C-k C-v"
+global-bind-key expand-abbrev-handle "C-k esc"
 
 ; reconfigure the buffer bindings
 set-variable .buffer-bind-key.map-from "|C-c C-c|C-c C-d|"
-set-variable .buffer-bind-key.map-to   "|C-#|C-~|"
+set-variable .buffer-bind-key.map-to   "|C-k C-c|C-k C-u|"
 
 0 define-macro msshift-pick
   set-variable .msshift.state 1
@@ -241,6 +352,7 @@ set-variable .buffer-bind-key.map-to   "|C-#|C-~|"
 0 define-macro msshift
   !if &equ .state 2
     3 show-region
+    cua-input-set
   !endif
   set-variable .state -1
 !emacro

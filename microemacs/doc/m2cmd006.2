@@ -11,24 +11,12 @@
 .TH buffer-mode 2
 .XI buffer-mode - "\*(C0Change a local buffer mode"
 .XI named-buffer-mode - "Change a named buffer mode"
-.XI add-mode 3 "Set a local buffer mode"
-.XI delete-mode 3 "Remove a local buffer mode"
-.XI unmark-buffer 3 "Remove buffer edited flag"
 .SH NAME
 .Me "|buffer-mode"
 buffer-mode \- Change a local buffer mode
 .br
 .Me "|named-buffer-mode"
 named-buffer-mode \- Change a named buffer mode
-.br
-.Me "|add-mode"
-add-mode \- Set a local buffer mode
-.br
-.Me "|delete-mode"
-delete-mode \- Remove a local buffer mode
-.br
-.Me "|unmark-buffer"
-unmark-buffer \- Remove buffer change flag
 .Me $a
 .SH SYNOPSIS
 .na
@@ -40,14 +28,6 @@ unmark-buffer \- Remove buffer change flag
 .B named-buffer-mode
 "\fIbuffer-name\fR"
 "\fImode\fR"
-.br
-.B add-mode
-"\fImode\fR"
-.br
-.B delete-mode
-"\fImode\fR"
-.br
-\fBunmark-buffer\fR
 .ad
 .SH DESCRIPTION
 .B buffer-mode
@@ -95,24 +75,6 @@ mode.
 .PP
 \fBnamed-buffer-mode\fR  changes the state of a given  buffer mode for a given
 buffer which may not be the current buffer.
-.PP
-\fBadd-mode\fR and  \fBdelete-mode\fR  are macros which use buffer-mode to add
-and remove a buffer mode.  \fBunmark-buffer\fR  is also a macro which  removes
-the  edit  flag  from  the  current  buffer.  They are  defined  for  backward
-compatibility  with MicroEMACS v3.8 and can be found in meme3_8.emf;  add-mode
-is defined as follows:
-.Me $emf-scheme
-.CS
-define-macro add-mode
-    ; Has the require mode been given as an argument, if so add it
-    !force 1 buffer-mode @1
-    !if &not $status
-        ; No - use 1 buffer-mode to add a mode
-        !nma 1 buffer-mode
-    !endif
-!emacro
-.CE 0
-.Me $ehf-scheme
 .SH NOTES
 When a buffer is created it inherits the current global mode state.
 .SH "SEE ALSO"

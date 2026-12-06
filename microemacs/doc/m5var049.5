@@ -40,7 +40,10 @@ connection may be reused.
 Create a console buffer  (\fC*ftp-console*\fR for ftp,  \fC*http-console*\fR for http) into which the FTP/HTTP command
 interactions with the remote server are logged.
 .IP \fBd\fR
-Show details of commands executed and returned headers.
+Show details of commands executed and returned headers. The HTTP request header is logged as sent, including any
+\fCAuthorization:\fR value (Basic authentication is only base64 encoded, so the password is readable), cookies and
+.Ht %http-header 5
+values such as access tokens; an FTP password is not logged. Take care when saving or sharing the console.
 .IP \fBh\fR
 HTTP(S) only: halt on a redirection. When this flag is not given \*(mS will automatically  follow up to 5 redirections
 (\fCLocation:\fR in the response header), note that a 

@@ -1,6 +1,6 @@
 ; -!- emf -!-
 ;
-; Copyright (C) 2004-2020 JASSPA (www.jasspa.com)
+; Copyright (C) 2004-2026 JASSPA (www.jasspa.com)
 ;
 ; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 ; copying information.
@@ -11,6 +11,8 @@
 ; Rebind the keys according to the GNU Emacs key binding. We cannot
 ; reproduced all of the bindings literally (obviously otherwise MicroEmacs
 ; will be huge) but retain the best compatibility that we can.
+;
+; See osdemacs.emf for OSD main menu changes for this emulation.
 ;
 ; create wrapper macros for commands which are differently named and create
 ; some missing commands, see GNU Emacs docs for help on these commands.
@@ -40,8 +42,302 @@ define-macro delete-horizontal-space
     forward-char
   !endif
 !emacro
+define-macro just-one-space
+  delete-horizontal-space
+  insert-string " "
+!emacro
 define-macro ediff
   @# gdiff @1 @2 @3 @4
+!emacro
+define-macro back-to-indentation
+  beginning-of-line
+  !while &and &not &seq @wc "" &sin @wc " \t"
+    forward-char
+  !done
+!emacro
+define-macro mark-whole-buffer
+  end-of-buffer
+  set-mark
+  beginning-of-buffer
+!emacro
+define-macro mark-paragraph
+  forward-paragraph
+  set-mark
+  backward-paragraph
+!emacro
+; prompts for the character code
+define-macro insert-char
+  &neg @# quote-char
+!emacro
+define-macro dired
+  !nma find-file
+!emacro
+define-macro narrow-to-region
+  3 narrow-buffer
+!emacro
+define-macro widen
+  !force 1 narrow-buffer
+!emacro
+; the function is found using the buffer's collapse definition (see collapse.emf)
+define-macro narrow-to-defun
+  set-position "\x85"
+  mark-function
+  3 narrow-buffer
+  !force goto-position "\x85"
+!emacro
+; a page is the text between form-feed characters
+define-macro narrow-to-page
+  set-position "\x85"
+  ; narrows are whole lines, a form-feed's line is in the page its other text is in
+  !force search-buffer "bM" "\f"
+  set-variable #l0 $status
+  !if #l0
+    forward-char
+    !iif &seq @wc "\n"  forward-line
+    beginning-of-line
+  !else
+    beginning-of-buffer
+  !endif
+  set-mark
+  goto-position "\x85"
+  !force search-buffer "M" "\f"
+  !if $status
+    !iif &gre $window-col 1  forward-line
+    beginning-of-line
+  !elif #l0
+    end-of-buffer
+  !else
+    goto-position "\x85"
+    -8 ml-write "[No page breaks in buffer]"
+  !endif
+  3 narrow-buffer
+  !force goto-position "\x85"
+!emacro
+; F4 ends the keyboard macro being recorded, otherwise runs the last one; the F4 is
+; recorded too, and end-kbd-macro does nothing when the macro is played back
+define-macro kmacro-end-or-call-macro
+  !force end-kbd-macro
+  !iif &not $status  @# execute-kbd-macro
+!emacro
+define-macro where-is
+  set-variable #l0 @ml03 "Where is command"
+  set-variable #l1 &kbind "" #l0
+  !if &seq #l1 ""
+    ml-write &spr "[%s is not on any key]" #l0
+  !else
+    ml-write &spr "[%s is on %s]" #l0 #l1
+  !endif
+!emacro
+
+; kill up to and including the n'th occurrence of a character, a character
+; loop leaves the search string and magic mode alone
+define-macro zap-to-char
+  !force set-variable #l0 @1
+  !iif &not $status  set-variable #l0 @mc "Zap to char: "
+  set-variable #l1 @#
+  set-mark
+  !if &les #l1 0
+    !while &les #l1 0
+      !repeat
+        !force backward-char
+        !if &not $status
+          exchange-point-and-mark
+          ml-write &spr "[Search failed: %s]" #l0
+          !abort
+        !endif
+      !until &seq @wc #l0
+      set-variable #l1 &add #l1 1
+    !done
+  !else
+    !while &gre #l1 0
+      !while &not &seq @wc #l0
+        !if &seq @wc ""
+          exchange-point-and-mark
+          ml-write &spr "[Search failed: %s]" #l0
+          !abort
+        !endif
+        forward-char
+      !done
+      forward-char
+      set-variable #l1 &sub #l1 1
+    !done
+  !endif
+  kill-region
+!emacro
+
+; a balanced (), [] or {} expression, otherwise a word
+define-macro kill-sexp
+  set-mark
+  emacs-skip-white
+  !if &sin @wc "([{"
+    goto-matching-fence
+    forward-char
+  !else
+    @# forward-word
+  !endif
+  kill-region
+!emacro
+
+define-macro transpose-words
+  set-position "\x85"
+  backward-word
+  set-mark
+  set-variable #l1 ""
+  !while &inw @wc
+    set-variable #l1 &cat #l1 @wc
+    forward-char
+  !done
+  set-variable #l2 ""
+  !while &and &not &seq @wc "" &not &inw @wc
+    set-variable #l2 &cat #l2 @wc
+    forward-char
+  !done
+  set-variable #l3 ""
+  !while &inw @wc
+    set-variable #l3 &cat #l3 @wc
+    forward-char
+  !done
+  !if &seq #l3 ""
+    goto-position "\x85"
+    -8 ml-write "[Don't have two words to transpose]"
+  !endif
+  -1 kill-region
+  insert-string &cat &cat #l3 #l2 #l1
+!emacro
+
+; Sentences end with . ? or ! followed by any closing brackets or quotes and
+; then white space or the end of the line, or at a blank line
+0 define-macro emacs-skip-white
+  !while &sin @wc " \t\n"
+    !force forward-char
+    !iif &not $status  !return
+  !done
+!emacro
+
+define-macro forward-sentence
+  !if &les @# 0
+    &neg @# backward-sentence
+    !return
+  !endif
+  set-variable #l0 @#
+  !while &gre #l0 0
+    emacs-skip-white
+    !repeat
+      set-variable #l1 @wc
+      !if &seq #l1 ""
+        !break
+      !elif &seq #l1 "\n"
+        forward-char
+        !if &seq "" &trb @wl
+          backward-char
+          !break
+        !endif
+      !elif &sin #l1 ".?!"
+        forward-char
+        !while &and &not &seq @wc "" &sin @wc ")]}\"'"
+          forward-char
+        !done
+        !iif &seq @wc ""  !break
+        !iif &sin @wc " \t\n"  !break
+      !else
+        forward-char
+      !endif
+    !until 0
+    set-variable #l0 &sub #l0 1
+  !done
+!emacro
+
+define-macro backward-sentence
+  !if &les @# 0
+    &neg @# forward-sentence
+    !return
+  !endif
+  set-variable #l0 @#
+  !while &gre #l0 0
+    ; step back over the white space before point
+    !repeat
+      !force backward-char
+      !iif &not $status  !return
+    !until &not &sin @wc " \t\n"
+    !repeat
+      !force backward-char
+      !iif &not $status  !break
+      !if &seq @wc "\n"
+        !if &seq "" &trb @wl
+          forward-char
+          emacs-skip-white
+          !break
+        !endif
+      !endif
+      !if &sin @wc " \t\n"
+        set-position "\x85"
+        !repeat
+          !force backward-char
+        !until &or &not $status &not &sin @wc ")]}\"'"
+        set-variable #l1 &sin @wc ".?!"
+        goto-position "\x85"
+        !if #l1
+          forward-char
+          emacs-skip-white
+          !break
+        !endif
+      !endif
+    !until 0
+    set-variable #l0 &sub #l0 1
+  !done
+!emacro
+
+define-macro kill-sentence
+  set-mark
+  @# forward-sentence
+  kill-region
+!emacro
+
+; Emacs prefix keys which are single keys in ME, read the next key and run its
+; command from the given "|key|command|..." list
+0 define-macro emacs-prefix
+  ml-write &cat @1 " -"
+  set-variable #l0 @cgk
+  !if &seq #l0 "C-g"
+    !abort
+  !endif
+  ; keys are the odd items in the list
+  set-variable #l1 &lfind @2 #l0
+  !if &or &not #l1 &not &band #l1 1
+    ml-write &spr "[%s %s is not supported]" @1 #l0
+    !abort
+  !endif
+  ml-write ""
+  set-variable #l1 &lget @2 &add #l1 1
+  !if @?
+    @# execute-named-command #l1
+  !else
+    execute-named-command #l1
+  !endif
+!emacro
+set-variable .emacs-prefix.C-x-n "|n|narrow-to-region|d|narrow-to-defun|p|narrow-to-page|w|widen|"
+set-variable .emacs-prefix.C-x-v "|v|vcs-coci|=|vcs-diff|l|vcs-log-file|u|vcs-revert|i|vcs-add|g|vcs-annotate|d|vcs-status|+|vcs-update|P|vcs-push|"
+set-variable .emacs-prefix.C-x-8 "|return|insert-char|"
+define-macro emacs-prefix-C-x-n
+  !if @?
+    @# emacs-prefix "C-x n" .emacs-prefix.C-x-n
+  !else
+    emacs-prefix "C-x n" .emacs-prefix.C-x-n
+  !endif
+!emacro
+define-macro emacs-prefix-C-x-v
+  !if @?
+    @# emacs-prefix "C-x v" .emacs-prefix.C-x-v
+  !else
+    emacs-prefix "C-x v" .emacs-prefix.C-x-v
+  !endif
+!emacro
+define-macro emacs-prefix-C-x-8
+  !if @?
+    @# emacs-prefix "C-x 8" .emacs-prefix.C-x-8
+  !else
+    emacs-prefix "C-x 8" .emacs-prefix.C-x-8
+  !endif
 !emacro
 
 ; C-k kill-line binding should kill to the end of line only
@@ -52,10 +348,11 @@ global-bind-key kill-line "C-k"
 1 global-bind-key backward-kill-word "esc backspace"
 
 global-bind-key kill-region "S-delete"
-global-bind-key backward-delete-char "delete"
 
 global-bind-key backward-paragraph "C-up"
 global-bind-key forward-paragraph "C-down"
+global-bind-key backward-paragraph "esc {"
+global-bind-key forward-paragraph "esc }"
 
 global-bind-key backward-word "A-left"
 global-bind-key forward-word "A-right"
@@ -63,9 +360,47 @@ global-bind-key forward-word "A-right"
 global-bind-key query-replace-string "esc %"
 global-bind-key expand-look-back "esc /"
 global-bind-key delete-horizontal-space "esc \\"
+global-bind-key just-one-space "esc space"
+
+; ME bindings which do something quite different (and sometimes harmful)
+global-bind-key zap-to-char "esc z"
+global-bind-key kill-sexp "esc C-k"
+global-bind-key kill-sentence "esc k"
+global-bind-key backward-sentence "esc a"
+global-bind-key forward-sentence "esc e"
+global-bind-key capitalize-word "esc c"
+global-bind-key back-to-indentation "esc m"
+global-bind-key find-tag "esc ."
+global-bind-key mark-paragraph "esc h"
+global-bind-key count-words "esc ="
+global-bind-key transpose-words "esc t"
+global-bind-key comment-line "esc ;"
+0xa0000 global-bind-key osd "esc `"
+global-bind-key save-some-buffers "C-x s"
+global-bind-key mark-whole-buffer "C-x h"
+154 global-bind-key buffer-mode "C-x C-q"
+global-bind-key emacs-prefix-C-x-n "C-x n"
+global-bind-key emacs-prefix-C-x-v "C-x v"
+global-bind-key emacs-prefix-C-x-8 "C-x 8"
+
+global-bind-key insert-file "C-x i"
+global-bind-key dired "C-x d"
+-1 global-bind-key next-buffer "C-x left"
+global-bind-key next-buffer "C-x right"
+!if &band $system 0x01
+  global-bind-key suspend-emacs "C-z"
+  global-bind-key suspend-emacs "C-x C-z"
+!endif
+
+global-bind-key help "f1"
+global-bind-key start-kbd-macro "f3"
+global-bind-key kmacro-end-or-call-macro "f4"
+0xa0000 global-bind-key osd "f10"
 
 ; help
-global-bind-key major-mode-help "C-h m"
-global-bind-key help-command "C-h f"
+define-macro-file hkinfo info
+global-bind-key describe-key "C-h c"
+global-bind-key where-is "C-h w"
+global-bind-key help-item "C-h o"
 global-bind-key info "C-h i"
 global-bind-key describe-variable "C-h v"

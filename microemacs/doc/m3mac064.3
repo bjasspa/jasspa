@@ -870,20 +870,20 @@ define-macro XXX-comp
 .Me $ehf-scheme
 The key bindings sometimes need to be protected where they have been redefined
 to perform  some other  operation  for example when  emulation  modes are used
-(i.e. \fBnedit\fR, \fBme3.8\fR). The buffer initialisation uses the command
+(e.g. \fBcua\fR, \fBnedit\fR). The buffer initialisation uses the command
 .B buffer-bind-create
 and the variables
-.B .buffer-bind-create.map-from
+.B .buffer-bind-key.map-from
 and
-.B .buffer-bind-create.map-to
+.B .buffer-bind-key.map-to
 which  define  replacement  keys for  bindings. As an example the  \fBnedit\fR
-emulation  mode uses key binding  \fCC-c C-c\fR and provides a buffer  binding
+emulation  mode uses key binding  \fCC-c\fR and provides a buffer  binding
 mapping to translate any key buffer binding to a different key. i.e.
 .Me $emf-scheme
 .CS
 ; reconfigure the buffer bindings
 set-variable .buffer-bind-key.map-from "|C-c C-c|C-c C-d|"
-set-variable .buffer-bind-key.map-to   "|C-b|C-u|"
+set-variable .buffer-bind-key.map-to   "|C-b C-c|C-b C-u|"
 .CE 0
 .Me $ehf-scheme
 .SS "Information Hiding with Collapse"
