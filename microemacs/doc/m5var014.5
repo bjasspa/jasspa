@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m5var014.5,v 2.6 2024/09/02 15:00:06 jon Exp $
+.Id $Id: m5var014.5,v 2.6 2026/12/02 18:17:20 jon Exp $
 .Im MicroEmacs variable|file
 .so me.tni
 .TH %http-post-data 5
@@ -34,8 +34,9 @@ will be changed from a \fBGET\fR to a \fBPOST\fR,  submitting  the required data
 cleared at this point so that if the request leads to a redirect, the data is only submitted on the first request.
 Only one of the variables can be used at a time.
 .PP
-When \fB%http-post-data\fR is set its value is submitted as URL encoded form data with a "\fCContent-Type:
-application/x-www-form-urlencoded\fR" header.
+When \fB%http-post-data\fR is set its value is submitted as URL encoded form
+data with a
+"\fCContent-Type: application/x-www-form-urlencoded\fR" header.
 .PP
 When \fB%http-post-file\fR is set its value must be the path of an existing local file or a buffer name (see below),
 which is submitted as the whole request body. The "\fCContent-Type:\fR" is the one given in
@@ -64,8 +65,7 @@ cannot be used with a form, \*(mS sets the form's boundary. For example:
 .CS
 set-variable %http-post-form "|tpurpose=assistants|ffile=/data/xc1.txt;filename=curriculum.txt;type=text/plain|"
 find-file "https://api.example.com/v1/files"
-.CE
-.PP
+.CE 
 A file name starting with a '\fC*\fR' is a buffer, the '\fC*\fR' is dropped and the rest is the buffer's name, e.g.
 "\fC**req*\fR" is buffer \fC*req*\fR. The buffer's content is sent exactly as
 .Ht write-buffer 2
