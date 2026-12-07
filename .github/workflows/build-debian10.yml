@@ -47,19 +47,31 @@ jobs:
               cd microemacs/src
               bash build.sh -t c
               bash build.sh -t w
+              bash build.sh -t cw
 
               build_dir="../bin/linux$(uname -r | cut -d. -f1)-intel64-gcc$(gcc -dumpversion)"
               test -x "$build_dir/mec"
               test -x "$build_dir/mew"
+              test -x "$build_dir/mecw"
               test -x "$build_dir/tfs"
               "$build_dir/mec" -V
               "$build_dir/mew" -V
+              "$build_dir/mecw" -V
+
+              build_dir="$(cd "$build_dir" && pwd)"
+              cd ../dev/mesingle
+              "$build_dir/mec" -p "@./mesgen" -f \
+                -p "$build_dir/mecw" \
+                -t "$build_dir/tfs" \
+                -o meswc.AppImage
+              test -x meswc.AppImage
 
               output="/src/debian10-build/Debian-10-x86_64"
               mkdir -p "$output"
-              cp "$build_dir/mec" "$build_dir/mew" "$build_dir/tfs" "$output/"
-              cp ../LICENSE "$output/"
-              cp ../release_readme.txt "$output/readme.txt"
+              cp "$build_dir/mec" "$build_dir/mew" "$build_dir/mecw" "$build_dir/tfs" "$output/"
+              cp meswc.AppImage "$output/"
+              cp ../../LICENSE "$output/"
+              cp ../../release_readme.txt "$output/readme.txt"
             '
           sudo chown -R "$(id -u):$(id -g)" debian10-build microemacs/bin
 
