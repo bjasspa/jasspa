@@ -55,8 +55,14 @@ If this bit is set the file will be loaded with
 .Ht rbin 2m
 mode enabled. See help on \fBrbin\fR  mode for more  information  on efficient
 editing of binary data files.
-.IP \fB0x100\fR
+.IP \fB0x400\fR
 HTTP(S) only: the response header is kept in \fB:http-\fR buffer variables, see
+.Ht find-file 2 .
+.IP \fB0x800\fR
+HTTP(S) only: the cookie jar's cookies are sent, see
+.Ht find-file 2 .
+.IP \fB0x1000\fR
+HTTP(S) only: the response's cookies are stored in the cookie jar, see
 .Ht find-file 2 .
 .SH "SEE ALSO"
 .na

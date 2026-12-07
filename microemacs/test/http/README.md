@@ -27,7 +27,7 @@ root, with the upload files in the current directory:
 
     test/http/run.sh [group ...]
 
-The groups are `apache tls auth limit slow 8081 timeout raw ipipe hdrvars`, all by default, each in a fresh
+The groups are `apache tls auth limit slow 8081 timeout raw ipipe hdrvars cookies`, all by default, each in a fresh
 mec with a scratch `HOME`. It prints PASS or FAIL for each test, and the http console for a failure.
 `MEC` selects the binary, the default is the debug mec in `src/`. `HTTEST_HOST` is the Apache
 server's host, default `localhost`, e.g. `HTTEST_HOST=shelob test/http/run.sh`. It starts
@@ -39,9 +39,18 @@ The tests check `$result`, the HTTP status or a negative error code as documente
 and that `find-file` fails when the request does.
 
 The `hdrvars` group checks the `:http-*` buffer variables of `find-file` and `ipipe-find-file` bit
-0x100 against `rawserver.php`'s `/headers` (case, padding, repeats, folding, bytes), a redirect, an
+0x400 against `rawserver.php`'s `/headers` (case, padding, repeats, folding, bytes), a redirect, an
 interim response, a 404, a body failure, a refused connection, and that a load without the bit,
 including `read-file` of the same URL, sets none.
+
+The `cookies` group checks the cookie jar, `find-file` bits 0x800 (send) and 0x1000 (store), against
+`rawserver.php`'s `/setcookie` as `127.0.0.1` and as `localhost`, the same server under two host names,
+so it needs the local raw server. It checks the bits alone and together, the `/cookies` registry
+values, empty values, `Max-Age` and `Expires` (stored, removing, the day stored), expired and
+malformed jar values, `Secure` over http, default and given paths with longest first and whole
+segment matching, a foreign `Domain`, the two hosts apart, redirects between them, `insert-file`
+with bits 0x400 and 0x1800, a `file-op` copy and `ipipe-find-file`. Domain matching between a host
+and its parent domains needs names with two dots, which a local test cannot rely on.
 
 The `ipipe` group, and the `ipipe` tests in `tls` and `timeout`, load with `ipipe-find-file` and wait
 for the last `$buffer-ipipe` call with `0 command-wait`, up to 30 seconds. The wait runs the event
@@ -108,7 +117,7 @@ lines.
 | Extra header | `echo.php`, `%http-header` `X-Me-Test: 1` | `header X-Me-Test: 1` |
 | Basic auth | `http://me:secret@localhost/metest/echo.php` | `header Authorization: Basic bWU6c2VjcmV0` |
 | Close option | `echo.php`, `%http-flags` containing `C` | `header Connection: close`, console: Closing |
-| Cookies | `cookie.php` twice, `%http-cookies` set to `""` first | second load receives `count=1; plain=1`, `%http-cookies` holds `count=2; plain=2` |
+| Cookies | `cookie.php` twice with `find-file` bits 0x1800, the jar emptied first | second load receives `plain=1; count=1` (longer path first), the jar holds `/cookies/localhost/metest/plain` = `0000h:2` |
 | Upload loop | `echo.php` with `upload-100k.bin`, repeated 200 times, as a post file and as a form | all succeed, Apache closes after 100 requests per connection (`MaxKeepAliveRequests`) and ME opens a new one |
 
 ## Raw server
@@ -140,7 +149,7 @@ every connection. Paths take `n`, a line count (20), the lines are as `lines.php
 | Recv timeout | `/hold?s=5`, `%sock-recv-timeout` 2 | fails after 2s, "Timed out waiting to read" |
 | Ready while busy | `ipipe-find-file` of `/hold?s=1` then a 2.7s `find-file`, `%sock-send-timeout` 2 | `hold page ok`, the late timer finds the connect done |
 | Bytes | `/bytes?n=5000&chunk=7&delay=2`, in `binary` or `rbin` mode | 5000 bytes of every value, chunked 7 bytes at a time 2ms apart |
-| Cookie merge | `/setcookie?c=a%3D1\|b%3D2`, then further values, `%http-cookies` set to `""` first | each cookie added, replaced or deleted (empty value) in `%http-cookies`, the page shows the `Cookie` header sent |
+| Cookie jar | `/setcookie[/path]?c=a%3D1\|b%3D2&to=URL`, bits 0x800 and 0x1000 | the `cookies` group: each `Set-Cookie` stored in or removed from `/cookies`, the page shows the `Cookie` header sent as `received: [...]`, `to` redirects |
 
 ## Apache config
 

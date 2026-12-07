@@ -179,7 +179,9 @@ extern  meBuffer *createBuffer(register meUByte *bname);
 #define BFND_MKNAM  0x20
 #define BFND_CLEAR  0x40
 #define BFND_READMSG 0x80                       /* Show the read message, even in a macro */
-#define BFND_HTTPHDR 0x100                      /* Set the :http-* buffer variables from the response header */
+#define BFND_HTTPHDR 0x400                      /* Set the :http-* buffer variables from the response header */
+#define BFND_COOKIESEND 0x800                   /* Send the cookie jar's cookies */
+#define BFND_COOKIEUPDT 0x1000                  /* Store the response's cookies in the jar */
 
 extern	meBuffer *bfind(meUByte *bname, int cflag);
 extern	void    resetBufferWindows(meBuffer *bp);
@@ -538,6 +540,10 @@ void ffReadFileClose(meIo *io, meUInt flags);
 #endif
 /* write to io->memBuf, see ffWriteBufferMemory */
 #define meRWFLAG_MEMORY     0x200000
+/* an http read sets the :http-* variables, sends the jar's cookies, stores the response's in it */
+#define meRWFLAG_HTTPHDR    0x400000
+#define meRWFLAG_COOKIESEND 0x800000
+#define meRWFLAG_COOKIEUPDT 0x1000000
 
 extern int      ffReadFile(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp, meLine *hlp,
                            meUInt uoffset, meUInt loffset, meInt length);
@@ -1080,11 +1086,11 @@ extern	int	searchBuffer(int f, int n);
 #define meSockIsFtp(io)    ((io)->conn->urlFlags & meSOCKFLG_CTRL_INUSE)
 
 int
-meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie, 
-               meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meUByte *rbuff);
+meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meUByte *hdr,
+               meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meUByte *rbuff);
 int
-meSockHttpBegin(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
-                meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meSockHttpReq **reqp);
+meSockHttpBegin(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meUByte *hdr,
+                meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meSockHttpReq **reqp);
 int
 meSockHttpContinue(meIo *io, meSockHttpReq *req, int want, int ready);
 meTime

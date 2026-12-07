@@ -873,6 +873,8 @@ typedef struct  meBuffer {
 #define meFILEKEEP_NOEOL 0x04
 #define meFILEKEEP_RAW   0x08
 #define meFILEKEEP_HTTPHDR 0x10                 /* the load sets the :http-* variables, cleared as it starts */
+#define meFILEKEEP_COOKIESEND 0x20              /* the load sends the jar's cookies, likewise */
+#define meFILEKEEP_COOKIEUPDT 0x40              /* the load stores Set-Cookie in the jar, likewise */
 
 
 #define BIFBLOW    0x01                         /* Buffer is to be blown away (bclear)  */
@@ -1622,6 +1624,8 @@ struct s_DragAndDrop
 #define meSOCKOPT_ASYNC         0x0400          /* an ipipe-find-file load, messages only go to the console */
 #define meSOCKOPT_HDRVARS       0x0800          /* keep the response header in hdrBuf for the :http-* variables */
 #define meSOCKOPT_CLOSE         0x1000
+#define meSOCKOPT_COOKIE_SEND   0x2000          /* send the matching cookies in the /cookies registry jar */
+#define meSOCKOPT_COOKIE_UPDT   0x4000          /* store each Set-Cookie in the jar */
 
 #define meSOCKFLG_USE_SSL       0x0001
 #define meSOCKFLG_EXPLICIT_SSL  0x0002
@@ -1670,11 +1674,6 @@ typedef struct meSockHttpReq meSockHttpReq;
 #define ftpPOS_INTERMED  3
 
 typedef void (*meSockLogger)(meUByte type,meUByte *txt,void *data);
-
-typedef struct meCookie {
-    meUByte *value;
-    meInt buffLen;
-} meCookie;
 
 #endif
 

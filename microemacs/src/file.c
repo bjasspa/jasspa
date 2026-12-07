@@ -2109,6 +2109,12 @@ insertFile(int f, int n)
 
     if((n & 2) == 0)
         flags |= meRWFLAG_PRESRVFMOD ;
+    if(n & 0x400)
+        flags |= meRWFLAG_HTTPHDR;
+    if(n & 0x800)
+        flags |= meRWFLAG_COOKIESEND;
+    if(n & 0x1000)
+        flags |= meRWFLAG_COOKIEUPDT;
     if(n & 4)
     {
         meUByte arg[meSBUF_SIZE_MAX] ;
@@ -2258,8 +2264,15 @@ findFileSingle(meUByte *fname, int bflag, meInt lineno, meUShort colno)
     }
     else if(!meModeTest(bp->mode,MDNACT))
         bp->intFlag |= BIFLOAD;
-    if((bflag & BFND_HTTPHDR) && meModeTest(bp->mode,MDNACT))
-        bp->fileKeep |= meFILEKEEP_HTTPHDR;
+    if(meModeTest(bp->mode,MDNACT))
+    {
+        if(bflag & BFND_HTTPHDR)
+            bp->fileKeep |= meFILEKEEP_HTTPHDR;
+        if(bflag & BFND_COOKIESEND)
+            bp->fileKeep |= meFILEKEEP_COOKIESEND;
+        if(bflag & BFND_COOKIEUPDT)
+            bp->fileKeep |= meFILEKEEP_COOKIEUPDT;
+    }
     bp->histNo = bufHistNo;
     return 1;
 }
@@ -2395,7 +2408,7 @@ findFile(int f, int n)
     *ss   = '\0';
     if(inputFileName(prompt,fname,0) <= 0)
         return meABORT;
-    n = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK|BFND_HTTPHDR)) | BFND_MKNAM | ((n & 0x40) ? BFND_READMSG:0);
+    n = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK|BFND_HTTPHDR|BFND_COOKIESEND|BFND_COOKIEUPDT)) | BFND_MKNAM | ((n & 0x40) ? BFND_READMSG:0);
     return findSwapFileList(fname,n,0,0);
 }
 
@@ -2417,7 +2430,7 @@ nextWndFindFile(int f, int n)
         return meABORT;
     if(meWindowPopup(NULL,NULL,WPOP_MKCURR,NULL) == NULL)
         return meFALSE;
-    n = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK|BFND_HTTPHDR)) | BFND_MKNAM;
+    n = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK|BFND_HTTPHDR|BFND_COOKIESEND|BFND_COOKIEUPDT)) | BFND_MKNAM;
     return findSwapFileList(fname,n,0,0);
 }
 #endif
@@ -2432,7 +2445,7 @@ readFile(int f, int n)
         return meABORT;
     if(n & 0x20)
 	frameCur->windowCur->buffer->intFlag |= BIFBLOW;
-    n = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK|BFND_HTTPHDR)) | BFND_MKNAM | ((n & 0x40) ? BFND_READMSG:0);
+    n = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK|BFND_HTTPHDR|BFND_COOKIESEND|BFND_COOKIEUPDT)) | BFND_MKNAM | ((n & 0x40) ? BFND_READMSG:0);
 #if MEOPT_UNICODE
     {
         /* re-reading the buffer's own file keeps a forced encoding and code page */
@@ -2462,7 +2475,7 @@ viewFile(int f, int n)	/* visit a file in VIEW mode */
 
     if (inputFileName((meUByte *)"View file", fname,0) <= 0)
         return meABORT ;
-    n = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK|BFND_HTTPHDR)) | BFND_MKNAM ;
+    n = (n & (BFND_CREAT|BFND_BINARY|BFND_CRYPT|BFND_RBIN|BFND_NOHOOK|BFND_HTTPHDR|BFND_COOKIESEND|BFND_COOKIEUPDT)) | BFND_MKNAM ;
     /* Add view mode globally so any new buffers will be created
      * with view mode */
     vv = meModeTest(globMode,MDVIEW) ;
@@ -2613,6 +2626,8 @@ writeFileChecks(meUByte *dfname, meUByte *sfname, meUByte *lfname, int flags)
 #define meFILEOP_MKDIR     0x100
 #define meFILEOP_CHMOD     0x200
 #define meFILEOP_TOUCH     0x400
+#define meFILEOP_COOKIESEND 0x800
+#define meFILEOP_COOKIEUPDT 0x1000
 #define meFILEOP_WC_MASK   0x005
 
 int
@@ -2673,6 +2688,10 @@ fileOp(int f, int n)
         dFlags |= meRWFLAG_NODIRLIST;
         if(n & meFILEOP_PRESRVTS)
             dFlags |= meRWFLAG_PRESRVTS;
+        if(n & meFILEOP_COOKIESEND)
+            dFlags |= meRWFLAG_COOKIESEND;
+        if(n & meFILEOP_COOKIEUPDT)
+            dFlags |= meRWFLAG_COOKIEUPDT;
     }
     else if(n & meFILEOP_MKDIR)
     {

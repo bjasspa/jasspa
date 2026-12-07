@@ -45,10 +45,11 @@ equivalent to setting the buffer variable
 except that no call is missed, the variable cannot be set until the command returns and a load which fails at once,
 e.g. an unknown host, has ended by then.
 .PP
-With bit \fB0x100\fR the \fB:http-\fR buffer variables described with \fBfind-file\fR are set before the call which
+With bit \fB0x400\fR the \fB:http-\fR buffer variables described with \fBfind-file\fR are set before the call which
 first has bit \fB0x400\fR of
 .Ht $buffer-ipipe-flags 5 ,
-the response header received.
+the response header received. With bits \fB0x800\fR and \fB0x1000\fR the cookie jar is read as each request is made
+and updated as each response header is received, so loads running at once see each other's cookies.
 .PP
 While the URL loads, mode
 .Ht pipe 2m
@@ -94,12 +95,10 @@ which fails later reports the failure on the message line.
 The variables
 .Ht %http-header 5 ,
 .Ht %http-post-data 5 ,
-.Ht %http-post-file 5 ,
-.Ht %http-post-form 5
+.Ht %http-post-file 5
 and
-.Ht %http-cookies 5
-are read when the command runs, the post variables are cleared as by \fBfind-file\fR, and \fB%http-cookies\fR is
-updated when the response header is received.
+.Ht %http-post-form 5
+are read when the command runs, the post variables are cleared as by \fBfind-file\fR.
 .PP
 .Ht %sock-send-timeout 5
 limits the wait to connect and send the request and

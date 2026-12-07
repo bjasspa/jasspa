@@ -1818,8 +1818,7 @@ struct meSockHttpReq {
     meUByte  *file;
     meUByte  *hdr;
     meSockPiece *pcs;                           /* the body, pcCount pieces of bodyLen bytes in all */
-    meCookie *cookie;
-    meCookie *rcookie;                          /* the cookie the response updates, NULL if none */
+    meUByte  *cookie;                           /* the Cookie header's value, NULL if none */
     FILE     *pfp;
     meUByte  *sndBase;                          /* the send buffer of sndSize bytes */
     meUByte  *sndBuf;                           /* what is being sent */
@@ -2029,17 +2028,12 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
             ss += sprintf((char *) ss,"\r\nContent-Type: %s",req->ctype);
         ss += sprintf((char *) ss,"\r\nContent-Length: %d",req->bodyLen);
     }
-    if((req->rcookie = req->cookie) != NULL)
+    if(req->cookie != NULL)
     {
-        if((req->cookie->value != NULL) && (req->cookie->value[0] != '\0'))
-        {
-            strcpy((char *) ss,"\r\nCookie: ");
-            ss += 10;
-            strcpy((char *) ss,(char *) req->cookie->value);
-            ss += strlen((char *) ss);
-        }
-        if(req->cookie->buffLen < 0)
-            req->rcookie = NULL;
+        strcpy((char *) ss,"\r\nCookie: ");
+        ss += 10;
+        strcpy((char *) ss,(char *) req->cookie);
+        ss += strlen((char *) ss);
     }
     if((hdr != NULL) && (hdr[0] != '\0'))
         ss += sprintf((char *) ss,"\r\n%s",hdr);
@@ -2061,6 +2055,471 @@ meSockHttpRequest(meIo *io, meSockHttpReq *req)
     req->sndLen = (meInt) (ss-req->sndBuf);
     req->state = meSOCKST_SEND;
     return 0;
+}
+
+/* The cookie jar is /cookies/<domain>[/<path segment>...]/<name> = "<DDDD><flags>:<value>", DDDD the hex day since 1970 the
+ * cookie expires at the end of (0000 when the session ends), flags s (Secure) and h (host-only). The cookies of a path are
+ * its node's children with a value, so the nesting gives the path segment matching */
+#define meCOOKIE_LEVEL_MAX 128
+#define meCOOKIE_EXPIRED_MAX 16
+#define meCOOKIE_SECURE    0x01
+#define meCOOKIE_HOSTONLY  0x02
+
+#define meCookieIsDigit(cc) (((cc) >= '0') && ((cc) <= '9'))
+#define meCookieDateDelim(cc) (((cc) == 0x09) || (((cc) >= 0x20) && ((cc) <= 0x2f)) || (((cc) >= 0x3b) && ((cc) <= 0x40)) || \
+                               (((cc) >= 0x5b) && ((cc) <= 0x60)) || (((cc) >= 0x7b) && ((cc) <= 0x7e)))
+
+static meUByte meCookieRoot[]="cookies";
+
+/* Days since 1970 of a Gregorian date, H. Hinnant's days_from_civil for a year from 0 */
+static meInt
+meCookieDays(int yy, int mm, int dd)
+{
+    int era, yoe, doy;
+    yy -= (mm <= 2);
+    era = yy / 400;
+    yoe = yy - era * 400;
+    doy = (153 * (mm + ((mm > 2) ? -3:9)) + 2) / 5 + dd - 1;
+    return era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+}
+
+/* The day since 1970 now, the seconds into it in *secs */
+static meInt
+meCookieToday(meInt *secs)
+{
+    time_t tt=time(NULL);
+    if(secs != NULL)
+        *secs = (meInt) (tt % 86400);
+    return (meInt) (tt / 86400);
+}
+
+/* Reads mn to mx digits at *pp before end, not followed by another, into *val */
+static int
+meCookieDigits(meUByte **pp, meUByte *end, int mn, int mx, int *val)
+{
+    meUByte *ss=*pp;
+    int vv=0, ll=0;
+    while((ss < end) && meCookieIsDigit(*ss) && (ll < mx))
+    {
+        vv = (vv * 10) + (*ss++ - '0');
+        ll++;
+    }
+    if((ll < mn) || ((ss < end) && meCookieIsDigit(*ss)))
+        return 0;
+    *pp = ss;
+    *val = vv;
+    return 1;
+}
+
+/* Parses an Expires date as RFC 6265 5.1.1 into the day since 1970 and the seconds into it, returns 0 if invalid */
+static int
+meCookieDate(meUByte *ss, meInt *days, meInt *secs)
+{
+    static char months[]="janfebmaraprmayjunjulaugsepoctnovdec";
+    meUByte *tk, *pp, cc;
+    int hh=-1, mi=0, se=0, dd=-1, mm=-1, yy=-1, ii, vv;
+    
+    for(;;)
+    {
+        while(((cc=*ss) != '\0') && meCookieDateDelim(cc))
+            ss++;
+        if(cc == '\0')
+            break;
+        tk = ss;
+        while(((cc=*ss) != '\0') && !meCookieDateDelim(cc))
+            ss++;
+        /* only the time may be followed by other chars, e.g. 08:49:37GMT */
+        pp = tk;
+        if((hh < 0) && meCookieDigits(&pp,ss,1,2,&vv) && (pp < ss) && (*pp++ == ':') && meCookieDigits(&pp,ss,1,2,&mi) &&
+           (pp < ss) && (*pp++ == ':') && meCookieDigits(&pp,ss,1,2,&se))
+            hh = vv;
+        else if((dd < 0) && ((pp=tk),meCookieDigits(&pp,ss,1,2,&vv)) && (pp == ss))
+            dd = vv;
+        else if((mm < 0) && ((ss-tk) >= 3))
+        {
+            for(ii=0 ; ii<36 ; ii+=3)
+                if(((tk[0]|0x20) == months[ii]) && ((tk[1]|0x20) == months[ii+1]) && ((tk[2]|0x20) == months[ii+2]))
+                    break;
+            if(ii < 36)
+                mm = (ii/3) + 1;
+            else if((yy < 0) && ((pp=tk),meCookieDigits(&pp,ss,2,4,&vv)) && (pp == ss))
+                yy = vv;
+        }
+        else if((yy < 0) && ((pp=tk),meCookieDigits(&pp,ss,2,4,&vv)) && (pp == ss))
+            yy = vv;
+    }
+    if((yy >= 0) && (yy < 70))
+        yy += 2000;
+    else if((yy >= 70) && (yy < 100))
+        yy += 1900;
+    if((hh < 0) || (hh > 23) || (mi > 59) || (se > 59) || (dd < 1) || (dd > 31) || (mm < 0) || (yy < 1601))
+        return 0;
+    *days = meCookieDays(yy,mm,dd);
+    *secs = (hh * 3600) + (mi * 60) + se;
+    return 1;
+}
+
+/* Lowercases host into buff, returns its length */
+static int
+meCookieHost(meUByte *host, meUByte *buff)
+{
+    meUByte cc;
+    int ll=0;
+    while(((cc=host[ll]) != '\0') && (ll < meSOCK_HOST_SIZE-1))
+        buff[ll++] = ((cc >= 'A') && (cc <= 'Z')) ? (cc | 0x20):cc;
+    buff[ll] = '\0';
+    return ll;
+}
+
+static int
+meCookieIsIp(meUByte *host)
+{
+    meUByte cc;
+    if(strchr((char *) host,':') != NULL)
+        return 1;
+    while((cc=*host++) != '\0')
+        if(!meCookieIsDigit(cc) && (cc != '.'))
+            return 0;
+    return 1;
+}
+
+/* Checks a cookie's lowercase domain dom against host hst of length hl, dom is set to hst when empty. Returns -1 to reject
+ * it, or 1 if host-only */
+static int
+meCookieDomain(meUByte *hst, int hl, meUByte *dom)
+{
+    int dl;
+    if(dom[0] == '\0')
+    {
+        strcpy((char *) dom,(char *) hst);
+        return 1;
+    }
+    if(!strcmp((char *) dom,(char *) hst))
+        return (strchr((char *) dom,'.') == NULL);
+    if(meCookieIsIp(hst) || ((dl = (int) strlen((char *) dom)) >= hl) || (hst[hl-dl-1] != '.') ||
+       strcmp((char *) (hst+hl-dl),(char *) dom) || (strchr((char *) dom,'.') == NULL))
+        return -1;
+    return 0;
+}
+
+/* Splits jar value vv into the expiry day and flags, returns the cookie's value or NULL if vv is not a cookie */
+static meUByte *
+meCookieValue(meUByte *vv, meInt *day, int *flags)
+{
+    meUByte cc;
+    int ii, dd=0;
+    for(ii=0 ; ii<4 ; ii++)
+    {
+        cc = vv[ii];
+        if(meCookieIsDigit(cc))
+            dd = (dd << 4) + cc - '0';
+        else if(((cc |= 0x20) >= 'a') && (cc <= 'f'))
+            dd = (dd << 4) + cc - 'a' + 10;
+        else
+            return NULL;
+    }
+    vv += 4;
+    *flags = 0;
+    while((cc=*vv++) != ':')
+    {
+        if(cc == '\0')
+            return NULL;
+        if(cc == 's')
+            *flags |= meCOOKIE_SECURE;
+        else if(cc == 'h')
+            *flags |= meCOOKIE_HOSTONLY;
+    }
+    *day = dd;
+    return vv;
+}
+
+/* Removes cookie np from jar, and the path and domain nodes this leaves empty */
+static void
+meCookieDelete(meRegNode *jar, meRegNode *np)
+{
+    meRegNode *pp;
+    if(regGetChild(np) != NULL)
+    {
+        regSet(np,NULL,NULL);
+        return;
+    }
+    for(;;)
+    {
+        pp = np->parent;
+        regDelete(np);
+        if((pp == jar) || (regGetValue(pp) != NULL) || (regGetChild(pp) != NULL))
+            break;
+        np = pp;
+    }
+}
+
+/* The Cookie header's value for a request to host and file as a malloced string, NULL if none. The cookies of longer paths
+ * come first, expired ones are removed */
+static meUByte *
+meCookieGet(meUByte *host, meUByte *file, int secure)
+{
+    meRegNode *jar, *np, *cn, *lvl[meCOOKIE_LEVEL_MAX], *expd[meCOOKIE_EXPIRED_MAX];
+    meUByte hst[meSOCK_HOST_SIZE], seg[meBUF_SIZE_MAX], exact[meCOOKIE_LEVEL_MAX], dep[meCOOKIE_LEVEL_MAX];
+    meUByte *dm, *ss, *vv, *buff=NULL, *nb, cc;
+    meInt day, today;
+    int nl=0, ne=0, ii, dd, maxd=0, len=0, size=0, nlen, vlen, flags, isIp;
+    
+    if((jar = regFind(NULL,meCookieRoot)) == NULL)
+        return NULL;
+    meCookieHost(host,hst);
+    isIp = meCookieIsIp(hst);
+    today = meCookieToday(NULL);
+    /* the host then each parent domain, not a top-level one */
+    dm = hst;
+    for(;;)
+    {
+        if((np = regFind(jar,dm)) != NULL)
+        {
+            dd = 0;
+            ss = file;
+            while(nl < meCOOKIE_LEVEL_MAX)
+            {
+                lvl[nl] = np;
+                exact[nl] = (dm == hst);
+                dep[nl++] = (meUByte) dd;
+                if(dd > maxd)
+                    maxd = dd;
+                while(*ss == '/')
+                    ss++;
+                if(((cc=*ss) == '\0') || (cc == '?') || (cc == '#'))
+                    break;
+                ii = 0;
+                while(((cc=*ss) != '\0') && (cc != '/') && (cc != '?') && (cc != '#'))
+                {
+                    if(ii < meBUF_SIZE_MAX-1)
+                        seg[ii++] = cc;
+                    ss++;
+                }
+                seg[ii] = '\0';
+                if((np = regFind(np,seg)) == NULL)
+                    break;
+                dd++;
+            }
+        }
+        if(isIp || ((dm = (meUByte *) strchr((char *) dm,'.')) == NULL) || (strchr((char *) ++dm,'.') == NULL))
+            break;
+    }
+    for(dd=maxd ; dd>=0 ; dd--)
+    {
+        for(ii=0 ; ii<nl ; ii++)
+        {
+            if(dep[ii] != dd)
+                continue;
+            for(cn=regGetChild(lvl[ii]) ; cn != NULL ; cn=regGetNext(cn))
+            {
+                if((regGetValue(cn) == NULL) || ((vv = meCookieValue(regGetValue(cn),&day,&flags)) == NULL))
+                    continue;
+                if((day != 0) && (day < today))
+                {
+                    if(ne < meCOOKIE_EXPIRED_MAX)
+                        expd[ne++] = cn;
+                    continue;
+                }
+                if(((flags & meCOOKIE_SECURE) && !secure) || ((flags & meCOOKIE_HOSTONLY) && !exact[ii]) ||
+                   (strpbrk((char *) vv,"\r\n") != NULL) || (strpbrk((char *) regGetName(cn),"\r\n") != NULL))
+                    continue;
+                nlen = (int) strlen((char *) regGetName(cn));
+                vlen = (int) strlen((char *) vv);
+                if((len + nlen + vlen + 4) > size)
+                {
+                    size = len + nlen + vlen + 256;
+                    if((nb = meRealloc(buff,size)) == NULL)
+                    {
+                        meNullFree(buff);
+                        return NULL;
+                    }
+                    buff = nb;
+                }
+                if(len)
+                {
+                    buff[len++] = ';';
+                    buff[len++] = ' ';
+                }
+                memcpy(buff+len,regGetName(cn),nlen);
+                len += nlen;
+                buff[len++] = '=';
+                memcpy(buff+len,vv,vlen);
+                len += vlen;
+            }
+        }
+    }
+    if(buff != NULL)
+        buff[len] = '\0';
+    for(ii=0 ; ii<ne ; ii++)
+        meCookieDelete(jar,expd[ii]);
+    return buff;
+}
+
+/* Trims leading and trailing white space from ss in place */
+static meUByte *
+meCookieTrim(meUByte *ss)
+{
+    meUByte *ee;
+    while((*ss == ' ') || (*ss == '\t'))
+        ss++;
+    ee = ss + strlen((char *) ss);
+    while((ee > ss) && ((ee[-1] == ' ') || (ee[-1] == '\t')))
+        ee--;
+    *ee = '\0';
+    return ss;
+}
+
+/* Stores Set-Cookie value ln, of a response to host and file, in the jar or removes the cookie it expires. Changes ln */
+static void
+meCookieStore(meIo *io, meUByte *host, meUByte *file, int secure, meUByte *ln)
+{
+    meRegNode *jar, *np, *cn;
+    meUByte hst[meSOCK_HOST_SIZE], dom[meSOCK_HOST_SIZE], seg[meBUF_SIZE_MAX], lbuf[256];
+    meUByte *nm, *vv, *ss, *ee, *an, *av, *ps=NULL, *pe, *nv, *why=NULL, cc;
+    meInt now, today, expDay=0, expSec=0, day=0;
+    meUInt ma=0;
+    int hl, ii, hostOnly, isSecure=0, hasMax=0, hasExp=0, del=0, flags;
+    
+    if((ee = (meUByte *) strchr((char *) ln,';')) != NULL)
+        *ee++ = '\0';
+    if((vv = (meUByte *) strchr((char *) ln,'=')) == NULL)
+        return;
+    *vv++ = '\0';
+    nm = meCookieTrim(ln);
+    vv = meCookieTrim(vv);
+    for(ss=nm ; (cc=*ss) != '\0' ; ss++)
+        if((cc <= ' ') || (cc == 0x7f) || (cc == '/'))
+            break;
+    if((nm[0] == '\0') || (cc != '\0') || ((ss-nm) >= meBUF_SIZE_MAX))
+        why = (meUByte *) "name";
+    pe = NULL;
+    dom[0] = '\0';
+    while((ss = ee) != NULL)
+    {
+        if((ee = (meUByte *) strchr((char *) ss,';')) != NULL)
+            *ee++ = '\0';
+        if((av = (meUByte *) strchr((char *) ss,'=')) != NULL)
+            *av++ = '\0';
+        else
+            av = ss + strlen((char *) ss);
+        an = meCookieTrim(ss);
+        av = meCookieTrim(av);
+        if(!meStricmp(an,(meUByte *) "max-age"))
+        {
+            /* a Max-Age of 0 or less removes the cookie, a huge one saturates */
+            ss = av + (av[0] == '-');
+            if(!meCookieIsDigit(*ss))
+                continue;
+            for(ma=0 ; meCookieIsDigit(*ss) ; ss++)
+                ma = (ma > ((0xffffffff - 9) / 10)) ? 0xffffffff:((ma * 10) + (*ss - '0'));
+            if(*ss != '\0')
+                continue;
+            hasMax = 1;
+            if(av[0] == '-')
+                ma = 0;
+        }
+        else if(!meStricmp(an,(meUByte *) "expires"))
+            hasExp = meCookieDate(av,&expDay,&expSec);
+        else if(!meStricmp(an,(meUByte *) "domain"))
+        {
+            if(av[0] == '.')
+                av++;
+            if(meCookieHost(av,dom) < (int) strlen((char *) av))
+                why = (meUByte *) "domain";
+        }
+        else if(!meStricmp(an,(meUByte *) "path"))
+        {
+            if(av[0] == '/')
+            {
+                ps = av;
+                pe = av + strlen((char *) av);
+            }
+        }
+        else if(!meStricmp(an,(meUByte *) "secure"))
+            isSecure = 1;
+    }
+    if(pe == NULL)
+    {
+        /* the default path is the request's up to its last '/' */
+        ps = pe = file;
+        while(((cc=*pe) != '\0') && (cc != '?') && (cc != '#'))
+            pe++;
+        while((pe > ps) && (pe[-1] != '/'))
+            pe--;
+        if(pe > ps)
+            pe--;
+    }
+    hl = meCookieHost(host,hst);
+    if((hostOnly = meCookieDomain(hst,hl,dom)) < 0)
+        why = (meUByte *) "domain";
+    if(isSecure && !secure)
+        why = (meUByte *) "secure over http";
+    today = meCookieToday(&now);
+    if(hasMax)
+    {
+        if(ma == 0)
+            del = 1;
+        else
+            day = today + ((now + (meInt) (ma % 86400)) / 86400) + (meInt) (ma / 86400);
+    }
+    else if(hasExp)
+    {
+        if((expDay < today) || ((expDay == today) && (expSec <= now)))
+            del = 1;
+        else
+            day = expDay;
+    }
+    if(day > 0xffff)
+        day = 0xffff;
+    np = NULL;
+    if((why == NULL) && (((jar = regFind(NULL,meCookieRoot)) != NULL) || (!del && ((jar = regSet(NULL,meCookieRoot,NULL)) != NULL))))
+    {
+        if(((np = regFind(jar,dom)) == NULL) && !del)
+            np = regSet(jar,dom,NULL);
+        ss = ps;
+        while(np != NULL)
+        {
+            while((ss < pe) && (*ss == '/'))
+                ss++;
+            if(ss >= pe)
+                break;
+            ii = 0;
+            while((ss < pe) && (*ss != '/'))
+            {
+                if(ii < meBUF_SIZE_MAX-1)
+                    seg[ii++] = *ss;
+                ss++;
+            }
+            seg[ii] = '\0';
+            if((cn = regFind(np,seg)) == NULL)
+                cn = (del) ? NULL:regSet(np,seg,NULL);
+            np = cn;
+        }
+        if(np != NULL)
+        {
+            cn = regFind(np,nm);
+            if(!secure && (cn != NULL) && (regGetValue(cn) != NULL) && (meCookieValue(regGetValue(cn),&expDay,&flags) != NULL) &&
+               (flags & meCOOKIE_SECURE))
+                why = (meUByte *) "secure over http";
+            else if(del)
+            {
+                if((cn != NULL) && (regGetValue(cn) != NULL))
+                    meCookieDelete(jar,cn);
+            }
+            else if((nv = meMalloc(strlen((char *) vv) + 8)) != NULL)
+            {
+                sprintf((char *) nv,"%04X%s%s:%s",(unsigned int) day,(isSecure) ? "s":"",(hostOnly) ? "h":"",vv);
+                regSet(np,nm,nv);
+                meFree(nv);
+            }
+        }
+    }
+    if(io->urlOpts & meSOCKOPT_LOG_DETAILS)
+    {
+        snprintf((char *) lbuf,sizeof(lbuf),"Cookie %.64s for %.64s: %s%s",nm,dom,(why != NULL) ? "rejected, ":((del) ? "removed":"stored"),
+                 (why != NULL) ? (char *) why:"");
+        ffSUrlLogger(io,meSOCKOPT_LOG_DETAILS,lbuf);
+    }
 }
 
 /* Adds response header line ln to io->hdrBuf, a status line starts a new header (an interim response is replaced by the next)
@@ -2303,103 +2762,10 @@ meSockHttpHeaderLine(meIo *io, meSockHttpReq *req, meUByte *ln)
     }
     else if(cc == 's')
     {
-        if((req->rcookie != NULL) && ((ln[1]|0x20) == 'e') && ((ln[2]|0x20) == 't') && (ln[3] == '-') && ((ln[4]|0x20) == 'c') &&
-           ((ln[5]|0x20) == 'o') && ((ln[6]|0x20) == 'o') && ((ln[7]|0x20) == 'k') && ((ln[8]|0x20) == 'i') && ((ln[9]|0x20) == 'e') && (ln[10] == ':'))
-        {
-            meUByte *vv, *ee, *dd, *de;
-            ss = ln+11;
-            while(((cc=*ss) == ' ') || (cc == '\t'))
-                ss++;
-            if((cc != '\0') && (cc != '=') && ((vv = (meUByte *) strchr((char *) ss,'=')) != NULL))
-            {
-                /* the value runs to the attributes or the end of the line, less trailing white space */
-                if((ee = (meUByte *) strchr((char *) vv,';')) == NULL)
-                    ee = vv + strlen((char *) vv);
-                while((ee > vv+1) && ((ee[-1] == ' ') || (ee[-1] == '\t')))
-                    ee--;
-                *ee = '\0';
-                vv++;
-                if((req->rcookie->value != NULL) && (req->rcookie->value[0] != '\0'))
-                {
-                    ll = (meInt) (vv - ss);
-                    if(strncmp((char *) req->rcookie->value,(char *) ss,ll))
-                    {
-                        cc = *vv;
-                        *vv = '\0';
-                        ss[-2] = ';';
-                        ss[-1] = ' ';
-                        if((dd=(meUByte *) strstr((char *) req->rcookie->value,(char *) (ss-2))) != NULL)
-                        {
-                            if((de = (meUByte *) strchr((char *) (dd+ll+2),';')) != NULL)
-                            {
-                                while((*dd++ = *de++) != '\0')
-                                    ;
-                            }
-                            else
-                                *dd = '\0';
-                        }
-                        *vv = cc;
-                        de = req->rcookie->value;
-                    }
-                    else if((de = (meUByte *) strchr((char *) (req->rcookie->value+ll),';')) != NULL)
-                        de += 2;
-                }
-                else
-                    de = NULL;
-                if(*vv != '\0')
-                {
-                    meUByte *ov=NULL;
-                    ll = (meInt) strlen((char *) ss)+1;
-                    if(de != NULL)
-                        ll += (meInt) strlen((char *) de)+2;
-                    if(ll > req->rcookie->buffLen)
-                    {
-                        ov = req->rcookie->value;
-                        ll = ((ll + 256) & ~15);
-                        if((req->rcookie->value = (meUByte *) malloc(ll)) == NULL)
-                        {
-                            if(io->urlOpts & meSOCKOPT_LOG_WARNING)
-                                ffSUrlLogger(io,meSOCKOPT_LOG_WARNING,(meUByte *) "meSock Error: Cookie malloc failure");
-                            ll = 0;
-                        }
-                        req->rcookie->buffLen = ll;
-                    }
-                    if((dd = req->rcookie->value) != NULL)
-                    {
-                        if(de != NULL)
-                        {
-                            if(de == dd)
-                            {
-                                while(*dd++ != '\0')
-                                    ;
-                            }
-                            else
-                            {
-                                while((*dd++ = *de++) != '\0')
-                                    ;
-                            }
-                            dd[-1] = ';';
-                            *dd++ = ' ';
-                        }
-                        while((*dd++ = *ss++) != '\0')
-                            ;
-                    }
-                    if(ov != NULL)
-                        free(ov);
-                }
-                else if(de == NULL)
-                {
-                    if(req->rcookie->value != NULL)
-                        req->rcookie->value[0] = '\0';
-                }
-                else if(de != req->rcookie->value)
-                {
-                    dd = req->rcookie->value;
-                    while((*dd++ = *de++) != '\0')
-                        ;
-                }
-            }
-        }
+        if((io->urlOpts & meSOCKOPT_COOKIE_UPDT) && ((ln[1]|0x20) == 'e') && ((ln[2]|0x20) == 't') && (ln[3] == '-') &&
+           ((ln[4]|0x20) == 'c') && ((ln[5]|0x20) == 'o') && ((ln[6]|0x20) == 'o') && ((ln[7]|0x20) == 'k') && ((ln[8]|0x20) == 'i') &&
+           ((ln[9]|0x20) == 'e') && (ln[10] == ':'))
+            meCookieStore(io,req->host,req->file,(req->flags & meSOCKFLG_USE_SSL),ln+11);
     }
     return 0;
 }
@@ -2830,6 +3196,7 @@ meSockHttpFree(meSockHttpReq *req)
     meNullFree(req->pass);
     meNullFree(req->file);
     meNullFree(req->hdr);
+    meNullFree(req->cookie);
     if(req->pcs != NULL)
     {
         for(ii=0 ; ii<req->pcCount ; ii++)
@@ -3107,8 +3474,8 @@ meSockHdrHasCType(meUByte *hdr)
 /* Creates a request with copies of its strings and the body as pieces, the send buffer has room for the header and a block of
  * the body. At most one of fdLen form data, postFName and postForm may be given. Returns NULL with *rr the error */
 static meSockHttpReq *
-meSockHttpNew(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
-              meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, int *rr)
+meSockHttpNew(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meUByte *hdr,
+              meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, int *rr)
 {
     meSockHttpReq *req;
     meInt ll;
@@ -3125,11 +3492,13 @@ meSockHttpNew(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user
     req->pass = meSockStrdup(pass,&err);
     req->file = meSockStrdup(file,&err);
     req->hdr = meSockStrdup(hdr,&err);
+    if(io->urlOpts & meSOCKOPT_COOKIE_SEND)
+        req->cookie = meCookieGet(host,file,(flags & meSOCKFLG_USE_SSL));
     ll = meFIOBUFSIZ + 1024 + (meInt) strlen((char *) file) + (meInt) strlen((char *) host);
     if(hdr != NULL)
         ll += (meInt) strlen((char *) hdr);
-    if((cookie != NULL) && (cookie->value != NULL))
-        ll += (meInt) strlen((char *) cookie->value);
+    if(req->cookie != NULL)
+        ll += (meInt) strlen((char *) req->cookie);
     if(user != NULL)
         ll += 2 * (meInt) strlen((char *) user);
     if(pass != NULL)
@@ -3141,7 +3510,6 @@ meSockHttpNew(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user
         meSockHttpFree(req);
         return NULL;
     }
-    req->cookie = cookie;
     req->port = port;
     req->flags = flags;
     
@@ -3235,8 +3603,8 @@ meSockHttpResult(int err)
 /* Creates and starts a request. Returns a meSOCKRET_WANT_* to wait for with the request's deadline set, 0 when the response
  * header is read or a negative error code, the request is in *reqp unless it could not be created */
 int
-meSockHttpBegin(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
-                meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meSockHttpReq **reqp)
+meSockHttpBegin(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meUByte *hdr,
+                meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meSockHttpReq **reqp)
 {
     meSockHttpReq *req;
     int ret;
@@ -3245,7 +3613,7 @@ meSockHttpBegin(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *us
     /* once the sockets are set up a failure is loading OpenSSL */
     if(meSockSetup(io,flags) < 0)
         return ((flags & meSOCKFLG_USE_SSL) && meSockHasInit) ? -24:-1;
-    if((req = meSockHttpNew(io,flags | (io->urlOpts & meSOCKOPT_CLOSE) | meSOCKFLG_INUSE,host,port,user,pass,file,cookie,hdr,
+    if((req = meSockHttpNew(io,flags | (io->urlOpts & meSOCKOPT_CLOSE) | meSOCKFLG_INUSE,host,port,user,pass,file,hdr,
                             fdLen,frmData,postFName,postForm,&ret)) == NULL)
     {
         if((ret == -1) && (io->urlOpts & meSOCKOPT_LOG_ERROR))
@@ -3308,13 +3676,13 @@ meSockHttpEnd(meSockHttpReq *req)
 /* The sync request, waits on the socket until the response header is read. Returns the status as meSockHttpStatus or a
  * negative error code */
 int
-meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meCookie *cookie,
-               meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meUByte *rbuff)
+meSockHttpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user, meUByte *pass, meUByte *file, meUByte *hdr,
+               meInt fdLen, meUByte *frmData, meUByte *postFName, meUByte *postForm, meUByte *rbuff)
 {
     meSockHttpReq *req;
     int ret, err;
     
-    ret = meSockHttpBegin(io,flags,host,port,user,pass,file,cookie,hdr,fdLen,frmData,postFName,postForm,&req);
+    ret = meSockHttpBegin(io,flags,host,port,user,pass,file,hdr,fdLen,frmData,postFName,postForm,&req);
     while(meSockIsWant(ret))
         ret = (meSockWaitFor(io,io->conn->sck,ret,req->deadline,&err) > 0) ? meSockHttpContinue(io,req,ret,1):meSockHttpFail(io,req,ret,err);
     if(ret >= 0)

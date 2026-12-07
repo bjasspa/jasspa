@@ -52,7 +52,7 @@ set-variable .httest.fail 0
 ;   console  items the http console must contain in order over all the loads
 ;   repeat   loads of the url (1), each must pass
 ;   post file and post data are set before each load, as is %http-post-form from %httest-form
-; An empty argument is not checked.
+; An empty argument is not checked. find-file is given the argument .httest-run.n, 1 by default.
 0 define-macro httest-run
   set-variable .name @1
   set-variable .url @2
@@ -74,7 +74,8 @@ set-variable .httest.fail 0
     !iif &not &seq .pdata ""  set-variable %http-post-data .pdata
     !iif &not &seq %httest-form ""  set-variable %http-post-form %httest-form
     set-variable $result ""
-    !force find-file .url
+    set-variable #l5 .n
+    !force #l5 find-file .url
     set-variable #l1 $status
     set-variable #l2 $result
     set-variable #l3 $buffer-bname
@@ -91,7 +92,10 @@ set-variable .httest.fail 0
       set-variable #l4 &spr "$result %s" #l2
     !elif &not &seq .text ""
       httest-find .text
-      !iif &not &seq .httest-find.miss ""  set-variable #l4 &cat "no text: " .httest-find.miss
+      !if &not &seq .httest-find.miss ""
+        beginning-of-buffer
+        set-variable #l4 &spr "no text: %s, first line '%s'" .httest-find.miss @wl
+      !endif
     !endif
     !if &not &seq #l4 ""
       set-variable .bad &add .bad 1
@@ -116,6 +120,8 @@ set-variable .httest.fail 0
   !iif &or &not &seq .why "" &seq %httest-verbose "1"  httest-dump
   find-buffer "*scratch*"
 !emacro
+
+set-variable .httest-run.n 1
 
 ; httest-check "name" condition "detail shown on failure"
 0 define-macro httest-check
@@ -264,12 +270,14 @@ define-macro httest-apache
   set-variable %http-flags "cC"
   httest-run "close option" &cat #l9 "echo.php" "header Connection: close" "200" "Closing" "Pooling" "" "" ""
   set-variable %http-flags "c"
-  set-variable %http-cookies ""
+  !force delete-registry "/cookies"
+  set-variable .httest-run.n 0x1801
   httest-run "cookie first" &cat #l9 "cookie.php" "received: (none)" "200" "" "" "" "" ""
-  httest-run "cookie second" &cat #l9 "cookie.php" "received: count=1; plain=1" "200" "" "" "" "" ""
-  httest-check "cookie variable" &seq %http-cookies "count=2; plain=2" &cat "%http-cookies is " %http-cookies
+  httest-run "cookie second" &cat #l9 "cookie.php" "received: plain=1; count=1" "200" "" "" "" "" ""
+  httest-ckreg "cookie jar" &cat %httest-host "/metest/plain" "0000h:2"
   httest-run "cookie redirect abs" &cat #l9 "redirect.php?type=abs" "redirect chain done" "200" "" "" "" "" ""
-  unset-variable %http-cookies
+  set-variable .httest-run.n 1
+  !force delete-registry "/cookies"
   httest-run "post file loop 200" &cat #l9 "echo.php" "raw body: 102400 bytes" "200" "|Reusing|Closing|New|" "" "200" %httest-u100 ""
   set-variable %httest-form &spr "|tn=1|ffile=%s|" %httest-u100
   httest-run "form loop 120" &cat #l9 "echo.php" "file file: name upload-100k.bin, size 102400" "200" "|Reusing|Closing|New|" "" "120" "" ""
@@ -292,9 +300,13 @@ define-macro httest-tls
   httest-run "tls 64 byte chunks" &cat #l9 "lines.php?n=2000&flush=1" "|0001999 abc|END 2000 lines|" "200" "" "" "" "" ""
   httest-run "tls connection close" &cat #l9 "lines.php?n=20000&mode=close" "END 20000 lines" "200" "Closing" "Pooling" "" "" ""
   httest-run "tls redirects" &cat #l9 "redirect.php?type=abs" "redirect chain done" "200" "" "" "" "" ""
-  set-variable %http-cookies ""
+  !force delete-registry "/cookies"
+  set-variable .httest-run.n 0x1801
+  httest-run "tls cookie first" &cat #l9 "cookie.php" "received: (none)" "200" "" "" "" "" ""
+  httest-run "tls cookie second" &cat #l9 "cookie.php" "received: plain=1; count=1" "200" "" "" "" "" ""
   httest-run "tls cookie redirect abs" &cat #l9 "redirect.php?type=abs" "redirect chain done" "200" "" "" "" "" ""
-  unset-variable %http-cookies
+  set-variable .httest-run.n 1
+  !force delete-registry "/cookies"
   httest-run "tls 40KB header" &cat #l9 "headers.php?len=40000" "headers ok" "200" "" "" "" "" ""
   httest-run "tls form data" &cat #l9 "echo.php" "|method: POST|value hello|" "200" "" "" "" "" "a=1&b=hello"
   httest-run "tls post file 1m" &cat #l9 "echo.php" "raw body: 1048576 bytes, md5 ac36225e52ba96a8c30778a7fab1e972" "200" "" "" "" %httest-u1m ""
@@ -358,11 +370,18 @@ define-macro httest-timeout
   httest-irun "ipipe ready while busy" &cat &cat "http://" %httest-raw "/hold?s=1" "hold page ok" "200"
 !emacro
 
-; httest-cookie "name" "c" "received" "cookies" - loads /setcookie?c=c, the page must report received as the Cookie header sent
-; and %http-cookies must then be cookies
-0 define-macro httest-cookie
-  httest-run @1 &cat &cat &cat "http://" %httest-raw "/setcookie?c=" @2 &cat "received: " @3 "200" "" "" "" "" ""
-  httest-check &cat @1 " variable" &seq %http-cookies @4 &spr "is '%s' not '%s'" %http-cookies @4
+; httest-ck "name" n "url" "received" - loads a /setcookie url of the raw server with find-file argument n, the page must report
+; received as the Cookie header sent
+0 define-macro httest-ck
+  set-variable .httest-run.n @2
+  httest-run @1 @3 &cat &cat "received: [" @4 "]" "200" "" "" "" "" ""
+  set-variable .httest-run.n 1
+!emacro
+
+; httest-ckreg "name" "key" "value" - the jar's /cookies/key must be value, "" for no cookie
+0 define-macro httest-ckreg
+  set-variable #l0 &reg &cat "/cookies/" @2 ""
+  httest-check @1 &seq #l0 @3 &spr "/cookies/%s is '%s' not '%s'" @2 #l0 @3
 !emacro
 
 define-macro httest-raw
@@ -401,18 +420,6 @@ define-macro httest-raw
   httest-run "raw no retry with form data, first" &cat #l9 "drop" "request 1 on this connection" "200" "" "" "" "" ""
   httest-run "raw no retry with form data, second" &cat #l9 "drop" "" "-8" "Reusing" "Reconnecting" "" "" "a=1"
   set-variable %http-flags "c"
-  ; Set-Cookie merged into %http-cookies: added, replaced at the end and start, trailing space, a name ending another's,
-  ; deleted in the middle, at the start and the last ones
-  set-variable %http-cookies ""
-  httest-cookie "raw cookie no attributes" "a%3D1|b%3D2" "(none)" "a=1; b=2"
-  httest-cookie "raw cookie replace last" "b%3D3" "a=1; b=2" "a=1; b=3"
-  httest-cookie "raw cookie replace first" "a%3D4%3B%20path%3D/" "a=1; b=3" "b=3; a=4"
-  httest-cookie "raw cookie trailing space" "c%3D5%20%20" "b=3; a=4" "b=3; a=4; c=5"
-  httest-cookie "raw cookie name suffix" "xa%3D6" "b=3; a=4; c=5" "b=3; a=4; c=5; xa=6"
-  httest-cookie "raw cookie delete middle" "a%3D%3B%20Max-Age%3D0" "b=3; a=4; c=5; xa=6" "b=3; c=5; xa=6"
-  httest-cookie "raw cookie delete first" "b%3D" "b=3; c=5; xa=6" "c=5; xa=6"
-  httest-cookie "raw cookie delete all" "xa%3D|c%3D" "c=5; xa=6" ""
-  unset-variable %http-cookies
 !emacro
 
 ; httest-ipipe-cb - the $buffer-ipipe of ipipe-find-file loads, records the calls in httest-load
@@ -628,11 +635,13 @@ define-macro httest-ipipe
   end-of-buffer
   httest-check "ipipe raw short body kept" &equ $window-line 2 &spr "line %s" $window-line
   !force 0 delete-buffer .httest-load.bname
-  set-variable %http-cookies ""
+  !force delete-registry "/cookies"
+  set-variable .httest-start.mode 0x1800
   httest-irun "ipipe cookie first" &cat #l9 "cookie.php" "received: (none)" "200"
-  httest-irun "ipipe cookie second" &cat #l9 "cookie.php?a=1" "received: count=1; plain=1" "200"
-  httest-check "ipipe cookie variable" &seq %http-cookies "count=2; plain=2" &cat "%http-cookies is " %http-cookies
-  unset-variable %http-cookies
+  httest-irun "ipipe cookie second" &cat #l9 "cookie.php?a=1" "received: plain=1; count=1" "200"
+  set-variable .httest-start.mode 0
+  httest-ckreg "ipipe cookie jar" &cat %httest-host "/count" "0000h:2"
+  !force delete-registry "/cookies"
   set-variable %http-post-form "|tname=value|"
   httest-irun "ipipe post form" &cat #l9 "echo.php" "|method: POST|value value|" "200"
   set-variable %http-post-form ""
@@ -773,11 +782,11 @@ set-variable .httest-hdrvars-cb.hdr ""
   find-buffer "*scratch*"
 !emacro
 
-; the :http-* buffer variables set by bit 0x100 of find-file and ipipe-find-file
+; the :http-* buffer variables set by bit 0x400 of find-file and ipipe-find-file
 define-macro httest-hdrvars
   set-variable #l8 &cat &cat "http://" %httest-raw "/"
   set-variable #l9 &cat &cat "http://" %httest-host "/metest/"
-  httest-hdrvars-load &cat #l8 "headers" 0x100
+  httest-hdrvars-load &cat #l8 "headers" 0x400
   httest-check "hdrvars status" &seq :http_status "200" &spr "'%s'" :http_status
   httest-check "hdrvars status header" &seq :http-status "999 bogus" &spr "'%s'" :http-status
   httest-check "hdrvars content-type" &seq :http-content-type "text/plain" &spr "'%s'" :http-content-type
@@ -786,7 +795,8 @@ define-macro httest-hdrvars
   httest-check "hdrvars folded" &seq :http-x-folded "first second part" &spr "'%s'" :http-x-folded
   httest-check "hdrvars set-cookie" &seq :http-set-cookie "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT\nb=2" &spr "'%s'" :http-set-cookie
   httest-check "hdrvars empty" &and &exi :http-x-empty &seq :http-x-empty "" "missing or not empty"
-  httest-check "hdrvars utf-8" &equ &len :http-x-utf8 4 &spr "length %s" &len :http-x-utf8
+  ; 4 chars in a Unicode build, 5 bytes in a code page one
+  httest-check "hdrvars utf-8" &equ &len :http-x-utf8 &add 3 &len "é" &spr "length %s" &len :http-x-utf8
   httest-check "hdrvars raw byte" &and &equ &len :http-x-latin 4 &not &seq :http-x-latin :http-x-utf8 &spr "length %s" &len :http-x-latin
   httest-check "hdrvars control dropped" &seq :http-x-ctl "ab" &spr "'%s'" :http-x-ctl
   !force 0x21 read-file $buffer-fname
@@ -795,27 +805,27 @@ define-macro httest-hdrvars
   httest-hdrvars-load &cat #l8 "headers?s=1" 0
   httest-check "hdrvars off" &not &exi :http_status "set"
   httest-hdrvars-done
-  httest-hdrvars-load &cat #l9 "redirect.php" 0x100
+  httest-hdrvars-load &cat #l9 "redirect.php" 0x400
   httest-check "hdrvars redirect" &and &seq :http_status "200" &not &exi :http-location &spr "'%s' location %s" :http_status &exi :http-location
   httest-hdrvars-done
-  httest-hdrvars-load &cat #l8 "redirto?to=http://127.0.0.1:9/x" 0x100
+  httest-hdrvars-load &cat #l8 "redirto?to=http://127.0.0.1:9/x" 0x400
   httest-check "hdrvars redirect then refused" &and &not &exi :http_status &not &exi :http-x-redirect &spr "status %s x-redirect %s" &exi :http_status &exi :http-x-redirect
   httest-hdrvars-done
   set-variable %http-flags "ch"
-  httest-hdrvars-load &cat #l8 "redirto?to=small" 0x100
+  httest-hdrvars-load &cat #l8 "redirto?to=small" 0x400
   set-variable %http-flags "c"
   httest-check "hdrvars redirect halted" &and &seq :http_status "302" &seq :http-x-redirect "yes" &spr "'%s' x-redirect %s" :http_status &exi :http-x-redirect
   httest-hdrvars-done
-  httest-hdrvars-load &cat #l8 "continue" 0x100
+  httest-hdrvars-load &cat #l8 "continue" 0x400
   httest-check "hdrvars 100 continue" &seq :http_status "200" &spr "'%s'" :http_status
   httest-hdrvars-done
-  httest-hdrvars-load &cat #l8 "nothere" 0x100
+  httest-hdrvars-load &cat #l8 "nothere" 0x400
   httest-check "hdrvars 404" &seq :http_status "404" &spr "'%s'" :http_status
   httest-hdrvars-done
-  httest-hdrvars-load &cat #l8 "badchunk" 0x100
+  httest-hdrvars-load &cat #l8 "badchunk" 0x400
   httest-check "hdrvars body failure" &seq :http_status "200" &spr "'%s'" :http_status
   httest-hdrvars-done
-  httest-hdrvars-load "http://127.0.0.1:9/x" 0x100
+  httest-hdrvars-load "http://127.0.0.1:9/x" 0x400
   httest-check "hdrvars refused" &not &exi :http_status "set"
   httest-hdrvars-done
   ; ipipe-find-file, set before the header stage call
@@ -824,7 +834,7 @@ define-macro httest-hdrvars
   set-variable .httest-load.want 1
   set-variable .httest-load.order ""
   set-variable .httest-hdrvars-cb.hdr ""
-  set-variable .httest-start.mode 0x100
+  set-variable .httest-start.mode 0x400
   httest-start &cat #l8 "headers" "httest-hdrvars-cb"
   set-variable .httest-start.mode 0
   httest-iwait
@@ -843,13 +853,100 @@ define-macro httest-hdrvars
   set-variable .httest-load.calls 0
   set-variable .httest-load.ended 0
   set-variable .httest-hdrvars-cb.hdr ""
-  set-variable .httest-start.mode 0x100
+  set-variable .httest-start.mode 0x400
   httest-start &cat #l8 "redirto?to=/" "httest-hdrvars-cb"
   set-variable .httest-start.mode 0
   httest-iwait
   find-buffer .httest-load.fbname
   httest-check "hdrvars ipipe redirect" &and &seq :http_status "200" &not &exi :http-x-redirect &spr "'%s' x-redirect %s" :http_status &exi :http-x-redirect
   httest-hdrvars-done
+!emacro
+
+; the cookie jar, find-file bits 0x800 send and 0x1000 store, against the raw server as 127.0.0.1 and localhost
+define-macro httest-cookies
+  set-variable #l0 &sin ":" %httest-raw
+  set-variable #l6 &lef %httest-raw &sub #l0 1
+  set-variable #l8 &cat "http://" %httest-raw
+  set-variable #l7 &cat "http://localhost:" &rig %httest-raw #l0
+  !force delete-registry "/cookies"
+  httest-ck "cookie off" 1 &cat #l8 "/setcookie?c=z%3D9" ""
+  httest-ckreg "cookie off not stored" &cat #l6 "/z" ""
+  httest-ck "cookie store" 0x1801 &cat #l8 "/setcookie?c=a%3D1|b%3D2" ""
+  httest-ckreg "cookie stored" &cat #l6 "/a" "0000h:1"
+  httest-ck "cookie send" 0x1801 &cat #l8 "/setcookie" "a=1; b=2"
+  httest-ck "cookie off sends none" 1 &cat #l8 "/setcookie" ""
+  httest-ck "cookie send only" 0x801 &cat #l8 "/setcookie?c=a%3D5" "a=1; b=2"
+  httest-ckreg "cookie send only unchanged" &cat #l6 "/a" "0000h:1"
+  httest-ck "cookie store only" 0x1001 &cat #l8 "/setcookie?c=a%3D6" ""
+  httest-ckreg "cookie store only stored" &cat #l6 "/a" "0000h:6"
+  httest-ck "cookie empty value" 0x1801 &cat #l8 "/setcookie?c=b%3D" "a=6; b=2"
+  httest-ckreg "cookie empty value stored" &cat #l6 "/b" "0000h:"
+  httest-ck "cookie max-age 0" 0x1801 &cat #l8 "/setcookie?c=b%3D%3B%20Max-Age%3D0" "a=6; b="
+  httest-ckreg "cookie max-age 0 removed" &cat #l6 "/b" ""
+  httest-ck "cookie expires past" 0x1801 &cat #l8 "/setcookie?c=a%3Dx%3B%20Expires%3DThu,%2001%20Jan%201970%2000:00:00%20GMT" "a=6"
+  !force find-registry "/cookies" 0
+  httest-check "cookie empty host removed" &not $status &spr "child %s" $result
+  httest-ck "cookie max-age" 0x1801 &cat #l8 "/setcookie?c=m%3D1%3B%20Max-Age%3D86400" ""
+  httest-ckreg "cookie max-age day" &cat #l6 "/m" &spr "%04Xh:1" &add &div $unix-time 86400 1
+  httest-ck "cookie expires" 0x1801 &cat #l8 "/setcookie?c=f%3D1%3B%20expires%3DFri,%2031%20Dec%209999%2023:59:59%20GMT" "m=1"
+  httest-ckreg "cookie expires day" &cat #l6 "/f" "FFFFh:1"
+  httest-ck "cookie max-age before expires" 0x1801 &cat #l8 "/setcookie?c=f%3D2%3B%20Max-Age%3D0%3B%20Expires%3DFri,%2031%20Dec%209999%2023:59:59%20GMT" "f=1; m=1"
+  httest-ckreg "cookie max-age before expires removed" &cat #l6 "/f" ""
+  ; an expired jar cookie is removed and not sent, nor is a malformed one
+  set-registry &cat &cat "/cookies/" #l6 "/old" "0001:v"
+  set-registry &cat &cat "/cookies/" #l6 "/bad" "zz"
+  httest-ck "cookie expired not sent" 0x1801 &cat #l8 "/setcookie" "m=1"
+  httest-ckreg "cookie expired removed" &cat #l6 "/old" ""
+  httest-ckreg "cookie malformed kept" &cat #l6 "/bad" "zz"
+  httest-ck "cookie secure over http" 0x1801 &cat #l8 "/setcookie?c=s%3D1%3B%20Secure" "m=1"
+  httest-ckreg "cookie secure over http rejected" &cat #l6 "/s" ""
+  set-registry &cat &cat "/cookies/" #l6 "/s" "0000s:1"
+  httest-ck "cookie secure not sent over http" 0x1801 &cat #l8 "/setcookie?c=s%3D2" "m=1"
+  httest-ckreg "cookie secure not replaced over http" &cat #l6 "/s" "0000s:1"
+  httest-ck "cookie path default" 0x1801 &cat #l8 "/setcookie/app/x?c=p%3D1" "m=1"
+  httest-ckreg "cookie path default stored" &cat #l6 "/setcookie/app/p" "0000h:1"
+  httest-ck "cookie path attribute" 0x1801 &cat #l8 "/setcookie/app/x?c=q%3D1%3B%20Path%3D/setcookie" "p=1; m=1"
+  httest-ckreg "cookie path attribute stored" &cat #l6 "/setcookie/q" "0000h:1"
+  httest-ck "cookie longer path first" 0x1801 &cat #l8 "/setcookie/app/y" "p=1; q=1; m=1"
+  ; /setcookie/application is not under /setcookie/app, q's path /setcookie is also /setcookie itself
+  httest-ck "cookie path segments" 0x1801 &cat #l8 "/setcookie/application" "q=1; m=1"
+  httest-ck "cookie relative path" 0x1801 &cat #l8 "/setcookie/app/x?c=r%3D1%3B%20Path%3Dno" "p=1; q=1; m=1"
+  httest-ckreg "cookie relative path default" &cat #l6 "/setcookie/app/r" "0000h:1"
+  httest-ck "cookie other domain" 0x1801 &cat #l8 "/setcookie?c=d%3D1%3B%20Domain%3Dexample.com" "q=1; m=1"
+  httest-ckreg "cookie other domain rejected" "example.com/d" ""
+  httest-ckreg "cookie other domain not here" &cat #l6 "/d" ""
+  ; a second name for the server has its own cookies
+  httest-ck "cookie other host" 0x1801 &cat #l7 "/setcookie?c=h%3D1%3B%20Domain%3Dlocalhost" ""
+  httest-ckreg "cookie other host stored" "localhost/h" "0000h:1"
+  httest-ck "cookie other host apart" 0x1801 &cat #l8 "/setcookie" "q=1; m=1"
+  httest-ck "cookie redirect" 0x1801 &cat &cat #l8 "/setcookie?c=rd%3D1&to=" &cat #l7 "/setcookie" "h=1"
+  httest-ckreg "cookie redirect stored" &cat #l6 "/rd" "0000h:1"
+  httest-ck "cookie redirect same host" 0x1801 &cat #l8 "/setcookie?c=rd%3D2&to=/setcookie" "q=1; m=1; rd=2"
+  ; insert-file, a second insert adding to the :http-* variables
+  !force 0 delete-buffer "*cktmp*"
+  find-buffer "*cktmp*"
+  !force 0x1c00 insert-file &cat #l8 "/setcookie?c=in%3D1"
+  httest-find "received: [q=1; m=1; rd=2]"
+  httest-check "cookie insert-file" &and &seq .httest-find.miss "" &seq :http-set-cookie "in=1" &spr "miss '%s' set-cookie '%s'" .httest-find.miss :http-set-cookie
+  httest-ckreg "cookie insert-file stored" &cat #l6 "/in" "0000h:1"
+  !force 0x400 insert-file &cat #l8 "/setcookie?c=j%3D1"
+  httest-check "cookie insert-file variables added" &and &seq :http_status "200" &seq :http-set-cookie "in=1\nj=1" &spr "status '%s' set-cookie '%s'" :http_status :http-set-cookie
+  !force 0 delete-buffer "*cktmp*"
+  ; file-op copy
+  set-variable #l1 &cat %httest-tmp "/ck.txt"
+  !force 0x1880 file-op &cat #l8 "/setcookie?c=fo%3D1" #l1
+  httest-check "cookie file-op" $status "copy failed"
+  httest-ckreg "cookie file-op stored" &cat #l6 "/fo" "0000h:1"
+  find-file #l1
+  httest-find "received: [q=1; in=1; m=1; rd=2]"
+  httest-check "cookie file-op sent" &seq .httest-find.miss "" &cat "miss " .httest-find.miss
+  !force 0 delete-buffer $buffer-bname
+  find-buffer "*scratch*"
+  set-variable .httest-start.mode 0x1800
+  httest-irun "cookie ipipe" &cat #l8 "/setcookie?c=ip%3D1" "received: [q=1; fo=1; in=1; m=1; rd=2]" "200"
+  set-variable .httest-start.mode 0
+  httest-ckreg "cookie ipipe stored" &cat #l6 "/ip" "0000h:1"
+  !force delete-registry "/cookies"
 !emacro
 
 define-macro start-up

@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m2cmd158.2,v 2.12 2023/02/21 12:07:15 jon Exp $
+.Id $Id: m2cmd158.2,v 2.12 2026/12/07 16:50:09 jon Exp $
 .Im MicroEmacs command|file|macrodevelop
 .so me.tni
 .TH file-op 2
@@ -21,59 +21,59 @@ file-op \- File system operations command
 .RS
 ( ["\fIdelete-file\fR"] ) | ( ["\fIdir-name\fR"] ) |
 .br
-( [ "\fIchmod-file\fR" "\fImode\fR" ] ) ]
+( [ "\fIchmod-file\fR" "\fImode\fR" ] ) | ( [ "\fItouch-file\fR" "\fIoffset\fR" ] ) ]
 .RE
 .ad
 .SH DESCRIPTION
 .B file-op
-can  be  used  to  perform   numerous  file  system   operations.   The  given
-argument  \fIn\fR must be used to determine the required  operation, the value
-is a bit based flag denoting the operation as follows:
+can be used to perform  numerous  file system  operations.  The given  argument  \fIn\fR must be used to determine the
+required operation, the value is a bit based flag denoting the operation as follows:
 .IP \fB0x010\fR
-Log-off  and close down the current ftp connect  (not a file system  operation
-but functionality was required and it had to go somewhere).
+Log-off and close down the current ftp connect (not a file system operation but  functionality was required and it had
+to go somewhere).
 .IP \fB0x020\fR
-When this bit is set the command  functionality is changed to delete-file, the
-single  argument  \fIdelete-file\fR  is deleted.  Note this can also  delete a
-directory if the directory is empty.
+When this bit is set the command  functionality  is changed to delete-file, the single argument  \fIdelete-file\fR  is
+deleted. Note this can also delete a directory if the directory is empty.
 .IP \fB0x040\fR
-When this bit is set the command  functionality  is changed to move-file,  the
-specified   \fIfrom-file\fR   is  moved  to  \fIto-file\fR.
+When this bit is set the command  functionality  is changed to move-file,  the specified  \fIfrom-file\fR  is moved to
+\fIto-file\fR.
 .IP \fB0x080\fR
-When this bit is set the command  functionality  is changed to copy-file,  the
-specified   \fIfrom-file\fR   is  copied  to  \fIto-file\fR.
+When this bit is set the command  functionality  is changed to copy-file, the specified  \fIfrom-file\fR  is copied to
+\fIto-file\fR.
 .IP \fB0x100\fR
-When this bit is set the  command  functionality  is  changed  to making a new
-directory,  the specified  \fIdir-name\fR  is the name of the new directory. A
-file or directory of the given name must not already exist.
+When this bit is set the command  functionality is changed to making a new directory, the specified  \fIdir-name\fR is
+the name of the new directory. A file or directory of the given name must not already exist.
 .IP \fB0x200\fR
-When this bit is set the  command  functionality  is changed to a change  mode
-type of operation.  \fIchmod-file\fR is the name of the file (or directory) to
-change and  \fImode\fR is the integer mode to apply. Note that the  \fImode\fR
-value is operating  system specific. The file attributes may be retrieved with
-the 
+When this bit is set the command functionality is changed to a change mode type of operation.  \fIchmod-file\fR is the
+name of the file (or directory) to change and \fImode\fR is the integer mode to apply. Note that the \fImode\fR  value
+is operating system specific. The file attributes may be retrieved with the 
 .Ht &stat 4 
 command.
+.IP \fB0x400\fR
+When this bit is set the  command  functionality  is  changed  to touch, the  modification  time of the local file (or
+directory) \fItouch-file\fR is set to the current time plus \fIoffset\fR seconds, on \s-1UNIX\s0 its access time too.
 .LP
-Only one operation can be performed per  invocation. The following bits in the
-given  argument  \fIn\fR  can  be  used  to  effect  the  behaviour  of  these
-operations:
+Only one operation can be performed per  invocation.  The following bits in the given argument  \fIn\fR can be used to
+effect the behaviour of these operations:
 .IP \fB0x01\fR
-Enables validity checks, these include a check that the proposed file does not
-already exist, if so  confirmation of writing is requested from the user. Also
-\*(mS checks all other current buffers for one with the proposed file name, if
-found, again  confirmation  is  requested.  Without this flag the command will
-always succeed wherever possible.
+Enables  validity  checks, these include a check that the proposed file does not already exist, if so  confirmation of
+writing is requested  from the user. Also \*(mS checks all other current  buffers for one with the proposed file name,
+if found, again confirmation is requested. Without this flag the command will always succeed wherever possible.
 .IP \fB0x02\fR
 Creates a backup of any file about to be deleted or over-written. Set help on
 .Ht $buffer-backup 5
 for backup file-name generation.
 .IP \fB0x04\fR
-When validity  checks are enabled (see bit 0x01 above) and this bit is set, if
-a problem is found the command aborts rather than prompting the user. Also see
-the error return codes in the notes section below.
-.IP \fB0x80\fR
+When  validity  checks are enabled (see bit 0x01 above) and this bit is set, if a problem is found the command  aborts
+rather than prompting the user. Also see the error return codes in the notes section below.
+.IP \fB0x08\fR
 When this bit is set then the files time stamp is preserved.
+.IP \fB0x800\fR
+When copying from an http or https URL, the cookie jar's cookies are sent, see
+.Ht find-file 2 .
+.IP \fB0x1000\fR
+When copying from an http or https URL, the response's cookies are stored in the cookie jar, see
+.Ht find-file 2 .
 .SH NOTES
 \fBhttp\fR and \fBhttps\fR files are not supported except as the source file when copying.  \fBftp\fR,  \fBftpe\fR and
 \fBftps\fR  files  are  fully  supported,  however  note that if moving a file from and to the same ftp site \*mS will
