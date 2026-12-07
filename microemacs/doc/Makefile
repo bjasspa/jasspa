@@ -13,6 +13,11 @@
 TOPDIR=..
 include $(TOPDIR)/etc/makeinc
 
+# Use the locally built nroff tools when the documentation is built directly
+# from this directory. A caller-provided PATH remains available after them.
+NROFF_BINDIR=	../../nroff/bin/$(UNAME)
+export PATH := $(abspath $(NROFF_BINDIR)):$(PATH)
+
 #
 # Build components
 #
