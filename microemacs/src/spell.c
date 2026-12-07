@@ -123,11 +123,19 @@ typedef struct meSpellRule {
     meUByte score;
     /* rule is used by find-words for continuation & guessList to eliminate twofold suffixes */
     meUByte rule;
+    /* offset in ending of the element tested against the word's last (suffix) or first (prefix) char */
+    meUByte edge;
     meUByte subRule[1];
 } meSpellRule;
 
 static meUByte meRuleFlags[SPELLRULE_COUNT];
 static meSpellRule *meRuleTable[SPELLRULE_COUNT];
+/* For each rule flag and byte c, the flag's rules whose edge element accepts c (or which have no
+ * ending), in rule order so guess list ties are unchanged, NULL terminated. Built with meRuleMax */
+static meSpellRule ***meRuleEdge[SPELLRULE_COUNT];
+/* the lowest score and rule of each suffix flag's rules, set by wordGuessScoreSuffixRules */
+static meUByte guessMinScore[SPELLRULE_COUNT];
+static meUByte guessMinRule[SPELLRULE_COUNT];
 static meRegexClass *meRuleClassLst;
 static meUByte meRuleClassCnt;
 static meUByte meRuleMax=1;
@@ -692,6 +700,44 @@ meDictionaryLoad(meDictionary *dict)
 }
 
 
+static int ruleElementFail(const meUByte *ec, meUByte wc);
+
+static int
+spellRuleEdgeBuild(void)
+{
+    meSpellRule *rr, ***tbl, **rp;
+    int ii, cc, cnt;
+
+    for(ii=0 ; ii<SPELLRULE_COUNT ; ii++)
+    {
+        if(meRuleEdge[ii] != NULL)
+        {
+            free(meRuleEdge[ii]);
+            meRuleEdge[ii] = NULL;
+        }
+        if(((rr = meRuleTable[ii]) == NULL) || (ii == SPELLRULE_REGEX))
+            continue;
+        cnt = 0;
+        for(cc=0 ; cc<256 ; cc++)
+            for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
+                if((rr->endingLen == 0) || !ruleElementFail(rr->ending+rr->edge,(meUByte) cc))
+                    cnt++;
+        if((tbl = meMalloc((sizeof(meSpellRule **)*256)+(sizeof(meSpellRule *)*(cnt+256)))) == NULL)
+            return meFALSE;
+        meRuleEdge[ii] = tbl;
+        rp = (meSpellRule **) (tbl+256);
+        for(cc=0 ; cc<256 ; cc++)
+        {
+            tbl[cc] = rp;
+            for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
+                if((rr->endingLen == 0) || !ruleElementFail(rr->ending+rr->edge,(meUByte) cc))
+                    *rp++ = rr;
+            *rp++ = NULL;
+        }
+    }
+    return meTRUE;
+}
+
 static int
 meSpellInitDictionaries(void)
 {
@@ -734,6 +780,11 @@ meSpellInitDictionaries(void)
                 } while((rr = rr->next) != NULL);
             }
         } while((--ii) > 0);
+        if(spellRuleEdgeBuild() <= 0)
+        {
+            meRuleMax = 0;
+            return meFALSE;
+        }
     }
     while(dict != NULL)
     {
@@ -1010,6 +1061,7 @@ spellRuleAdd(int f, int n)
                 rr->remove = NULL;
                 rr->append = NULL;
                 rr->endingLen = 0;
+                rr->edge = 0;
                 rr->removeLen = 0;
                 rr->appendLen = 0;
                 rr->changeLen = 0;
@@ -1030,6 +1082,7 @@ spellRuleAdd(int f, int n)
         else
         {
             meUByte ee[255];
+            int es=0;
 
             rule -= SPELLRULE_OFFST;
             if((meGetString((meUByte *)"Ending",MLNOSPACE,0,buff,255) <= 0) ||
@@ -1061,6 +1114,7 @@ spellRuleAdd(int f, int n)
             f = 0;
             while((cc=*ss++) != '\0')
             {
+                es = bb;
                 if(cc == '[')
                 {
                     meUByte c2, ff;
@@ -1138,9 +1192,11 @@ spellRuleAdd(int f, int n)
             memcpy(rr->ending,ee,bb+1);
             rr->endingLen = f;
             rr->changeLen = al - rl;
+            rr->edge = (meUByte) es;
             if(n < 0)
             {
                 meRuleFlags[rule] |= RULE_PREFIX;
+                rr->edge = 0;
                 n = -n;
             }
             else
@@ -1536,13 +1592,29 @@ ruleEndingCmp(meUByte *ww, meUByte *ending)
     return 0;
 }
 
+/* Returns non-zero if char wc fails the one ending element ec, as ruleEndingCmp tests it */
+static int
+ruleElementFail(const meUByte *ec, meUByte wc)
+{
+    meUByte cc=*ec;
+    if(cc & 0xf8)
+        return (wc != cc);
+    if(cc & 0x02)
+        return ((meRegexClassTest(meRuleClassLst[ec[1]],wc) != 0) == ((cc & 0x01) != 0));
+    if(cc & 0x01)
+        return (wc == ec[1]);
+    return 0;
+}
+#define rulePrefixEdgeFail(rr,wd)      ruleElementFail((rr)->ending+(rr)->edge,(wd)[0])
+#define ruleSuffixEdgeFail(rr,wd,wlen) ruleElementFail((rr)->ending+(rr)->edge,(wd)[(wlen)-1])
+
 static meUByte *
 wordApplyPrefixRule(meUByte *wd, int wlen, meSpellRule *rr)
 {
     meUByte *nw;
     int len;
 
-    if((rr->removeLen > wlen) || (((len=rr->endingLen) != 0) && ((len > wlen) || ruleEndingCmp(wd,rr->ending))))
+    if((rr->removeLen > wlen) || (((len=rr->endingLen) != 0) && ((len > wlen) || rulePrefixEdgeFail(rr,wd) || ((len > 1) && ruleEndingCmp(wd,rr->ending)))))
         return NULL;
     nw = wd - rr->changeLen;
     wordPrefixRuleAdd(nw,rr);
@@ -1555,7 +1627,7 @@ wordApplySuffixRule(meUByte *wd, int wlen, meSpellRule *rr)
     meUByte *ew, len;
 
     ew = wd+wlen;
-    if((rr->removeLen > wlen) || (((len=rr->endingLen) != 0) && ((len > wlen) || ruleEndingCmp(ew-len,rr->ending))))
+    if((rr->removeLen > wlen) || (((len=rr->endingLen) != 0) && ((len > wlen) || ruleSuffixEdgeFail(rr,wd,wlen) || ((len > 1) && ruleEndingCmp(ew-len,rr->ending)))))
         return NULL;
     ew -= rr->removeLen;
     wordSuffixRuleAdd(ew,rr);
@@ -2234,9 +2306,13 @@ FILE *fp;
 /* wordGuessCalcScore
  *
  * Given the user source word (swd) and a dictionary word (dwd) the
+ *
+ * Stops once the score reaches limit (the list's worst score, or maxScore), as the score only
+ * grows and every caller only tests whether it is below that worst score, or adds rule scores
+ * to it and tests that.
  */
 static int
-wordGuessCalcScore(const meUByte *swd, int slen, const meUByte *dwd, int dlen, int testFlag)
+wordGuessCalcScore(const meUByte *swd, int slen, const meUByte *dwd, int dlen, int testFlag, int limit)
 {
 #ifdef __LOG_FILE
     meUByte *swp=(meUByte *) swd, *dwp=(meUByte *) dwd;
@@ -2353,7 +2429,7 @@ wordGuessCalcScore(const meUByte *swd, int slen, const meUByte *dwd, int dlen, i
             dlen--;
             ldd = dd;
         }
-        if(scr >= maxScore)
+        if(scr >= limit)
             break;
     }
 #ifdef __LOG_FILE
@@ -2422,6 +2498,7 @@ wordGuessScoreSuffixRules(meUByte *word, int olen)
         if(meRuleFlags[ii] & RULE_SUFFIX)
         {
             use = 0;
+            guessMinScore[ii] = guessMinRule[ii] = maxScore;
             rr = meRuleTable[ii];
             while(rr != NULL)
             {
@@ -2429,7 +2506,7 @@ wordGuessScoreSuffixRules(meUByte *word, int olen)
                 rr->score = maxScore;
                 if((jj = rr->appendLen) < olen)
                 {
-                    if((scr = wordGuessCalcScore(word+olen-jj,jj,rr->append,jj,1)) < maxScore)
+                    if((scr = wordGuessCalcScore(word+olen-jj,jj,rr->append,jj,1,maxScore)) < maxScore)
                     {
                         use = 1;
                         rr->score = scr;
@@ -2454,7 +2531,7 @@ wordGuessScoreSuffixRules(meUByte *word, int olen)
                                     if((sbf = wordApplySuffixRule(buf,jj,sr)) != NULL)
                                     {
                                         sj = jj + sr->changeLen;
-                                        if((scr = wordGuessCalcScore(word+olen-sj,sj,buf,sj,1)) < maxScore)
+                                        if((scr = wordGuessCalcScore(word+olen-sj,sj,buf,sj,1,maxScore)) < maxScore)
                                         {
                                             use = 1;
                                             if(scr < sscr)
@@ -2472,6 +2549,10 @@ wordGuessScoreSuffixRules(meUByte *word, int olen)
                         rr->rule = sscr;
                     }
                 }
+                if(rr->score < guessMinScore[ii])
+                    guessMinScore[ii] = rr->score;
+                if(rr->rule < guessMinRule[ii])
+                    guessMinRule[ii] = rr->rule;
                 rr = rr->next;
             }
             if(use)
@@ -2487,7 +2568,7 @@ wordGuessAddAffixRulesToList(meUByte *sword, int slen, meUByte *bword, int blen,
                              meUByte *wfp, meUByte wfc, meUByte *flags, meUByte noflags, meWordBuf *words,
                              int *scores, int bScr, meUByte prf, meUByte srf)
 {
-    meSpellRule *rr;
+    meSpellRule *rr, **rp;
     meUByte el, *rws;
     int rwl, rScr, ii, fi;
 
@@ -2500,8 +2581,8 @@ wordGuessAddAffixRulesToList(meUByte *sword, int slen, meUByte *bword, int blen,
         {
             if((prf == 0) && ((srf == 0) || (meRuleFlags[ii] & RULE_MIXABLE)))
             {
-                rr = meRuleTable[ii];
-                while(rr != NULL)
+                rp = meRuleEdge[ii][bword[0]];
+                while((rr = *rp++) != NULL)
                 {
                     if(((rwl = blen+rr->changeLen) <= guessWordLenMax) &&
                        ((rws = wordApplyPrefixRule(bword,blen,rr)) != NULL))
@@ -2509,52 +2590,54 @@ wordGuessAddAffixRulesToList(meUByte *sword, int slen, meUByte *bword, int blen,
                         if(srf || (rr->subRuleLen == 0))
                         {
                             if((rwl >= guessWordLenMin) &&
-                               ((rScr = wordGuessCalcScore(sword,slen,rws,rwl,0)) < scores[meGUESS_MAX-1]))
+                               ((rScr = wordGuessCalcScore(sword,slen,rws,rwl,0,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
                                 wordGuessAddToList(rws,rwl,rScr,words,scores);
                         }
                         else if(((rScr = rwl - suffixRmvLenMax) < 1) ||
-                                ((rScr = wordGuessCalcScore(sword,(rScr < slen) ? rScr:slen,rws,rScr,1)) < scores[meGUESS_MAX-1]))
+                                ((rScr = wordGuessCalcScore(sword,(rScr < slen) ? rScr:slen,rws,rScr,1,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
                         {
                             wordGuessAddAffixRulesToList(sword,slen,rws,rwl,wfp,wfc,rr->subRule,rr->subRuleLen,words,scores,rScr,1,0);
                             if((rwl >= guessWordLenMin) &&
-                               ((rScr = wordGuessCalcScore(sword,slen,rws,rwl,0)) < scores[meGUESS_MAX-1]))
+                               ((rScr = wordGuessCalcScore(sword,slen,rws,rwl,0,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
                                 wordGuessAddToList(rws,rwl,rScr,words,scores);
                         }
                         wordPrefixRuleRemove(bword,rr);
                     }
-                    rr = rr->next;
                 }
             }
         }
-        else if((meRuleFlags[ii] & RULE_CAN_GUESS) && ((srf & 2) == 0))
+        else if((meRuleFlags[ii] & RULE_CAN_GUESS) && ((srf & 2) == 0) &&
+                /* the rule test below for the best rule of the flag */
+                ((bScr+guessMinScore[ii] < scores[meGUESS_MAX-1]) || ((srf == 0) && (bScr+guessMinRule[ii] < scores[meGUESS_MAX-1])) ||
+                 ((prf == 0) && ((wfc && (meRuleFlags[ii] & RULE_MIXABLE)) || (meRuleFlags[ii] & RULE_SUBR_USEP)))))
         {
             /* if prf is not 0 then this is a prefix subRule so doesn't matter if not mixable */
-            rr = meRuleTable[ii];
-            while(rr != NULL)
+            rp = meRuleEdge[ii][(blen > 0) ? bword[blen-1]:0];
+            while((rr = *rp++) != NULL)
             {
                 /* TODO? this does not support P1(S1)<base>S1(bs)S2(S1) */
                 if(((rwl = blen+rr->changeLen) <= guessWordLenMax) &&
+                   (((el=rr->endingLen) == 0) || (el <= blen)) &&
                    ((bScr+rr->score < scores[meGUESS_MAX-1]) || ((srf == 0) && (bScr+rr->rule < scores[meGUESS_MAX-1])) ||
-                    ((prf == 0) && ((meRuleFlags[ii] & RULE_MIXABLE) || ((meRuleFlags[ii] & RULE_SUBR_USEP) && rr->subRuleLen)))) &&
-                   (((el=rr->endingLen) == 0) || ((el <= blen) && !ruleEndingCmp(bword+blen-el,rr->ending))))
+                    ((prf == 0) && ((wfc && (meRuleFlags[ii] & RULE_MIXABLE)) || ((meRuleFlags[ii] & RULE_SUBR_USEP) && rr->subRuleLen)))) &&
+                   ((el <= 1) || !ruleEndingCmp(bword+blen-el,rr->ending)))
                 {
                     rws = wordSuffixRuleGetEnd(bword,blen,rr);
                     wordSuffixRuleAdd(rws,rr);
                     if((rwl >= guessWordLenMin) && (bScr+rr->score < scores[meGUESS_MAX-1]) &&
-                       ((rScr = wordGuessCalcScore(sword,slen,bword,rwl,0)) < scores[meGUESS_MAX-1]))
+                       ((rScr = wordGuessCalcScore(sword,slen,bword,rwl,0,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
                         wordGuessAddToList(bword,rwl,rScr,words,scores);
                     if(((srf == 0) && (bScr+rr->rule < scores[meGUESS_MAX-1]) &&
                         (((rScr = rwl - suffixRmvLenMax) < 1) ||
-                         ((rScr = wordGuessCalcScore(sword,(rScr < slen) ? rScr:slen,bword,rScr,1)) < scores[meGUESS_MAX-1]))) ||
+                         ((rScr = wordGuessCalcScore(sword,(rScr < slen) ? rScr:slen,bword,rScr,1,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))) ||
                        ((prf == 0) && (meRuleFlags[ii] & RULE_SUBR_USEP) && rr->subRuleLen))
                         wordGuessAddAffixRulesToList(sword,slen,bword,rwl,wfp,wfc,rr->subRule,rr->subRuleLen,words,scores,rScr,prf,
                                                      ((srf == 0) ? 1:3)|(meRuleFlags[ii] & RULE_MIXABLE));
-                    if((prf == 0) && (meRuleFlags[ii] & RULE_MIXABLE))
+                    if((prf == 0) && wfc && (meRuleFlags[ii] & RULE_MIXABLE))
                         /* don't allow any suffix rule to be added, prefix only */
                         wordGuessAddAffixRulesToList(sword,slen,bword,rwl,wfp,wfc,wfp,wfc,words,scores,0,0,(1|RULE_SUFFIX|RULE_MIXABLE));
                     wordSuffixRuleRemove(rws,rr);
                 }
-                rr = rr->next;
             }
         }
     }
@@ -2646,14 +2729,24 @@ wordGuessGetList(meUByte *word, int olen, meWordBuf *words)
                     }
 #endif
                     if((wlen >= guessWordLenMin) &&
-                       ((wScr = wordGuessCalcScore(word,olen,ww,wlen,0)) < scores[meGUESS_MAX-1]))
+                       ((wScr = wordGuessCalcScore(word,olen,ww,wlen,0,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
                         wordGuessAddToList(ww,wlen,wScr,words,scores);
                     if((wfl=meWordGetFlagLen(ent)) > 0)
                     {
+                        meUByte *wf=meWordGetFlag(ent);
+                        int mfl, fi;
                         memcpy(wb,ww,wlen);
                         if((wScr = wlen - suffixRmvLenMax) >= 1)
-                            wScr = wordGuessCalcScore(word,(wScr < olen) ? wScr:olen,wb,wScr,1);
-                        wordGuessAddAffixRulesToList(word,olen,wb,wlen,meWordGetFlag(ent),wfl,meWordGetFlag(ent),wfl,words,scores,wScr,0,0);
+                            wScr = wordGuessCalcScore(word,(wScr < olen) ? wScr:olen,wb,wScr,1,scores[meGUESS_MAX-1]);
+                        /* a mixable suffix is only of use with a mixable prefix, pass no
+                         * prefix flags when the word has none so its suffixes are not forced */
+                        for(mfl=0, fi=0 ; fi<wfl ; fi++)
+                            if((wf[fi] >= SPELLRULE_FIRST) && ((meRuleFlags[wf[fi]-SPELLRULE_OFFST] & (RULE_PREFIX|RULE_MIXABLE)) == (RULE_PREFIX|RULE_MIXABLE)))
+                            {
+                                mfl = wfl;
+                                break;
+                            }
+                        wordGuessAddAffixRulesToList(word,olen,wb,wlen,wf,mfl,wf,wfl,words,scores,wScr,0,0);
                     }
                     if(TTbreakTest(0))
                         return -1;
