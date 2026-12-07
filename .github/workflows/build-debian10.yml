@@ -61,7 +61,7 @@ jobs:
               build_dir="$(cd "$build_dir" && pwd)"
               cd ../dev/mesingle
               "$build_dir/mec" "@./mesgen" \
-                -p "$build_dir/mecw" \
+                -p "$build_dir/mecw" -f \
                 -t "$build_dir/tfs" \
                 -o mescw.AppImage
               test -x mescw.AppImage
