@@ -125,25 +125,16 @@ interpreted by the help hilighting defined in \fBhkehf.emf\fR.
 lines cannot commence with \fB!\fR,  \fB|\fR or  \fB$\fR in the first column.
 .SH EXAMPLE
 The following help entry defines the help for
-.Ht global-mode 2 ,
-.Ht add-global-mode 3
-and
-.Ht delete-global-mode 3 .
-It uses most features  mentioned, namely multiple link names, color and scheme
-changes and several hyper-text links:
+.Ht global-mode 2 .
+It uses most features mentioned, namely color and scheme changes and several
+hyper-text links:
 .CS
 ! 2 global-mode
-! 3 add-global-mode
-! 3 delete-global-mode
 ^[cE^[cENAME ^[cE^[cA
 
 
 |global-mode
     global-mode - Change a global buffer mode 
-|add-global-mode
-    add-global-mode - Set a global buffer mode 
-|delete-global-mode
-    delete-global-mode - Remove a global buffer mode 
 $a
 
 
@@ -151,8 +142,6 @@ $a
 
 
     ^[cCn^[cA ^[cDglobal-mode^[cA "^[cCmode^[cA" (^[cDesc m^[cA) 
-    ^[cDadd-global-mode^[cA "^[cCmode^[cA" 
-    ^[cDdelete-global-mode^[cA "^[cCmode^[cA" 
 
 
 ^[cE^[cEDESCRIPTION ^[cE^[cA
@@ -168,22 +157,6 @@ $a
 
     The ^[ls^[lminfo(2)^[le command gives a list of the current global
     and buffer modes. 
-
-    ^[cDadd-global-mode^[cA and ^[cDdelete-global-mode^[cA are macros
-    defined in me3_8.emf which use global-mode to add or remove a global
-    mode. They are defined for backward compatibility and for ease of
-    use; they are simple macros, add-global-mode is defined as follows: 
-^[sB
-        define-macro add-global-mode 
-            ; Has the require mode been given as an argument, if so add it 
-            !force 1 global-mode @1 
-            !if &not $status 
-                ; No - use 1 global-mode to add a mode 
-                !nma 1 global-mode 
-            !endif 
-        !emacro 
-
-^[sA
 
 ^[cE^[cEEXAMPLE ^[cE^[cA
 
