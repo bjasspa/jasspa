@@ -60,16 +60,16 @@ jobs:
 
               build_dir="$(cd "$build_dir" && pwd)"
               cd ../dev/mesingle
-              "$build_dir/mec" -p "@./mesgen" -f \
+              "$build_dir/mec" "@./mesgen" \
                 -p "$build_dir/mecw" \
                 -t "$build_dir/tfs" \
-                -o meswc.AppImage
-              test -x meswc.AppImage
+                -o mescw.AppImage
+              test -x mescw.AppImage
 
               output="/src/debian10-build/Debian-10-x86_64"
               mkdir -p "$output"
               cp "$build_dir/mec" "$build_dir/mew" "$build_dir/mecw" "$build_dir/tfs" "$output/"
-              cp meswc.AppImage "$output/"
+              cp mescw.AppImage "$output/"
               cp ../../LICENSE "$output/"
               cp ../../release_readme.txt "$output/readme.txt"
             '
@@ -80,3 +80,9 @@ jobs:
         with:
           name: Debian-10-x86_64
           path: debian10-build/Debian-10-x86_64
+
+      - name: Upload mescw.AppImage
+        uses: actions/upload-artifact@v6
+        with:
+          name: Debian-10-mescw.AppImage
+          path: debian10-build/Debian-10-x86_64/mescw.AppImage
