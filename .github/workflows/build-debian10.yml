@@ -60,16 +60,20 @@ jobs:
 
               build_dir="$(cd "$build_dir" && pwd)"
               cd ../dev/mesingle
-              "$build_dir/mec" "@./mesgen" \
-                -p "$build_dir/mecw" -f \
-                -t "$build_dir/tfs" \
-                -o mescw.AppImage
+              PATH="$build_dir:$PATH" bash mesgen.sh \
+                -d -o mesc -p "$build_dir/mec" -t "$build_dir/tfs"
+              PATH="$build_dir:$PATH" bash mesgen.sh \
+                -d -o mesw -p "$build_dir/mew" -t "$build_dir/tfs"
+              PATH="$build_dir:$PATH" bash mesgen.sh \
+                -d -o mescw.AppImage -p "$build_dir/mecw" -t "$build_dir/tfs"
+              test -x mesc
+              test -x mesw
               test -x mescw.AppImage
 
               output="/src/debian10-build/Debian-10-x86_64"
               mkdir -p "$output"
               cp "$build_dir/mec" "$build_dir/mew" "$build_dir/mecw" "$build_dir/tfs" "$output/"
-              cp mescw.AppImage "$output/"
+              cp mesc mesw mescw.AppImage "$output/"
               cp ../../LICENSE "$output/"
               cp ../../release_readme.txt "$output/readme.txt"
             '
