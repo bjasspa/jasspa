@@ -538,10 +538,10 @@ set-variable .httest-load.busy ""
   !elif &not &seq .res #l1
     set-variable #l4 &spr "$result %s not %s" #l1 .res
   !elif &seq &lef .res 1 "-"
-    !if &not &band .httest-load.flags 0x2000
+    !if &not &band .httest-load.flags 0x4000
       set-variable #l4 &spr "flags 0x%x not failed" .httest-load.flags
     !endif
-  !elif &not &equ &band .httest-load.flags 0x3f41 0x1f41
+  !elif &not &equ &band .httest-load.flags 0x7f01 0x3f01
     set-variable #l4 &spr "flags 0x%x" .httest-load.flags
   !elif &not .httest-load.status
     set-variable #l4 "ipipe-find-file failed"
@@ -578,7 +578,7 @@ set-variable .httest-load.busy ""
   !if &not &seq #l4 ""
   !elif .httest-iwait.timedout
     set-variable #l4 "timed out"
-  !elif &not &equ &band .httest-load.flags 0x3000 0x1000
+  !elif &not &equ &band .httest-load.flags 0x6000 0x2000
     set-variable #l4 &spr "flags 0x%x" .httest-load.flags
   !else
     find-buffer .httest-load.fbname
@@ -688,7 +688,7 @@ define-macro httest-ipipe
   find-buffer .httest-load.bname
   ipipe-kill
   httest-iwait
-  httest-check "ipipe kill" &and &seq .httest-load.result "-1009" &band .httest-load.flags 0x2000 &spr "result %s flags 0x%x" .httest-load.result .httest-load.flags
+  httest-check "ipipe kill" &and &seq .httest-load.result "-1009" &band .httest-load.flags 0x4000 &spr "result %s flags 0x%x" .httest-load.result .httest-load.flags
   httest-check "ipipe kill keeps buffer" &seq $buffer-bname .httest-load.bname $buffer-bname
   !force 0 delete-buffer .httest-load.bname
   ; a second ipipe-find-file of a loading url switches to it
@@ -765,7 +765,7 @@ define-macro httest-ipipe
 
 ; httest-hdrvars-cb - a $buffer-ipipe recording :http-x-multi at the call which first has the header stage
 0 define-macro httest-hdrvars-cb
-  !iif &and &band 0x400 $buffer-ipipe-flags &seq .hdr ""  set-variable .hdr &cond &exi :http-x-multi :http-x-multi "unset"
+  !iif &and &band 0x800 $buffer-ipipe-flags &seq .hdr ""  set-variable .hdr &cond &exi :http-x-multi :http-x-multi "unset"
   @# httest-ipipe-cb
 !emacro
 set-variable .httest-hdrvars-cb.hdr ""

@@ -731,6 +731,8 @@ ipipeRemove(meIPipe *ipipe)
         close(ipipe->outWfd);
     meSigRelease();
 #endif
+    if(ipipe->tabs != NULL)
+        meFree(ipipe->tabs);
     free(ipipe);
 }
 
@@ -1564,6 +1566,290 @@ ipipeAnsiToScheme(meUByte fg, meUByte bg, meUByte styl)
     return (styl & 0x07) ? 'C'+(styl & 0x07):'A';
 }
 
+/* Keep window offsets within lines whose text has been replaced */
+static void
+ipipeClampWindows(meBuffer *bp)
+{
+    meWindow *wp;
+
+    meFrameLoopBegin();
+    wp = loopFrame->windowList;
+    while(wp != NULL)
+    {
+        if(wp->buffer == bp)
+        {
+            if(wp->dotOffset > meLineGetLength(wp->dotLine))
+                wp->dotOffset = meLineGetLength(wp->dotLine);
+            if((wp->markLine != NULL) && (wp->markOffset > meLineGetLength(wp->markLine)))
+                wp->markOffset = meLineGetLength(wp->markLine);
+            wp->updateFlags |= WFMAIN;
+        }
+        wp = wp->next;
+    }
+    meFrameLoopEnd();
+}
+
+/* Replace line lp with a copy of src's text, or an empty line if src is NULL. A new line is used
+ * as the text may not fit, everything referencing lp is moved on to it. */
+static meLine *
+ipipeSetLine(meBuffer *bp, meLine *lp, meLine *src)
+{
+    meLine *nlp;
+    int len = (src == NULL) ? 0:meLineGetLength(src);
+
+    if((len == 0) && (meLineGetLength(lp) == 0))
+        return lp;
+    if((nlp = meLineMalloc(len,0)) == NULL)
+        return lp;
+    if(len)
+        memcpy(nlp->text,src->text,len);
+    nlp->prev = lp->prev;
+    nlp->next = lp->next;
+    lp->prev->next = nlp;
+    lp->next->prev = nlp;
+    meLineSwap(bp,lp,nlp);
+    if(bp->dotLine == lp)
+        bp->dotLine = nlp;
+    meFree(lp);
+    return nlp;
+}
+
+/* Scroll screen rows top to bot by nn rows, up if positive. The screen is the buffer lines around
+ * the dot, which is on row curRow. Row contents are moved rather than the lines, so no line
+ * changes its number and a window stays on its screen row. If hist is set and the whole screen
+ * scrolls up, the rows leaving the top are kept as scrollback and the screen moves down the buffer
+ * instead, as for a line feed on the bottom row. The dot is left on row curRow. */
+static void
+ipipeScroll(meIPipe *ipipe, int curRow, int top, int bot, int nn, int hist)
+{
+    meBuffer *bp=ipipe->bp;
+    meLine  **rows, *lp;
+    int ii, cnt, row;
+
+    if(bot >= ipipe->noRows)
+        bot = ipipe->noRows - 1;
+    lp = bp->dotLine;
+    row = curRow;
+    while((row > top) && (meLineGetPrev(lp) != bp->baseLine))
+    {
+        lp = meLineGetPrev(lp);
+        row--;
+    }
+    while(row < top)
+    {
+        if(meLineGetNext(lp) == bp->baseLine)
+            addLineToEob(bp,(meUByte *)"");
+        lp = meLineGetNext(lp);
+        row++;
+    }
+    top = row;
+    if((cnt = bot - top + 1) <= 0)
+        return;
+    if(nn > cnt)
+        nn = cnt;
+    else if(nn < -cnt)
+        nn = -cnt;
+    if((rows = meMalloc(cnt*sizeof(meLine *))) == NULL)
+        return;
+    /* rows below the end of the buffer have never been written, they must exist to scroll */
+    for(ii=0 ; ; ii++)
+    {
+        rows[ii] = lp;
+        if(ii+1 == cnt)
+            break;
+        if(meLineGetNext(lp) == bp->baseLine)
+            addLineToEob(bp,(meUByte *)"");
+        lp = meLineGetNext(lp);
+    }
+    if(hist && (nn > 0) && (top == 0) && (bot == ipipe->noRows-1) && (meLineGetNext(lp) == bp->baseLine))
+    {
+        for(ii=0 ; ii<nn ; ii++)
+        {
+            addLineToEob(bp,(meUByte *)"");
+            bp->dotLine = meLineGetNext(bp->dotLine);
+            bp->dotLineNo++;
+        }
+    }
+    else if(nn > 0)
+    {
+        for(ii=0 ; ii<cnt ; ii++)
+            rows[ii] = ipipeSetLine(bp,rows[ii],(ii+nn < cnt) ? rows[ii+nn]:NULL);
+    }
+    else
+    {
+        for(ii=cnt-1 ; ii>=0 ; ii--)
+            rows[ii] = ipipeSetLine(bp,rows[ii],(ii+nn >= 0) ? rows[ii+nn]:NULL);
+    }
+    meFree(rows);
+    ipipeClampWindows(bp);
+}
+
+#if MEOPT_NARROW
+/* Enter (op > 0) or leave the alternate screen, leaving with op < -1 keeps the cursor's screen
+ * position rather than restoring the one saved on entry (47 & 1047 vs 1049). The narrow is the
+ * state: on entry every line is narrowed out, anchored to a new first line, which keeps the main
+ * screen out of reach, and on leaving every visible line is deleted and the narrow removed. The dot
+ * is left on row curRow, which is returned, *rowP & *colP are set to where the cursor goes. */
+static int
+ipipeAltScreen(meIPipe *ipipe, int curRow, int op, int *rowP, int *colP)
+{
+    meBuffer *bp=ipipe->bp;
+    meNarrow *nrrw;
+    meLine   *lp, *nlp;
+    int ii;
+
+    for(nrrw=bp->narrow ; nrrw != NULL ; nrrw=nrrw->next)
+        if((nrrw->name & meNARROW_TYPE_MASK) == meNARROW_TYPE_ALT)
+            break;
+    if((nrrw != NULL) ? ((op > 0) || nrrw->expanded):(op < 0))
+        return curRow;
+    if(op > 0)
+    {
+        ii = bp->lineCount;
+        ipipe->altRow = (meShort) curRow;
+        ipipe->altCol = (meShort) *colP;
+        ipipe->altBelow = (meShort) (ii - 1 - bp->dotLineNo);
+        addLineToEob(bp,(meUByte *)"");
+        nlp = meLineGetPrev(bp->baseLine);
+        if(meBufferCreateNarrow(bp,meLineGetNext(bp->baseLine),nlp,0,ii,meNARROW_TYPE_ALT,meSCHEME_INVALID,NULL,0,0) == NULL)
+        {
+            /* the main screen is still there, carry on in it */
+            lp = meLineGetPrev(nlp);
+            lp->next = bp->baseLine;
+            bp->baseLine->prev = lp;
+            meLineSwap(bp,nlp,lp);
+            meFree(nlp);
+            bp->lineCount--;
+            return curRow;
+        }
+        bp->dotLine = nlp;
+        bp->dotLineNo = 0;
+        /* the alternate screen starts blank with the cursor where it was */
+        for(ii=0 ; ii<curRow ; ii++)
+        {
+            addLineToEob(bp,(meUByte *)"");
+            bp->dotLine = meLineGetNext(bp->dotLine);
+            bp->dotLineNo++;
+        }
+        ipipeClampWindows(bp);
+        return curRow;
+    }
+    while((lp = meLineGetNext(bp->baseLine)) != bp->baseLine)
+    {
+        bp->baseLine->next = lp->next;
+        lp->next->prev = bp->baseLine;
+        meLineSwap(bp,lp,bp->baseLine);
+        meFree(lp);
+    }
+    bp->lineCount = 0;
+    bp->dotLine = bp->baseLine;
+    bp->dotLineNo = 0;
+    meBufferRemoveNarrow(bp,nrrw,NULL,0);
+    if(bp->lineCount == 0)
+        addLineToEob(bp,(meUByte *)"");
+    lp = meLineGetPrev(bp->baseLine);
+    bp->dotLineNo = bp->lineCount - 1;
+    for(ii=ipipe->altBelow ; (ii > 0) && (meLineGetPrev(lp) != bp->baseLine) ; ii--)
+    {
+        lp = meLineGetPrev(lp);
+        bp->dotLineNo--;
+    }
+    bp->dotLine = lp;
+    curRow = ipipe->altRow;
+    if(curRow > bp->dotLineNo)
+        curRow = bp->dotLineNo;
+    if(curRow >= ipipe->noRows)
+        curRow = ipipe->noRows - 1;
+    if(op == -1)
+    {
+        *rowP = curRow;
+        if((*colP = ipipe->altCol) >= ipipe->noCols)
+            *colP = ipipe->noCols - 1;
+    }
+    ipipeClampWindows(bp);
+    return curRow;
+}
+#endif
+
+/* Reply to a terminal query */
+static void
+ipipeReply(meIPipe *ipipe, const char *str)
+{
+#if (IPIPE_DEBUG >= 3)
+    ipipeLogWrite("REPLY",(meUByte *)str,(int)strlen(str));
+#endif
+#ifdef _WIN32
+    { DWORD wr; WriteFile(ipipe->outWfd,str,(DWORD)strlen(str),&wr,NULL); }
+#else
+    write(ipipe->outWfd,str,strlen(str));
+#endif
+}
+
+#define meIPIPE_TABS_SIZE ((meBUF_SIZE_MAX+7) >> 3)
+#define ipipeIsTab(ipipe,col)                                                \
+(((ipipe)->tabs == NULL) ? (((col) & 7) == 0):((ipipe)->tabs[(col) >> 3] & (1 << ((col) & 7))))
+
+/* Tab stops are only stored once one is set or cleared, until then there is one every 8 columns */
+static int
+ipipeTabsAlloc(meIPipe *ipipe)
+{
+    if((ipipe->tabs == NULL) && ((ipipe->tabs = meMalloc(meIPIPE_TABS_SIZE)) != NULL))
+        memset(ipipe->tabs,0x01,meIPIPE_TABS_SIZE);
+    return (ipipe->tabs != NULL);
+}
+
+/* The column of the nn'th tab stop after (nn > 0) or before col, stopping at the margins */
+static int
+ipipeTabMove(meIPipe *ipipe, int col, int nn, int maxOff)
+{
+    for( ; nn > 0 ; nn--)
+        while((++col < maxOff-1) && !ipipeIsTab(ipipe,col))
+            ;
+    for( ; nn < 0 ; nn++)
+        while((--col > 0) && !ipipeIsTab(ipipe,col))
+            ;
+    return (col < 0) ? 0:((col >= maxOff) ? maxOff-1:col);
+}
+
+/* DEC Special Graphics, the line drawing set, for 0x5f to 0x7e */
+static const meUShort ipipeDecGfx[32] = {
+    0x0020,0x25c6,0x2592,0x2409,0x240c,0x240d,0x240a,0x00b0,0x00b1,0x2424,0x240b,0x2518,0x2510,0x250c,0x2514,0x253c,
+    0x23ba,0x23bb,0x2500,0x23bc,0x23bd,0x251c,0x2524,0x2534,0x252c,0x2502,0x2264,0x2265,0x03c0,0x2260,0x00a3,0x00b7 } ;
+#define ipipeDecGfxOn(ipipe)                                                 \
+(((ipipe)->charset & 0x04) ? ((ipipe)->charset & 0x02):((ipipe)->charset & 0x01))
+
+/* Soft reset (DECSTR), or a hard reset (RIS) which also restores auto-wrap and the tab stops, the
+ * caller clears the screen */
+static void
+ipipeTermReset(meIPipe *ipipe, int hard)
+{
+    meBuffer *bp=ipipe->bp;
+
+    ipipe->flag &= ~meIPIPE_OVERWRITE;
+    ipipe->scrTop = ipipe->scrBot = 0;
+    ipipe->strRow = ipipe->strCol = 0;
+    ipipe->charset = 0;
+    ipipe->ansiFg = ipipe->ansiBg = ipipe->ansiSt = 0;
+    ipipe->ansiCc = 'A';
+    bp->ipipeFlags &= ~meBUFFER_IPIPE_KEYPAD;
+    if(!meModeTest(bp->mode,MDCURSOR))
+    {
+        meModeSet(bp->mode,MDCURSOR);
+        if(bp == frameCur->windowCur->buffer)
+            meCursorUpdate();
+    }
+    if(hard)
+    {
+        ipipe->flag &= ~meIPIPE_NOAUTOWRAP;
+        ipipe->lastCh = 0;
+        if(ipipe->tabs != NULL)
+        {
+            meFree(ipipe->tabs);
+            ipipe->tabs = NULL;
+        }
+    }
+}
+
 void
 ipipeRead(meIPipe *ipipe)
 {
@@ -1575,6 +1861,11 @@ ipipeRead(meIPipe *ipipe)
     meUByte  cc=0, cbuff[meBUF_SIZE_MAX+1], rbuff[meBUF_SIZE_MAX];
     int     curROff=0, curRRead=0;
     int     prmA, prmL;
+    int     scrN=0, scrT=0, scrB=0, scrH=0, lfCr;   /* a pending ipipeScroll, LF returns to column 0 */
+#if MEOPT_NARROW
+    int     altOp=0;                                /* a pending ipipeAltScreen */
+#endif
+    int     repN=0, repOn=0, risClr=0;              /* REP count & in progress, RIS clear pending */
 #ifdef IPIPE_DEBUG
     int     cupBroke=0;                 /* the dot bookkeeping has already been reported broken */
 #endif
@@ -1672,6 +1963,15 @@ ipipeRead(meIPipe *ipipe)
     for(;;)
     {
         ipipeCheckBreak();
+        if(repN > 0)
+        {
+            /* REP - the char is taken from ipipe->lastCh */
+            repN--;
+            repOn = 1;
+            cc = ' ';
+            goto put_char;
+        }
+        repOn = 0;
         if(!ipipeGetNextChar(ipipe,cc,rbuff,curROff,curRRead,scrollWrapCUP))
         {
             ipipe->ansiCc = 'A';
@@ -1729,19 +2029,36 @@ ipipeRead(meIPipe *ipipe)
                 len--;
             }
             break;
-        case 0x09: /* HT - move the cursor right to the next terminal tab stop (8 based) */
-            prmL = 8 - (len & 0x07);
+        case 0x09: /* HT - move the cursor right to the next tab stop */
+            prmL = ipipeTabMove(ipipe,len,1,maxOff) - len;
             goto cursor_forward;
         case 0x0a: /* LF */
         case 0x0b: /* VT */
         case 0x0c: /* FF */
             /* LF, VT and FF are the same in moving down one line, the tty driver's ONLCR translation setting affects
              * only LF and effectivrly adds a CR. With no PTY nothing supplies the CR so meIPIPE_LFISNL is forced on */
+            lfCr = (ipipe->flag & meIPIPE_LFISNL);
+line_feed:
+            if((ipipe->flag & meIPIPE_USEPTY) && (ipipe->scrBot > 0))
+            {
+                /* with a scrolling region only its bottom row scrolls, and only the region */
+                prmA = curRow;
+                prmL = (lfCr) ? 0:len;
+                if(curRow == ipipe->scrBot)
+                {
+                    scrT = ipipe->scrTop;
+                    scrB = ipipe->scrBot;
+                    scrN = 1;
+                }
+                else if(curRow+1 < ipipe->noRows)
+                    prmA = curRow + 1;
+                goto move_cursor_pos;
+            }
             if((ipipe->flag & meIPIPE_USEPTY) && !(ipipe->flag & meIPIPE_OVERWRITE) && (curRow+1 < ipipe->noRows))
             {
                 /* if in over-write mode and not at the bottom, move instead */
                 prmA = curRow + 1;
-                prmL = (ipipe->flag & meIPIPE_LFISNL) ? 0:len;
+                prmL = (lfCr) ? 0:len;
                 goto move_cursor_pos;
             }
             ii = ipipeAddLine(ipipe,lp_old,buff,cbuff,NULL);
@@ -1752,7 +2069,7 @@ ipipeRead(meIPipe *ipipe)
 #if MEOPT_UNICODE
             ipipeClustNo = 0;
 #endif
-            if(!(ipipe->flag & meIPIPE_LFISNL) && (len > 0))
+            if(!lfCr && (len > 0))
             {
                 ipipeCellSet(buff,' ',len);
                 if(ipipe->flag & meIPIPE_ANSICOLOR)
@@ -1779,7 +2096,7 @@ ipipeRead(meIPipe *ipipe)
         case 0x1b:
             if((ipipe->flag & meIPIPE_USEPTY) && ipipeGetNextChar(ipipe,cc,rbuff,curROff,curRRead,1))
             {
-                int gotQ=0, gotN=0, gotC=0, prmS[meIPIPE_PRM_MAX], prmC=0;
+                int gotQ=0, gotN=0, gotC=0, gotP=0, gotI=0, prmS[meIPIPE_PRM_MAX], prmC=0;
                 meUByte prmB[meIPIPE_PRM_MAX];
 
                 prmL=0;
@@ -1794,6 +2111,22 @@ get_another:
                             gotN = 1;
                             prmL = prmL*10 + (cc - '0');
                             goto get_another;
+                        }
+                        if((cc >= 0x20) && (cc <= 0x2f))
+                        {
+                            /* an intermediate byte */
+                            gotI = cc;
+                            goto get_another;
+                        }
+                        if((gotP || gotI) && (cc >= 0x40))
+                        {
+                            /* private parameters or an intermediate make it a different sequence, only the
+                             * secondary device attributes and the soft reset (DECSTR) are acted on */
+                            if((gotP == '>') && (cc == 'c') && (prmL == 0))
+                                ipipeReply(ipipe,"\033[>1;10;0c");
+                            else if((gotI == '!') && (cc == 'p'))
+                                ipipeTermReset(ipipe,0);
+                            break;
                         }
                         switch(cc)
                         {
@@ -1813,7 +2146,7 @@ get_another:
                         case '<':
                         case '=':
                         case '>':
-                            /* ignore private parameter bytes as we don't support any of the codes using them */
+                            gotP = cc;
                             goto get_another;
                         case '?':
                             gotQ = 1;
@@ -1955,6 +2288,18 @@ move_cursor_pos:
                                 prmL = maxOff - 1;
                             }
                             ipipeStoreInputPos();
+                            if(scrN != 0)
+                            {
+                                ipipeScroll(ipipe,curRow,scrT,scrB,scrN,scrH);
+                                scrN = scrH = 0;
+                            }
+#if MEOPT_NARROW
+                            if(altOp != 0)
+                            {
+                                curRow = ipipeAltScreen(ipipe,curRow,altOp,&prmA,&prmL);
+                                altOp = 0;
+                            }
+#endif
                             /* The dot's line number is tracked a line at a time by the walks below
                              * rather than adjusted by (prmA - curRow) up front. Neither walk is
                              * guaranteed to travel that far - the buffer runs out going down, and
@@ -2013,12 +2358,21 @@ move_cursor_pos:
                                 *p1 = '\0';
                             }
                             noLines = 0;
+                            if(risClr)
+                            {
+                                /* RIS clears the screen once the cursor is home */
+                                risClr = 0;
+                                prmL = 2;
+                                goto erase_display;
+                            }
                             break;
 
                         case 'h':
                             if(gotQ)
                             {
-                                if(prmL == 7)
+                                if(prmL == 1)
+                                    bp->ipipeFlags |= meBUFFER_IPIPE_KEYPAD;
+                                else if(prmL == 7)
                                     ipipe->flag &= ~meIPIPE_NOAUTOWRAP;
                                 else if(prmL == 25)
                                 {
@@ -2026,13 +2380,28 @@ move_cursor_pos:
                                     if(bp == frameCur->windowCur->buffer)
                                         meCursorUpdate();
                                 }
-                                /* \E[?1049h/l Alternate screen: this could be implemented by narrowing current buffer out leaving one line and on exiting
-                                 * remove all but one line and remove the narrow. Would also need to store the current terminal cursor position */
+#if MEOPT_NARROW
+                                else if((prmL == 47) || (prmL == 1047) || (prmL == 1049))
+                                {
+                                    /* alternate screen, see ipipeAltScreen */
+                                    altOp = 1;
+                                    prmA = curRow;
+                                    prmL = len;
+                                    goto move_cursor_pos;
+                                }
+#endif
+                                else if(prmL == 1048)
+                                {
+                                    /* save cursor as DECSC (ESC 7) */
+                                    ipipe->strRow = curRow;
+                                    ipipe->strCol = len;
+                                }
 #ifndef NDEBUG
-                                /* safe to ignore: cursor key mode (prmL = 1), cursor blink (12), focus in/out (1004), bracketed paste (2004),
+                                /* safe to ignore: reverse video (5, the visual bell), cursor blink (12), mouse & focus modes (1000-1006,
+                                 * 1015, 1016), meta key (1034), bracketed paste (2004),
                                  * synchronized output (2026), unknown private mode (2031), win32-input-mode (9001 - set by ConPTY to request
                                  * key events are sent as '\E[<vk>;<sc>;<uc>;<kd>;<cs>;<rc>_' records, ME does not so it falls back to plain VT) */
-                                else if((prmL != 1) && (prmL != 12) && (prmL < 1000 || prmL > 1006) && (prmL != 2004) && (prmL != 2026) && (prmL != 2031) && (prmL != 9001))
+                                else if((prmL != 5) && (prmL != 12) && (prmL < 1000 || prmL > 1006) && (prmL != 1015) && (prmL != 1016) && (prmL != 1034) && (prmL != 2004) && (prmL != 2026) && (prmL != 2031) && (prmL != 9001))
                                     goto cant_handle_this;
 #endif
                             }
@@ -2046,7 +2415,9 @@ move_cursor_pos:
                         case 'l':
                             if(gotQ)
                             {
-                                if(prmL == 7)
+                                if(prmL == 1)
+                                    bp->ipipeFlags &= ~meBUFFER_IPIPE_KEYPAD;
+                                else if(prmL == 7)
                                     ipipe->flag |= meIPIPE_NOAUTOWRAP;
                                 else if(prmL == 25)
                                 {
@@ -2054,10 +2425,26 @@ move_cursor_pos:
                                     if(bp == frameCur->windowCur->buffer)
                                         meCursorUpdate();
                                 }
+#if MEOPT_NARROW
+                                else if((prmL == 47) || (prmL == 1047) || (prmL == 1049))
+                                {
+                                    /* only 1049 restores the cursor saved on entry */
+                                    altOp = (prmL == 1049) ? -1:-2;
+                                    prmA = curRow;
+                                    prmL = len;
+                                    goto move_cursor_pos;
+                                }
+#endif
+                                else if(prmL == 1048)
+                                {
+                                    /* restore cursor as DECRC (ESC 8) */
+                                    prmA = ipipe->strRow;
+                                    prmL = ipipe->strCol;
+                                    goto move_cursor_pos;
+                                }
 #ifndef NDEBUG
-                                /* safe to ignore: cursor key mode (prmL = 1) & bracketed paste (2004), focus in/out (1004)
-                                 * synchronized output (2026), unknown private mode (2031), win32-input-mode (9001 - see the 'h' handler above) */
-                                else if((prmL != 1) && (prmL < 1000 || prmL > 1006) && (prmL != 2004) && (prmL != 2026) && (prmL != 2031) && (prmL != 9001))
+                                /* safe to ignore: the same modes as the 'h' handler above */
+                                else if((prmL != 5) && (prmL != 12) && (prmL < 1000 || prmL > 1006) && (prmL != 1015) && (prmL != 1016) && (prmL != 1034) && (prmL != 2004) && (prmL != 2026) && (prmL != 2031) && (prmL != 9001))
                                     goto cant_handle_this;
 #endif
                             }
@@ -2175,6 +2562,7 @@ move_cursor_pos:
                                 meLine *lp;
                                 int jj;
 
+erase_display:
                                 lp = lp_old;
                                 if(prmL == 1)
                                 {
@@ -2292,9 +2680,95 @@ move_cursor_pos:
                                 }
                                 break;
                             }
-                        case 'c': /* Ignore Device Attributes */
+                        case 'r':
+                            {
+                                /* DECSTBM - set the scrolling region, 1-based top;bottom, and home the cursor */
+                                int tt, bb;
+                                if(gotQ)
+                                    /* XTRESTORE, restore DEC private modes */
+                                    break;
+                                tt = (prmC) ? prmS[0]:((gotN) ? prmL:1);
+                                bb = (prmC && (prmL > 0)) ? prmL:ipipe->noRows;
+                                if(tt < 1)
+                                    tt = 1;
+                                if(bb > ipipe->noRows)
+                                    bb = ipipe->noRows;
+                                if(tt >= bb)
+                                    break;
+                                if((tt == 1) && (bb == ipipe->noRows))
+                                    ipipe->scrTop = ipipe->scrBot = 0;
+                                else
+                                {
+                                    ipipe->scrTop = (meShort) (tt-1);
+                                    ipipe->scrBot = (meShort) (bb-1);
+                                }
+                                prmA = 0;
+                                prmL = 0;
+                                goto move_cursor_pos;
+                            }
+                        case 'S':
+                        case 'T':
+                            /* SU/SD - scroll the region up/down, the cursor does not move. '\E[?..S' is XTSMGRAPHICS and
+                             * a multi-parameter 'T' is the mouse highlight tracking request, both ignored */
+                            if(gotQ || ((cc == 'T') && prmC))
+                                break;
+                            if(prmL <= 0)
+                                prmL = 1;
+                            scrT = ipipe->scrTop;
+                            scrB = (ipipe->scrBot > 0) ? ipipe->scrBot:ipipe->noRows-1;
+                            scrN = (cc == 'S') ? prmL:-prmL;
+                            scrH = 1;
+                            prmA = curRow;
+                            prmL = len;
+                            goto move_cursor_pos;
+                        case 'L':
+                        case 'M':
+                            /* IL/DL - insert/delete lines at the cursor row, scrolling the rest of the region, the
+                             * cursor moves to column 0. Ignored outside the region */
+                            scrB = (ipipe->scrBot > 0) ? ipipe->scrBot:ipipe->noRows-1;
+                            if((curRow < ipipe->scrTop) || (curRow > scrB))
+                                break;
+                            if(prmL <= 0)
+                                prmL = 1;
+                            scrT = curRow;
+                            scrN = (cc == 'M') ? prmL:-prmL;
+                            prmA = curRow;
+                            prmL = 0;
+                            goto move_cursor_pos;
+                        case 'c':
+                            /* DA - primary device attributes, reply as a VT100 with advanced video */
+                            if(!gotQ && (prmL == 0))
+                                ipipeReply(ipipe,"\033[?1;2c");
+                            break;
+                        case 'b':
+                            /* REP - repeat the last graphic char */
+                            if(ipipe->lastCh != 0)
+                                repN = (prmL <= 0) ? 1:((prmL > 0xffff) ? 0xffff:prmL);
+                            break;
+                        case 'I':
+                        case 'Z':
+                            /* CHT/CBT - forward/back prmL tab stops */
+                            if(prmL <= 0)
+                                prmL = 1;
+                            ii = ipipeTabMove(ipipe,len,(cc == 'I') ? prmL:-prmL,maxOff);
+                            if(ii > len)
+                            {
+                                prmL = ii - len;
+                                goto cursor_forward;
+                            }
+                            p1 = buff + ii;
+                            len = ii;
+                            break;
+                        case 'g':
+                            /* TBC - clear the tab stop at the cursor, or all of them */
+                            if(!ipipeTabsAlloc(ipipe))
+                                break;
+                            if(prmL == 3)
+                                memset(ipipe->tabs,0,meIPIPE_TABS_SIZE);
+                            else if((prmL == 0) && (len < meBUF_SIZE_MAX))
+                                ipipe->tabs[len >> 3] &= ~(1 << (len & 7));
+                            break;
                         case 'q': /* Ignore DECLL (DEC Load LEDs) */
-                        case 'r': /* Ignore DECSTBM � scrolling region */
                         case 'u': /* Ignore Kitty keyboard protocol */
                             break;
 
@@ -2355,6 +2829,26 @@ cant_handle_this:
                     prmL = ipipe->strCol;
                     goto move_cursor_pos;
                 }
+                else if((cc == 'D') || (cc == 'E'))
+                {
+                    /* IND/NEL - a line feed, NEL also returning to column 0 */
+                    lfCr = (cc == 'E');
+                    goto line_feed;
+                }
+                else if(cc == 'M')
+                {
+                    /* RI - reverse index, up a row or on the region's top row scroll it down */
+                    prmA = curRow - 1;
+                    prmL = len;
+                    if(curRow == ipipe->scrTop)
+                    {
+                        scrT = ipipe->scrTop;
+                        scrB = (ipipe->scrBot > 0) ? ipipe->scrBot:ipipe->noRows-1;
+                        scrN = -1;
+                        prmA = curRow;
+                    }
+                    goto move_cursor_pos;
+                }
                 else if(cc == ']')
                 {
 osc_consume:
@@ -2391,10 +2885,51 @@ osc_consume:
                 }
                 else if(cc == '(' || cc == ')')
                 {
-                    /* character set designation: consume the single designator byte and ignore all */
+                    /* designate G0 or G1, only DEC Special Graphics ('0') differs from ASCII */
+                    meUByte gg = (cc == '(') ? 0x01:0x02;
+                    if(ipipeGetNextChar(ipipe,cc,rbuff,curROff,curRRead,1))
+                    {
+                        if(cc == '0')
+                            ipipe->charset |= gg;
+                        else
+                            ipipe->charset &= ~gg;
+                    }
+                    break;
+                }
+                else if((cc == 'P') || (cc == '_') || (cc == '^') || (cc == 'X'))
+                    /* DCS, APC, PM and SOS strings are consumed like an OSC and ignored */
+                    goto osc_consume;
+                else if(cc == 'H')
+                {
+                    /* HTS - set a tab stop at the cursor */
+                    if((len < meBUF_SIZE_MAX) && ipipeTabsAlloc(ipipe))
+                        ipipe->tabs[len >> 3] |= (1 << (len & 7));
+                    break;
+                }
+                else if(cc == 'Z')
+                {
+                    /* DECID - as primary device attributes */
+                    ipipeReply(ipipe,"\033[?1;2c");
+                    break;
+                }
+                else if(cc == 'c')
+                {
+                    /* RIS - full reset, home the cursor and clear the screen */
+                    ipipeTermReset(ipipe,1);
+                    risClr = 1;
+                    prmA = 0;
+                    prmL = 0;
+                    goto move_cursor_pos;
+                }
+                else if((cc >= 0x20) && (cc <= 0x2f))
+                {
+                    /* the rest of the two byte designations, e.g. '\E#8' & '\E%G', consume the final and ignore */
                     ipipeGetNextChar(ipipe,cc,rbuff,curROff,curRRead,1);
                     break;
                 }
+                else if((cc >= 0x30) && (cc <= 0x7e))
+                    /* any other escape, e.g. keypad modes DECKPAM '\E=' & DECKPNM '\E>', is ignored */
+                    break;
             }
             /* fall through */
         default:
@@ -2406,18 +2941,33 @@ osc_consume:
                     ipipeLogDrop("ESC");
                     break;
                 }
-                if((cc == 0x0e) || (cc == 0x0f) || (cc == 0x11) || (cc == 0x13) || (cc == 0x18))
-                    /* The only remaining C0 codes with a terminal action, all deliberately not
-                     * implemented: SO/SI select the G1/G0 character set (so DEC line drawing
-                     * arrives as its ASCII fallback), XON/XOFF are flow control owned by the tty
-                     * driver and CAN aborts a control sequence, which is already consumed inline
-                     * by ipipeGetNextChar and so can never be pending here. */
+                if(cc == 0x0e)
+                {
+                    /* SO - shift G1 in */
+                    ipipe->charset |= 0x04;
+                    break;
+                }
+                if(cc == 0x0f)
+                {
+                    /* SI - shift G0 back in */
+                    ipipe->charset &= ~0x04;
+                    break;
+                }
+                if((cc == 0x11) || (cc == 0x13) || (cc == 0x18))
+                    /* XON/XOFF are flow control owned by the tty driver and CAN aborts a control
+                     * sequence, which is already consumed inline by ipipeGetNextChar and so can
+                     * never be pending here. */
                     break;
                 /* Everything else has no terminal meaning, it is data and is stored verbatim, e.g.
                  * gdb's -f option marks the current position line with two SUBs (0x1a) store them */
             }
+put_char:
 #if MEOPT_EXTENDED && !MEOPT_UNICODE
-            if(!(ipipe->flag & meIPIPE_NOUTF8) && (cc >= 0x80))
+            if(repOn)
+                cc = (meUByte) ipipe->lastCh;
+            else if((cc >= 0x5f) && (cc <= 0x7e) && ipipeDecGfxOn(ipipe))
+                cc = utf8ToMeChar(ipipeDecGfx[cc-0x5f]);
+            else if(!(ipipe->flag & meIPIPE_NOUTF8) && (cc >= 0x80))
             {
 #if (IPIPE_DEBUG >= 2)
                 meUByte c1=cc;
@@ -2457,8 +3007,13 @@ osc_consume:
             int un=1, need, ucn;
             
             ucs[0] = cc;
-            if(cc < 0x80)
-                ;
+            if(repOn)
+                ucs[0] = ipipe->lastCh;
+            else if(cc < 0x80)
+            {
+                if((cc >= 0x5f) && ipipeDecGfxOn(ipipe))
+                    ucs[0] = ipipeDecGfx[cc-0x5f];
+            }
             else if((ipipe->flag & (meIPIPE_NOUTF8|meIPIPE_RAW)) == meIPIPE_NOUTF8)
             {
                 /* a code page char */
@@ -2548,6 +3103,7 @@ osc_consume:
             int ww=1;
             {
 #endif
+            ipipe->lastCh = vv;
             if(len >= maxOff)
             {
                 if(ipipe->flag & meIPIPE_NOAUTOWRAP)
@@ -2955,6 +3511,8 @@ ipipeSetSize(meWindow *wp, meBuffer *bp)
         ii = ((int) noRows) - ((int) ipipe->noRows);
         ipipe->noRows = noRows;
         ipipe->noCols = noCols;
+        /* a terminal resize resets the scrolling region */
+        ipipe->scrTop = ipipe->scrBot = 0;
         
         if(ipipe->pid > 0)
         {

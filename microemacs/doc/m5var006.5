@@ -72,7 +72,7 @@ process has exited, mode
 may be used to determine whether the process is still running. If this bit is clear the buffer has never run an
 ipiped process and all other bits are 0.
 .LP
-Bits \fB0x02\fR to \fB0x20\fR are set by \fBipipe-shell-command\fR and are 0 for an \fBipipe-find-file\fR load.
+Bits \fB0x02\fR to \fB0x40\fR are set by \fBipipe-shell-command\fR and are 0 for an \fBipipe-find-file\fR load.
 .BP 0x02
 The process was launched with a pseudo terminal, i.e. a \s-1UNIX\s0 \s-1PTY\s0 or a Windows ConPTY, as opposed to a plain
 anonymous pipe. A pseudo terminal may be requested but not granted, this bit reflects what was created and not what
@@ -93,19 +93,23 @@ simply when decoding was explicitly disabled.
 .BP 0x20
 ANSI color processing was enabled, see \fBipipe-shell-command\fR bit \fB0x1000\fR.
 .BP 0x40
+The process has selected application cursor keys (\fCESC[?1h\fR), the cursor keys must then be sent as
+\fCESC\ O\ A\fR to \fCESC\ O\ D\fR, and \fBHome\fR and \fBEnd\fR as \fCESC\ O\ H\fR and \fCESC\ O\ F\fR, rather than
+\fCESC\ [\ A\fR etc. This bit changes as the process selects and deselects the mode.
+.BP 0x100
 The buffer is, or was, loading a \s-1URL\s0 with \fBipipe-find-file\fR. The following bits record the stages of the load,
 each is set when reached. When the server redirects the request they are cleared and set again for the new request.
-.BP 0x100
-Connected to the server, including the \s-1TLS\s0 connection of an https \s-1URL\s0.
 .BP 0x200
-The request has been sent.
+Connected to the server, including the \s-1TLS\s0 connection of an https \s-1URL\s0.
 .BP 0x400
-The response header has been received, the \s-1HTTP\s0 status code is known.
+The request has been sent.
 .BP 0x800
-Some of the response body has been received.
+The response header has been received, the \s-1HTTP\s0 status code is known.
 .BP 0x1000
-The load has completed.
+Some of the response body has been received.
 .BP 0x2000
+The load has completed.
+.BP 0x4000
 The load failed or was killed, the buffer holds the text loaded so far.
 .LP
 The remaining bits are reserved for future use and are currently always 0.

@@ -741,6 +741,7 @@ typedef struct meNarrow {
 #define meNARROW_TYPE_OUT       0x00100000
 #define meNARROW_TYPE_TO_BOTTOM 0x00200000
 #define meNARROW_TYPE_TO_TOP    0x00300000
+#define meNARROW_TYPE_ALT       0x00400000          /* ipipe alternate screen, must be the greatest so it sorts first */
 #define meNARROW_TYPE_MASK      0x00f00000
 #define meNARROW_NUMBER_MASK    0x000fffff
 #define meNarrowNameGetMarkupArg(name) (((name) & meNARROW_TYPE_MASK) >> 20)
@@ -1295,14 +1296,15 @@ typedef struct meFrame
 #define meBUFFER_IPIPE_WRAP   0x08
 #define meBUFFER_IPIPE_UTF8   0x10
 #define meBUFFER_IPIPE_COLOR  0x20
-#define meBUFFER_IPIPE_URL    0x40              /* created by ipipe-find-file, the stages follow */
-#define meBUFFER_IPIPE_CONN   0x100             /* connected, TCP and TLS */
-#define meBUFFER_IPIPE_SENT   0x200             /* request sent */
-#define meBUFFER_IPIPE_HEAD   0x400             /* response header read, HTTP status known */
-#define meBUFFER_IPIPE_BODY   0x800             /* first body byte read */
-#define meBUFFER_IPIPE_DONE   0x1000            /* complete */
-#define meBUFFER_IPIPE_FAIL   0x2000            /* failed */
-#define meBUFFER_IPIPE_STAGES 0x3f00
+#define meBUFFER_IPIPE_KEYPAD 0x40              /* the child selected application cursor keys (\E[?1h) */
+#define meBUFFER_IPIPE_URL    0x100             /* created by ipipe-find-file, the stages follow */
+#define meBUFFER_IPIPE_CONN   0x200             /* connected, TCP and TLS */
+#define meBUFFER_IPIPE_SENT   0x400             /* request sent */
+#define meBUFFER_IPIPE_HEAD   0x800             /* response header read, HTTP status known */
+#define meBUFFER_IPIPE_BODY   0x1000            /* first body byte read */
+#define meBUFFER_IPIPE_DONE   0x2000            /* complete */
+#define meBUFFER_IPIPE_FAIL   0x4000            /* failed */
+#define meBUFFER_IPIPE_STAGES 0x7e00
 
 /* The following is structure required for unix ipipes */
 
@@ -1373,6 +1375,14 @@ typedef struct meIPipe {
     meShort            strRow;
     meShort            strCol;
     meShort            curRow;
+    meShort            scrTop;    /* scrolling region (DECSTBM) rows, both 0 when it is the whole screen */
+    meShort            scrBot;
+    meShort            altRow;    /* main screen cursor row, column & lines below it, saved on entering the alternate screen */
+    meShort            altCol;
+    meShort            altBelow;
+    meUByte           *tabs;      /* tab stop bitmap, NULL for a stop every 8 columns */
+    meUInt             lastCh;    /* last graphic char written, repeated by REP (\E[%db) */
+    meUByte            charset;   /* DEC graphics in G0 (0x01), in G1 (0x02), G1 shifted in by SO (0x04) */
     meShort            flag;
     meUByte            ansiCc;    /* last emitted \CCX byte; 0 = none emitted */
     meUByte            ansiFg;    /* current fg colour, see meIPIPE_COL_* */

@@ -161,9 +161,25 @@ variable \fB%ipipe-term\fR or \fB%ipipe-color-term\fR, respectively, to the requ
 .CS
     set-variable %ipipe-term "TERM=vt100-nam"
 .CE
-Ipipe shells support a large sub-set of vt100 terminal commands, notable exceptions are full color (semantic
-suggestion only), and font support. Using the terminal type "\fCvt100-nam\fR" disables the use of auto-margins, which
+Ipipe shells support a large sub-set of the vt100 and xterm terminal commands, including scrolling regions, DEC line
+drawing and application cursor keys (see bit \fB0x40\fR of
+.Ht $buffer-ipipe-flags 5 ),
+notable exceptions are full color (semantic suggestion only), mouse reporting and font support. Using the terminal type "\fCvt100-nam\fR" disables the use of auto-margins, which
 generally provides better support.
+.PP
+The alternate screen used by full screen programs (\fCESC[?1049h\fR, \fCESC[?1047h\fR and \fCESC[?47h\fR) is supported
+by narrowing out the existing text of the buffer, see
+.Ht narrow-buffer 2 ,
+when the program leaves the alternate screen its text is deleted and the narrow removed, restoring the original text.
+If the program exits while still using the alternate screen the narrow remains, use \fBnarrow-buffer\fR to reveal the
+hidden text. Creating narrows, alpha marks or positions (see
+.Ht set-alpha-mark 2
+and
+.Ht set-position 2 )
+in a buffer with an active ipipe is unwise and the results may be unexpected, in particular returning to an alpha
+mark or position in the hidden text removes the narrow while the program is still using the alternate screen. Mode
+.Ht undo 2m
+cannot be enabled while the ipipe is active as the ipipe's changes are not recorded.
 .PP
 On platforms which do not support \fBipipe-shell-command\fR, such as \s-1MS-DOS\s0, executing
 \fBipipe-shell-command\fR automatically invokes

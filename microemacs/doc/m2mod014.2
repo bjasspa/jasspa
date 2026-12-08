@@ -28,6 +28,10 @@ restricted memory environments may wish to use this mode selectively.
 .SH NOTES
 The \fBundo\fR  information  is flushed, and is effectively  lost, when a save
 operation is performed on the buffer.
+.PP
+\fBundo\fR mode cannot be enabled in a buffer with an active
+.Ht ipipe-shell-command 2
+as the changes made by the ipipe are not recorded.
 .SH "SEE ALSO"
 .na
 .Hl "Operating Modes" Modes - ,

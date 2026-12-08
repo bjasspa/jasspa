@@ -301,7 +301,7 @@
   !if &les &len #l3 2
     set-variable #l1 #l3
   !elif &set #l0 &lfi "|tab|backward-delete-char|newline|beginning-of-line|backward-char|forward-delete-char|end-of-line|forward-char|kill-line|recenter|forward-line|backward-line|expand-abbrev|forward-word|backward-word|recenter|" #l3
-    set-variable #l1 &lget "|\t|\d|\r|\CA|\e[D|\e[3~|\CE|\e[C|\CK|\CL|\e[B|\e[A|\e\e|\ef|\eb|\CL|" #l0
+    set-variable #l1 &lget &cond &band 0x40 $buffer-ipipe-flags "|\t|\d|\r|\CA|\eOD|\e[3~|\CE|\eOC|\CK|\CL|\eOB|\eOA|\e\e|\ef|\eb|\CL|" "|\t|\d|\r|\CA|\e[D|\e[3~|\CE|\e[C|\CK|\CL|\e[B|\e[A|\e\e|\ef|\eb|\CL|" #l0
   !elif &set #l0 &lfi "|backspace|" #l2
     set-variable #l1 &lget "|\d|" #l0
   !elif &seq "backward-kill-word" #l3
@@ -376,7 +376,8 @@
         0 ipipe-mode
         !return
       !elif &set #l1 &lfind "|backspace|delete|tab|return|esc|up|down|right|left|page-up|page-down|home|end|insert|" #l0
-        ipipe-write &lget "|\d|\e[3~|\t|\r|\e|\e[A|\e[B|\e[C|\e[D|\e[5~|\e[6~|\e[H|\e[F|\e[2~|" #l1
+        ; bit 0x40 is set when the process selects application cursor keys
+        ipipe-write &lget &cond &band 0x40 $buffer-ipipe-flags "|\d|\e[3~|\t|\r|\e|\eOA|\eOB|\eOC|\eOD|\e[5~|\e[6~|\eOH|\eOF|\e[2~|" "|\d|\e[3~|\t|\r|\e|\e[A|\e[B|\e[C|\e[D|\e[5~|\e[6~|\e[H|\e[F|\e[2~|" #l1
       !endif
     !until 0
   !else
@@ -398,7 +399,7 @@
 !emacro
 
 0 define-macro ipipe-rerun
-  !iif &not &equ &band 0x41 $buffer-ipipe-flags 1  -8 ml-write "[ipipe-rerun Error: Not an ipipe shell command buffer]"
+  !iif &not &equ &band 0x101 $buffer-ipipe-flags 1  -8 ml-write "[ipipe-rerun Error: Not an ipipe shell command buffer]"
   !iif &band 4 $buffer-ipipe-flags  -8 ml-write "[ipipe-rerun Error: Raw mode used, command-line lost]"
   set-variable #l0 $buffer-hilight
   set-variable #l1 &add &add &con &band 2 $buffer-ipipe-flags 0x08 0x2000 &con &band 8 $buffer-ipipe-flags 0 0x200 &con &band 32 $buffer-ipipe-flags 0x1000 0

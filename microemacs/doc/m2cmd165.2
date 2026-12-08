@@ -46,7 +46,7 @@ except that no call is missed, the variable cannot be set until the command retu
 e.g. an unknown host, has ended by then.
 .PP
 With bit \fB0x400\fR the \fB:http-\fR buffer variables described with \fBfind-file\fR are set before the call which
-first has bit \fB0x400\fR of
+first has bit \fB0x800\fR of
 .Ht $buffer-ipipe-flags 5 ,
 the response header received. With bits \fB0x800\fR and \fB0x1000\fR the cookie jar is read as each request is made
 and updated as each response header is received, so loads running at once see each other's cookies.
@@ -79,7 +79,7 @@ The
 command is called with a numeric argument of 1 when the buffer is shown and then only after new text has been added
 or the load has reached a new stage, marks '\fCi\fR' and '\fCI\fR' are set around the new text, they are equal when
 there is none. Text is held back to detect its encoding, by up to half a second, and is not new until the text is
-added. Once the response header has been received, bit \fB0x400\fR of
+added. Once the response header has been received, bit \fB0x800\fR of
 .Ht $buffer-ipipe-flags 5
 is set and
 .Ht $result 5

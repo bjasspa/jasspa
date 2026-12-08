@@ -2020,10 +2020,16 @@ adjustMode(meBuffer *bp, int nn)  /* change the editor mode status */
         return meTRUE ;
         
     case MDLOCK:
-        if((bp == NULL) || !meModeTest(bp->mode,MDPIPE)) 
+        if((bp == NULL) || !meModeTest(bp->mode,MDPIPE))
             goto invalid_global ;
         break ;
-        
+
+    case MDUNDO:
+        /* an active ipipe changes its buffer directly, its edits are never in the undo chain */
+        if((bp != NULL) && meModeTest(bp->mode,MDPIPE) && !meModeTest(bp->mode,MDUNDO) && (func >= 0))
+            return mlwrite(MWABORT,(meUByte *)"[Cannot change this mode]");
+        break ;
+
     case MDHIDE:
         if(bp != NULL)
             break ;
