@@ -40,7 +40,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkblist.emf	hkbnf.emf	\
 	hkc.emf		hkcfml.emf	hkcfms.emf	hkcobol.emf	\
 	hkcpp.emf	hkcs.emf	hkcss.emf	hkcygwin.emf	\
-	hkc3.emf	hkdart.emf	\
+	hkc3.emf	hkd.emf		hkdart.emf	\
 	hkdiff.emf	hkdirlst.emf	hkdirtre.emf	\
 	hkdoc.emf	hkdot.emf	\
 	hkehf.emf	hkemf.emf	hkerf.emf	hkerlang.emf	\
@@ -120,7 +120,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 ETFS=	ada.etf		adoc.etf	asm.etf		asn1.etf	\
 	autoit.etf	awk.etf		bibtex.etf	bison.etf	\
 	c.etf		cfml.etf	cobol.etf	cpp.etf		\
-	cs.etf		c3.etf\
+	cs.etf		c3.etf		d.etf		\
 	dart.etf	doc.etf		dot.etf		\
 	emf.etf		erlang.etf	euphor.etf	\
 	f.etf		f90.etf		fusion.etf	haxe.etf	\
@@ -147,7 +147,7 @@ ETFS=	ada.etf		adoc.etf	asm.etf		asn1.etf	\
 EAFS=	ada.eaf		adoc.eaf	asp.eaf		autoit.eaf	\
 	awk.eaf		\
 	c.eaf		c3.eaf		cfml.eaf	cpp.eaf		\
-	cs.eaf		\
+	cs.eaf		d.eaf		\
 	dart.eaf	dot.eaf		emf.eaf		\
 	erlang.eaf	euphor.eaf	\
 	f.eaf		fusion.eaf	go.eaf		groovy.eaf	\
