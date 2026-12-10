@@ -339,8 +339,9 @@ compatible with the \fBFree Software Foundation\fR GNU
 .Hr myspell 1
 and
 .Hr hunspell 1
-packages.  Not all  features  of hunspell  are  supported  by \*(mS, most  notably  composite  rules and right to left
-languages.
+packages.  Not all  features  of hunspell  are  supported  by \*(mS, most  notably  compound rule patterns
+(\fICOMPOUNDRULE\fR) and right to left languages; compound words are supported, see
+.Ht add-spell-rule 2 .
 .PP
 The best starting point is to obtain rules and dictionary files (<lang>.aff & <lang>.dic) for one of these packages, the web can usually yield
 these. Once these have been obtained the rules file (or affix file) must be converted to a \*(mS macro file calling

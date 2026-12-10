@@ -46,7 +46,9 @@ should be made to the ignore dictionary of the spelling code page (see
 Otherwise word additions are made the last added dictionary and deletions are made to all main dictionaries.
 .IP \fB0x010\fR
 When set flags that the given word is erroneous, used solely by word additions
-to create auto-corrections.
+to create auto-corrections. With an empty correction the word is erroneous with
+no auto-correction (a \fBhunspell\fR \fIFORBIDDENWORD\fR), it is reported with
+the status flag \fBE\fR rather than \fBA\fR.
 .IP \fB0x020\fR
 Returns a '\fI|\fR' separated guess list for the given word in \fB$result\fR.
 .IP \fB0x040\fR

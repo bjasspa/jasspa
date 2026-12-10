@@ -33,7 +33,10 @@
  *
  * hunspell aff features not yet implemented:
  *
- * a. NEEDAFFIX, CIRCUMFIX, COMPOUND*, ONLYINCOMPOUND (only used by Deutsch given EN ordinals are supported via ME regex rules)
+ * a. CIRCUMFIX, COMPOUNDRULE, COMPOUNDFLAG, COMPOUNDFORBIDFLAG, COMPOUNDWORDMAX, the CHECKCOMPOUND*
+ *    options and FORCEUCASE; Deutsch, the one language using compounds, needs none of them given
+ *    ME's hyphen handling (see add-spell-rule "+"), EN ordinals are ME regex rules. CHECKSHARPS
+ *    (Deutsch, STRASSE for Strasse with a sharp s) is not done either.
  *
  * b. KEEPCASE (used only by Francais)
  *
@@ -125,6 +128,10 @@ typedef struct meSpellRule {
     meUByte rule;
     /* offset in ending of the element tested against the word's last (suffix) or first (prefix) char */
     meUByte edge;
+    /* set by spellRuleEdgeBuild: the rule is not used for guesses, its continuation flags hold the
+     * compound only or permit flag */
+    meUByte noGuess;
+    meUByte cont;
     meUByte subRule[1];
 } meSpellRule;
 
@@ -133,6 +140,14 @@ static meSpellRule *meRuleTable[SPELLRULE_COUNT];
 /* For each rule flag and byte c, the flag's rules whose edge element accepts c (or which have no
  * ending), in rule order so guess list ties are unchanged, NULL terminated. Built with meRuleMax */
 static meSpellRule ***meRuleEdge[SPELLRULE_COUNT];
+/* the mixable prefix rule flags, in ascending order, built with meRuleEdge */
+static meUByte meRulePfxMix[SPELLRULE_COUNT];
+static int meRulePfxMixCnt;
+/* non-zero for a rule flag with a rule used for guesses, built with meRuleEdge */
+static meUByte meRuleGuessable[SPELLRULE_COUNT];
+#define ruleContHas(rr,ff) (((rr) != NULL) && ((rr)->subRuleLen > 0) && (memchr((rr)->subRule,(ff),(rr)->subRuleLen) != NULL))
+#define RULECONT_ONLY       1
+#define RULECONT_PERMIT     2
 /* the lowest score and rule of each suffix flag's rules, set by wordGuessScoreSuffixRules */
 static meUByte guessMinScore[SPELLRULE_COUNT];
 static meUByte guessMinRule[SPELLRULE_COUNT];
@@ -197,6 +212,20 @@ static meUByte guessWordLenMax;
 static meUByte caseFlags;
 static meUByte hyphenCheck;
 static meUByte maxScore;
+
+/* The compound options set by add-spell-rule "+", flags are dictionary bytes, 0 when not set */
+#define SPELLCMP_BEGIN     0
+#define SPELLCMP_MIDDLE    1
+#define SPELLCMP_END       2
+#define SPELLCMP_ONLY      3
+#define SPELLCMP_PERMIT    4
+#define SPELLCMP_NEEDAFFIX 5
+#define SPELLCMP_MIN       6
+static const char *spellCmpNames[SPELLCMP_MIN+1] = {
+    "begin", "middle", "end", "only", "permit", "needaffix", "min" };
+static meUByte spellCmpFlag[SPELLCMP_MIN];
+#define spellCMPMIN_DEFAULT 3
+static meUByte spellCmpMin=spellCMPMIN_DEFAULT;
 
 /* find-words static variables */
 static meUByte        sfwPlc;
@@ -339,11 +368,16 @@ spellUniEquiv(meUInt uc)
     case 0x2010:
     case 0x2011:
         return '-';
+    case 0x017F:
+        return 's';
     case 0x00AD:
         return 0;
     }
     return uc;
 }
+
+/* The letters of the ligatures U+FB00 to U+FB06 */
+static const char *spellLigatures[7] = { "ff", "fi", "fl", "ffi", "ffl", "st", "st" };
 
 #define spellFormsReset()                                                    \
 do {                                                                         \
@@ -372,6 +406,13 @@ spellWordToBytes(meUByte *dd, const meUByte *ss, int max)
                 spellFormNfd = mark = 1;
             else if(spellFormNfd && (uc >= 0xc0) && (meUniNormalize(&uc,1,ns,0) > 1))
                 spellFormNfd = 0;
+            if((uc >= 0xFB00) && (uc <= 0xFB06))
+            {
+                const char *lp=spellLigatures[uc-0xFB00];
+                while((*lp != '\0') && (nn < meWORD_SIZE_MAX))
+                    cs[nn++] = *lp++;
+                continue;
+            }
             if((mc = spellUniEquiv(uc)) == 0)
                 continue;
         }
@@ -529,10 +570,34 @@ meDictionaryAddWord(meDictionary *dict, meDictWord *wrd)
     flen = meWordGetFlagLen(wrd);
     if((ent = meDictionaryLookupWord(dict,word,wlen)) != NULL)
     {
-        if(flen == 0)
-            return meTRUE;
-        if(!meWordGetErrorFlag(ent) && !meWordGetErrorFlag(wrd) &&
-           ((olen=meWordGetFlagLen(ent)) > 0))
+        olen = meWordGetFlagLen(ent);
+        if(meWordGetErrorFlag(ent) || meWordGetErrorFlag(wrd))
+        {
+            if((flen == 0) && !meWordGetErrorFlag(wrd))
+                return meTRUE;
+        }
+        else if((flen == 0) || (olen == 0))
+        {
+            /* a homonym with no flags is kept as an empty flag group, as with ONLYINCOMPOUND
+             * or NEEDAFFIX the other homonyms may not be words on their own */
+            meUByte *ff=meWordGetFlag((flen) ? wrd:ent), ll=(flen) ? flen:olen, ii;
+            if((ll == 0) || (ff[0] == SPELLRULE_SEP) || (ff[ll-1] == SPELLRULE_SEP))
+                return meTRUE;
+            for(ii=1 ; ii<ll ; ii++)
+                if((ff[ii] == SPELLRULE_SEP) && (ff[ii-1] == SPELLRULE_SEP))
+                    return meTRUE;
+            if((ll+1) > meWORD_FLAG_MAX)
+                return meFALSE;
+            if(flen)
+                meWordGetFlag(wrd)[flen++] = SPELLRULE_SEP;
+            else
+            {
+                meWordGetFlag(wrd)[0] = SPELLRULE_SEP;
+                memcpy(meWordGetFlag(wrd)+1,meWordGetFlag(ent),olen);
+                flen = olen+1;
+            }
+        }
+        else
         {
             meUByte *ff, buff[meWORD_SIZE_MAX];
             memcpy(buff,meWordGetFlag(ent),olen);
@@ -702,11 +767,30 @@ meDictionaryLoad(meDictionary *dict)
 
 static int ruleElementFail(const meUByte *ec, meUByte wc);
 
+/* The append of a suffix (prefix) rule is at the end (start) of the wl bytes at ww, the edge byte
+ * tested before the call */
+#define ruleSuffixAppendIs(rr,ww,wl)                                             \
+    (((rr)->appendLen == 0) || (((ww)[(wl)-1] == (rr)->append[(rr)->appendLen-1]) && \
+                                !memcmp((rr)->append,(ww)+(wl)-(rr)->appendLen,(rr)->appendLen)))
+#define rulePrefixAppendIs(rr,ww)                                                \
+    (((rr)->appendLen == 0) || (((ww)[0] == (rr)->append[0]) && !memcmp((rr)->append,(ww),(rr)->appendLen)))
+
+/* Not used for guesses, so left out of meRuleEdge: a rule whose forms are only valid in a
+ * compound, or that adds a hyphen at the word's edge (hunspell's -Tier and Arbeits- forms, which
+ * score as well as the word) */
+#define ruleGuessSkip(rr,pre)                                                    \
+    ((spellCmpFlag[SPELLCMP_ONLY] && ruleContHas(rr,spellCmpFlag[SPELLCMP_ONLY])) || \
+     ((rr)->appendLen && ((rr)->append[(pre) ? 0:(rr)->appendLen-1] == '-')))
+
 static int
 spellRuleEdgeBuild(void)
 {
     meSpellRule *rr, ***tbl, **rp;
-    int ii, cc, cnt;
+    int ii, cc, cnt, pre;
+
+    for(ii=1, meRulePfxMixCnt=0 ; ii<SPELLRULE_COUNT ; ii++)
+        if((meRuleFlags[ii] & (RULE_PREFIX|RULE_MIXABLE)) == (RULE_PREFIX|RULE_MIXABLE))
+            meRulePfxMix[meRulePfxMixCnt++] = (meUByte) ii;
 
     for(ii=0 ; ii<SPELLRULE_COUNT ; ii++)
     {
@@ -717,10 +801,19 @@ spellRuleEdgeBuild(void)
         }
         if(((rr = meRuleTable[ii]) == NULL) || (ii == SPELLRULE_REGEX))
             continue;
+        pre = (meRuleFlags[ii] & RULE_PREFIX);
+        meRuleGuessable[ii] = 0;
+        for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
+        {
+            if(!(rr->noGuess = (meUByte) ruleGuessSkip(rr,pre)))
+                meRuleGuessable[ii] = 1;
+            rr->cont = ((spellCmpFlag[SPELLCMP_ONLY] && ruleContHas(rr,spellCmpFlag[SPELLCMP_ONLY])) ? RULECONT_ONLY:0) |
+                  ((spellCmpFlag[SPELLCMP_PERMIT] && ruleContHas(rr,spellCmpFlag[SPELLCMP_PERMIT])) ? RULECONT_PERMIT:0);
+        }
         cnt = 0;
         for(cc=0 ; cc<256 ; cc++)
             for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
-                if((rr->endingLen == 0) || !ruleElementFail(rr->ending+rr->edge,(meUByte) cc))
+                if(!rr->noGuess && ((rr->endingLen == 0) || !ruleElementFail(rr->ending+rr->edge,(meUByte) cc)))
                     cnt++;
         if((tbl = meMalloc((sizeof(meSpellRule **)*256)+(sizeof(meSpellRule *)*(cnt+256)))) == NULL)
             return meFALSE;
@@ -730,7 +823,7 @@ spellRuleEdgeBuild(void)
         {
             tbl[cc] = rp;
             for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
-                if((rr->endingLen == 0) || !ruleElementFail(rr->ending+rr->edge,(meUByte) cc))
+                if(!rr->noGuess && ((rr->endingLen == 0) || !ruleElementFail(rr->ending+rr->edge,(meUByte) cc)))
                     *rp++ = rr;
             *rp++ = NULL;
         }
@@ -999,6 +1092,8 @@ spellRuleAdd(int f, int n)
         }
         hyphenCheck = 1;
         maxScore = meSCORE_MAX;
+        memset(spellCmpFlag,0,sizeof(spellCmpFlag));
+        spellCmpMin = spellCMPMIN_DEFAULT;
         if(meRuleClassCnt)
         {
             free(meRuleClassLst);
@@ -1048,6 +1143,32 @@ spellRuleAdd(int f, int n)
                 if(meGetString((meUByte *)"Guess score",MLNOSPACE,0,buff,meBUF_SIZE_MAX) <= 0)
                     return meABORT;
                 maxScore = ((ll = meAtoi(buff)) > 255) ? 255:ll;
+                return meTRUE;
+            }
+            if(rule == '+')
+            {
+                meUByte vv[meBUF_SIZE_MAX];
+                if((meGetString((meUByte *)"Compound option",MLNOSPACE,0,buff,meBUF_SIZE_MAX) <= 0) ||
+                   (meGetString((meUByte *)"Value",MLNOSPACE,0,vv,meBUF_SIZE_MAX) <= 0))
+                    return meABORT;
+                for(ll=0 ; (ll <= SPELLCMP_MIN) && meStrcmp(buff,spellCmpNames[ll]) ; ll++)
+                    ;
+                if(ll > SPELLCMP_MIN)
+                    return mlwrite(MWABORT,(meUByte *)"[Unknown compound option %s]",buff);
+                if(ll == SPELLCMP_MIN)
+                {
+                    if((rule = meAtoi(vv)) < 1)
+                        return mlwrite(MWABORT,(meUByte *)"[Invalid compound min %s]",vv);
+                    spellCmpMin = (meUByte) ((rule > meWORD_SIZE_MAX) ? meWORD_SIZE_MAX:rule);
+                    return meTRUE;
+                }
+#if MEOPT_UNICODE
+                if((spellUtf8ToBytes(buff,vv,meBUF_SIZE_MAX) != 1) || (buff[0] == spellBYTE_NONE))
+#else
+                if(((buff[0] = vv[0]) == '\0') || (vv[1] != '\0'))
+#endif
+                    return mlwrite(MWABORT,(meUByte *)"[Invalid compound flag %s]",vv);
+                spellCmpFlag[ll] = buff[0];
                 return meTRUE;
             }
             if(rule == '*')
@@ -1634,14 +1755,125 @@ wordApplySuffixRule(meUByte *wd, int wlen, meSpellRule *rr)
     return ew;
 }
 
+
+/* The role a form is checked for: a word on its own or a compound part */
+#define wordCheck(word,len) wordCheckCmp((word),(len),1)
+#define SPELLROLE_WORD   0
+#define SPELLROLE_BEGIN  1
+#define SPELLROLE_MIDDLE 2
+#define SPELLROLE_END    3
+
+
+/* Returns non-zero if a form of the homonym with flag group gf (gl bytes), with prefix pr and
+ * suffixes s1, s2 applied (NULL if not), can play role, as hunspell's compound_check and
+ * affix checks decide it */
+static int
+wordFormRole(const meUByte *gf, int gl, int role, meSpellRule *pr, meSpellRule *s1, meSpellRule *s2)
+{
+    meUByte ff, cf;
+    if(role == SPELLROLE_WORD)
+    {
+        if(((ff=spellCmpFlag[SPELLCMP_ONLY]) != 0) &&
+           ((memchr(gf,ff,gl) != NULL) || ruleContHas(pr,ff) || ruleContHas(s1,ff) || ruleContHas(s2,ff)))
+            return 0;
+        if((pr == NULL) && (s1 == NULL) && ((ff=spellCmpFlag[SPELLCMP_NEEDAFFIX]) != 0) && (memchr(gf,ff,gl) != NULL))
+            return 0;
+        return 1;
+    }
+    if((pr == NULL) && (s1 == NULL) && ((ff=spellCmpFlag[SPELLCMP_NEEDAFFIX]) != 0) && (memchr(gf,ff,gl) != NULL))
+        return 0;
+    if(((ff=spellCmpFlag[role-SPELLROLE_BEGIN+SPELLCMP_BEGIN]) == 0) ||
+       ((memchr(gf,ff,gl) == NULL) && !ruleContHas(pr,ff) && !ruleContHas(s1,ff) && !ruleContHas(s2,ff)))
+        return 0;
+    cf = spellCmpFlag[SPELLCMP_PERMIT];
+    if(role == SPELLROLE_END)
+    {
+        if((pr != NULL) && !ruleContHas(pr,cf))
+            return 0;
+        if((pr == NULL) && ((ff=spellCmpFlag[SPELLCMP_ONLY]) != 0) && (ruleContHas(s1,ff) || ruleContHas(s2,ff)))
+            return 0;
+        return 1;
+    }
+    if(((s1 != NULL) && !ruleContHas(s1,cf)) || ((s2 != NULL) && !ruleContHas(s2,cf)))
+        return 0;
+    if(((ff=spellCmpFlag[SPELLCMP_END]) != 0) && (ruleContHas(pr,ff) || ruleContHas(s1,ff) || ruleContHas(s2,ff)))
+        return 0;
+    if((role == SPELLROLE_BEGIN) && ((ff=spellCmpFlag[SPELLCMP_MIDDLE]) != 0) &&
+       (ruleContHas(pr,ff) || ruleContHas(s1,ff) || ruleContHas(s2,ff)))
+        return 0;
+    return 1;
+}
+
+/* Returns non-zero if a homonym of wd has rule flags f1 and f2 (0 for none) in the same flag
+ * group and its form with the affixes applied can play role */
+static int
+wordAffixFound(meDictWord *wd, int role, meUByte f1, meUByte f2, meSpellRule *pr, meSpellRule *s1, meSpellRule *s2)
+{
+    meUByte *fp=meWordGetFlag(wd), *fe, *ge;
+    for(fe=fp+meWordGetFlagLen(wd) ; fp<fe ; fp=ge+1)
+    {
+        if((ge = memchr(fp,SPELLRULE_SEP,fe-fp)) == NULL)
+            ge = fe;
+        if((memchr(fp,f1,ge-fp) != NULL) && (!f2 || (memchr(fp,f2,ge-fp) != NULL)) &&
+           wordFormRole(fp,(int) (ge-fp),role,pr,s1,s2))
+            return 1;
+    }
+    return 0;
+}
+
+/* Returns non-zero if a homonym of dictionary hit wd can play role without an affix */
+static int
+wordFound(meDictWord *wd, int role)
+{
+    meUByte *fp=meWordGetFlag(wd), *fe, *ge;
+    if(meWordGetErrorFlag(wd))
+        return (role == SPELLROLE_WORD);
+    if(role == SPELLROLE_WORD)
+    {
+        meUByte of=spellCmpFlag[SPELLCMP_ONLY], hf=spellCmpFlag[SPELLCMP_NEEDAFFIX], bad=0, cc;
+        if(!of && !hf)
+            return 1;
+        for(fe=fp+meWordGetFlagLen(wd) ; fp<fe ; fp++)
+        {
+            if((cc = *fp) == SPELLRULE_SEP)
+            {
+                if(!bad)
+                    return 1;
+                bad = 0;
+            }
+            else if((cc == of) || (cc == hf))
+                bad = 1;
+        }
+        return !bad;
+    }
+    fe = fp+meWordGetFlagLen(wd);
+    if(fp == fe)
+        return (role == SPELLROLE_WORD);
+    for( ; fp<=fe ; fp=ge+1)
+    {
+        if((ge = memchr(fp,SPELLRULE_SEP,fe-fp)) == NULL)
+            ge = fe;
+        if(wordFormRole(fp,(int) (ge-fp),role,NULL,NULL,NULL))
+            return 1;
+    }
+    return 0;
+}
+
 static meDictWord *
-wordTryAffixRules(meUByte *word, int wlen)
+wordTryAffixRules(meUByte *word, int wlen, int role)
 {
     meDictionary *dict;
     meSpellRule *rr;
     meDictWord *wd;
-    int ii, jj, ll;
+    int ii, jj;
+    meUByte sfxNot, sfxNeed, pfxNot, pfxNeed;
 
+    /* rules wordFormRole would reject are not tried: for a word on its own one whose forms are only
+     * valid in a compound, a suffix on a begin or middle part and a prefix on an end part without
+     * the permit flag */
+    sfxNot = pfxNot = (role == SPELLROLE_WORD) ? RULECONT_ONLY:0;
+    sfxNeed = ((role == SPELLROLE_BEGIN) || (role == SPELLROLE_MIDDLE)) ? RULECONT_PERMIT:0;
+    pfxNeed = (role == SPELLROLE_END) ? RULECONT_PERMIT:0;
     /* Try all the suffix rules to see if we can derive the word from another */
     ii = meRuleMax;
     do
@@ -1654,11 +1886,11 @@ wordTryAffixRules(meUByte *word, int wlen)
                 int len, slen, clen, elen;
                 clen = rr->changeLen;
                 elen = rr->endingLen;
-                if(wlen >= elen+clen)
+                if((wlen >= elen+clen) && !(rr->cont & sfxNot) && ((rr->cont & sfxNeed) == sfxNeed))
                 {
                     int alen, nlen=wlen - clen;
                     alen = rr->appendLen;
-                    if(!memcmp(rr->append,word+wlen-alen,alen))
+                    if(ruleSuffixAppendIs(rr,word,wlen))
                     {
                         meUByte ff;
                         wordSuffixRuleRemove(word+wlen-alen,rr);
@@ -1667,8 +1899,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                             dict = dictHead;
                             while(dict != NULL)
                             {
-                                if(((wd=meDictionaryLookupWord(dict,word,nlen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                                   (memchr(meWordGetFlag(wd),ii+SPELLRULE_OFFST,ll) != NULL))
+                                if(((wd=meDictionaryLookupWord(dict,word,nlen)) != NULL) && wordAffixFound(wd,role,ii+SPELLRULE_OFFST,0,NULL,rr,NULL))
                                 {
                                     /* got <base>S1(bs) - return */
                                     memcpy(word+wlen-alen,rr->append,alen);
@@ -1689,7 +1920,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                         meUByte *nw;
                                         int pnlen, pelen;
 
-                                        if((nlen > pr->appendLen) && !memcmp(pr->append,word,pr->appendLen))
+                                        if((nlen > pr->appendLen) && rulePrefixAppendIs(pr,word))
                                         {
                                             pnlen = nlen - pr->changeLen;
                                             nw = word + pr->changeLen;
@@ -1700,8 +1931,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                 while(dict != NULL)
                                                 {
                                                     /* note the prefix is a subRule of the suffix rule (ii) so the word must have the suffix flag not the preffix */
-                                                    if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                                                       (memchr(meWordGetFlag(wd),ii+SPELLRULE_OFFST,ll) != NULL))
+                                                    if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && wordAffixFound(wd,role,ii+SPELLRULE_OFFST,0,pr,rr,NULL))
                                                     {
                                                         /* got P1(S1)<base>S1(bs) - return */
                                                         wordPrefixRuleAdd(word,pr);
@@ -1739,7 +1969,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                     {
                                                         int salen, snlen=nlen - clen;
                                                         salen = sr->appendLen;
-                                                        if(!memcmp(sr->append,word+nlen-salen,salen))
+                                                        if(ruleSuffixAppendIs(sr,word,nlen))
                                                         {
                                                             wordSuffixRuleRemove(word+nlen-salen,sr);
                                                             if((elen == 0) || !ruleEndingCmp(word+snlen-elen,sr->ending))
@@ -1748,8 +1978,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                                 dict = dictHead;
                                                                 while(dict != NULL)
                                                                 {
-                                                                    if(((wd=meDictionaryLookupWord(dict,word,snlen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                                                                       (memchr(meWordGetFlag(wd),jj+SPELLRULE_OFFST,ll) != NULL))
+                                                                    if(((wd=meDictionaryLookupWord(dict,word,snlen)) != NULL) && wordAffixFound(wd,role,jj+SPELLRULE_OFFST,0,NULL,sr,rr))
                                                                     {
                                                                         /* got <base>S1(bs)S2(S1) - return */
                                                                         memcpy(word+nlen-salen,sr->append,salen);
@@ -1771,7 +2000,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                                             meUByte *nw;
                                                                             int pnlen, pelen;
 
-                                                                            if((snlen > pr->appendLen) && !memcmp(pr->append,word,pr->appendLen))
+                                                                            if((snlen > pr->appendLen) && rulePrefixAppendIs(pr,word))
                                                                             {
                                                                                 pnlen = snlen - pr->changeLen;
                                                                                 nw = word + pr->changeLen;
@@ -1781,8 +2010,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                                                     dict = dictHead;
                                                                                     while(dict != NULL)
                                                                                     {
-                                                                                        if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                                                                                           (memchr(meWordGetFlag(wd),jj+SPELLRULE_OFFST,ll) != NULL))
+                                                                                        if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && wordAffixFound(wd,role,jj+SPELLRULE_OFFST,0,pr,sr,rr))
                                                                                         {
                                                                                             /* got P1(S1)<base>S1(bs)S2(S1) - return */
                                                                                             wordPrefixRuleAdd(word,pr);
@@ -1812,7 +2040,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                                             meUByte *nw;
                                                                             int pnlen, pelen;
 
-                                                                            if((snlen > pr->appendLen) && !memcmp(pr->append,word,pr->appendLen))
+                                                                            if((snlen > pr->appendLen) && rulePrefixAppendIs(pr,word))
                                                                             {
                                                                                 pnlen = snlen - pr->changeLen;
                                                                                 nw = word + pr->changeLen;
@@ -1823,8 +2051,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                                                     while(dict != NULL)
                                                                                     {
                                                                                         /* note the prefix is a subRule of the suffix rule (ii) so the word must have the suffix flag not the preffix */
-                                                                                        if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                                                                                           (memchr(meWordGetFlag(wd),jj+SPELLRULE_OFFST,ll) != NULL))
+                                                                                        if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && wordAffixFound(wd,role,jj+SPELLRULE_OFFST,0,pr,sr,rr))
                                                                                         {
                                                                                             /* got P1(S2)<base>S1(bs)S2(S1) - return */
                                                                                             wordPrefixRuleAdd(word,pr);
@@ -1843,11 +2070,10 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                                 }
                                                                 if(meRuleFlags[jj] & RULE_MIXABLE)
                                                                 {
-                                                                    int kk;
-                                                                    kk = meRuleMax;
-                                                                    do
+                                                                    int kk, mi;
+                                                                    for(mi=meRulePfxMixCnt ; --mi >= 0 ; )
                                                                     {
-                                                                        if((meRuleFlags[kk] & (RULE_PREFIX|RULE_MIXABLE)) == (RULE_PREFIX|RULE_MIXABLE))
+                                                                        kk = meRulePfxMix[mi];
                                                                         {
                                                                             meSpellRule *pr = meRuleTable[kk];
                                                                             while(pr != NULL)
@@ -1855,7 +2081,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                                                 meUByte *nw;
                                                                                 int pnlen, pelen;
 
-                                                                                if((snlen > pr->appendLen) && !memcmp(pr->append,word,pr->appendLen))
+                                                                                if((snlen > pr->appendLen) && rulePrefixAppendIs(pr,word))
                                                                                 {
                                                                                     pnlen = snlen - pr->changeLen;
                                                                                     nw = word + pr->changeLen;
@@ -1865,11 +2091,8 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                                                         dict = dictHead;
                                                                                         while(dict != NULL)
                                                                                         {
-                                                                                            if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                                                                                               (memchr(meWordGetFlag(wd),jj+SPELLRULE_OFFST,ll) != NULL) &&
-                                                                                               (memchr(meWordGetFlag(wd),kk+SPELLRULE_OFFST,ll) != NULL))
+                                                                                            if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && wordAffixFound(wd,role,jj+SPELLRULE_OFFST,kk+SPELLRULE_OFFST,pr,sr,rr))
                                                                                             {
-                                                                                                /* TODO should check flags are in same group if there is a SPELLRULE_SEP char */
                                                                                                 /* got P1(bs)<base>S1(bs)S2(S1) - return */
                                                                                                 wordPrefixRuleAdd(word,pr);
                                                                                                 memcpy(word+nlen-salen,sr->append,salen);
@@ -1884,7 +2107,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                                                 pr = pr->next;
                                                                             }
                                                                         }
-                                                                    } while(--kk > 0);
+                                                                    }
                                                                 }
                                                             }
                                                             memcpy(word+nlen-salen,sr->append,salen);
@@ -1904,7 +2127,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                     meUByte *nw;
                                                     int pnlen, pelen;
 
-                                                    if((nlen > sr->appendLen) && !memcmp(sr->append,word,sr->appendLen))
+                                                    if((nlen > sr->appendLen) && rulePrefixAppendIs(sr,word))
                                                     {
                                                         pnlen = nlen - sr->changeLen;
                                                         nw = word + sr->changeLen;
@@ -1914,8 +2137,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                             dict = dictHead;
                                                             while(dict != NULL)
                                                             {
-                                                                if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                                                                   (memchr(meWordGetFlag(wd),jj+SPELLRULE_OFFST,ll) != NULL))
+                                                                if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && wordAffixFound(wd,role,jj+SPELLRULE_OFFST,0,sr,rr,NULL))
                                                                 {
                                                                     /* got P1(bs)<base>S1(P1) - return */
                                                                     wordPrefixRuleAdd(word,sr);
@@ -1936,10 +2158,10 @@ wordTryAffixRules(meUByte *word, int wlen)
                             }
                             if(meRuleFlags[ii] & RULE_MIXABLE)
                             {
-                                jj = meRuleMax;
-                                do
+                                int mi;
+                                for(mi=meRulePfxMixCnt ; --mi >= 0 ; )
                                 {
-                                    if((meRuleFlags[jj] & (RULE_PREFIX|RULE_MIXABLE)) == (RULE_PREFIX|RULE_MIXABLE))
+                                    jj = meRulePfxMix[mi];
                                     {
                                         meSpellRule *sr = meRuleTable[jj];
                                         while(sr != NULL)
@@ -1947,7 +2169,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                             meUByte *nw;
                                             int pnlen, pelen;
 
-                                            if((nlen > sr->appendLen) && !memcmp(sr->append,word,sr->appendLen))
+                                            if((nlen > sr->appendLen) && rulePrefixAppendIs(sr,word))
                                             {
                                                 pnlen = nlen - sr->changeLen;
                                                 nw = word + sr->changeLen;
@@ -1957,11 +2179,8 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                     dict = dictHead;
                                                     while(dict != NULL)
                                                     {
-                                                        if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                                                           (memchr(meWordGetFlag(wd),ii+SPELLRULE_OFFST,ll) != NULL) &&
-                                                           (memchr(meWordGetFlag(wd),jj+SPELLRULE_OFFST,ll) != NULL))
+                                                        if(((wd=meDictionaryLookupWord(dict,nw,pnlen)) != NULL) && wordAffixFound(wd,role,ii+SPELLRULE_OFFST,jj+SPELLRULE_OFFST,sr,rr,NULL))
                                                         {
-                                                            /* TODO should check flags are in same group if there is a SPELLRULE_SEP char */
                                                             /* got P1(bs)<base>S1(bs) - return */
                                                             wordPrefixRuleAdd(word,sr);
                                                             memcpy(word+wlen-alen,rr->append,alen);
@@ -1975,7 +2194,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                             sr = sr->next;
                                         }
                                     }
-                                } while(--jj > 0);
+                                }
                             }
                         }
                         memcpy(word+wlen-alen,rr->append,alen);
@@ -1991,7 +2210,8 @@ wordTryAffixRules(meUByte *word, int wlen)
                 meUByte *nw;
                 int si, nlen, elen;
 
-                if((wlen > rr->appendLen) && !memcmp(rr->append,word,rr->appendLen))
+                if((wlen > rr->appendLen) && !(rr->cont & pfxNot) && ((rr->cont & pfxNeed) == pfxNeed) &&
+                   rulePrefixAppendIs(rr,word))
                 {
                     nlen = wlen - rr->changeLen;
                     nw = word + rr->changeLen;
@@ -2002,8 +2222,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                         dict = dictHead;
                         while(dict != NULL)
                         {
-                            if(((wd=meDictionaryLookupWord(dict,nw,nlen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                               (memchr(meWordGetFlag(wd),ii+SPELLRULE_OFFST,ll) != NULL))
+                            if(((wd=meDictionaryLookupWord(dict,nw,nlen)) != NULL) && wordAffixFound(wd,role,ii+SPELLRULE_OFFST,0,rr,NULL,NULL))
                             {
                                 /* got P1(bs)<base> */
                                 wordPrefixRuleAdd(word,rr);
@@ -2026,7 +2245,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                     if(slen >= elen)
                                     {
                                         alen = sr->appendLen;
-                                        if(!memcmp(sr->append,nw+nlen-alen,alen))
+                                        if(ruleSuffixAppendIs(sr,nw,nlen))
                                         {
                                             wordSuffixRuleRemove(nw+nlen-alen,sr);
                                             if((elen == 0) || !ruleEndingCmp(nw+slen-elen,sr->ending))
@@ -2034,8 +2253,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                 dict = dictHead;
                                                 while(dict != NULL)
                                                 {
-                                                    if(((wd=meDictionaryLookupWord(dict,nw,slen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                                                       (memchr(meWordGetFlag(wd),ii+SPELLRULE_OFFST,ll) != NULL))
+                                                    if(((wd=meDictionaryLookupWord(dict,nw,slen)) != NULL) && wordAffixFound(wd,role,ii+SPELLRULE_OFFST,0,rr,sr,NULL))
                                                     {
                                                         /* got P1(bs)<base>S1(P1) */
                                                         memcpy(nw+nlen-alen,sr->append,alen);
@@ -2063,13 +2281,13 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                     if(sslen >= selen)
                                                     {
                                                         salen = ssr->appendLen;
-                                                        if(!memcmp(ssr->append,nw+nlen-salen,salen))
+                                                        if(ruleSuffixAppendIs(ssr,nw,nlen))
                                                         {
                                                             wordSuffixRuleRemove(nw+nlen-salen,ssr);
                                                             if((selen == 0) || !ruleEndingCmp(nw+sslen-selen,ssr->ending))
                                                             {
                                                                 slen = sslen-sr->changeLen;
-                                                                if((slen >= elen) && !memcmp(sr->append,nw+sslen-alen,alen))
+                                                                if((slen >= elen) && ruleSuffixAppendIs(sr,nw,sslen))
                                                                 {
                                                                     wordSuffixRuleRemove(nw+sslen-alen,sr);
                                                                     if((elen == 0) || !ruleEndingCmp(nw+slen-elen,sr->ending))
@@ -2077,8 +2295,7 @@ wordTryAffixRules(meUByte *word, int wlen)
                                                                         dict = dictHead;
                                                                         while(dict != NULL)
                                                                         {
-                                                                            if(((wd=meDictionaryLookupWord(dict,nw,slen)) != NULL) && ((ll=meWordGetFlagLen(wd)) > 0) &&
-                                                                               (memchr(meWordGetFlag(wd),ii+SPELLRULE_OFFST,ll) != NULL))
+                                                                            if(((wd=meDictionaryLookupWord(dict,nw,slen)) != NULL) && wordAffixFound(wd,role,ii+SPELLRULE_OFFST,0,rr,sr,ssr))
                                                                             {
                                                                                 /* got P1(bs)<base>S1(P1)S2(S1) */
                                                                                 memcpy(nw+sslen-alen,sr->append,alen);
@@ -2146,6 +2363,111 @@ wordTrySpecialRules(meUByte *word, int wlen)
     return meFALSE;
 }
 
+/* Returns non-zero if the len bytes at ww, as written, can be a compound part with role */
+static int
+wordCompoundPart(const meUByte *ww, int len, int role)
+{
+    meWordBuf pb;
+    meUByte *pw=pb+meAFFIXBUF_SIZE_MAX;
+    meDictionary *dict;
+    meDictWord *wd;
+
+    memcpy(pw,ww,len);
+    pw[len] = '\0';
+    for(dict=dictHead ; dict != NULL ; dict=dict->next)
+        if(((wd=meDictionaryLookupWord(dict,pw,len)) != NULL) && wordFound(wd,role))
+            return 1;
+    return (wordTryAffixRules(pw,len,role) != NULL);
+}
+
+/* Returns non-zero if word[off..len) is middle parts then an end part, or with open middle parts
+ * only. failed[off] records the offsets found to fail, so a word costs at most n^2 part checks
+ * however many parts it could have (hunspell sets no limit) */
+/* failed[] bits: the rest from the offset fails closed or open, and whether the end part from
+ * the offset has been checked and is one */
+#define SPELLCMP_FAILREST   1
+#define SPELLCMP_FAILOPEN   2
+#define SPELLCMP_ENDDONE    4
+#define SPELLCMP_ENDOK      8
+
+/* Returns non-zero if word[off..len) is an end part, remembered in failed[off] */
+static int
+wordCompoundEnd(const meUByte *word, int off, int len, meUByte *failed)
+{
+    if(!(failed[off] & SPELLCMP_ENDDONE))
+        failed[off] |= (wordCompoundPart(word+off,len-off,SPELLROLE_END)) ? (SPELLCMP_ENDDONE|SPELLCMP_ENDOK):SPELLCMP_ENDDONE;
+    return (failed[off] & SPELLCMP_ENDOK);
+}
+
+static int
+wordCompoundRest(const meUByte *word, int off, int len, int open, meUByte *failed)
+{
+    int ii, mm=spellCmpMin;
+    meUByte bit=(open) ? SPELLCMP_FAILOPEN:SPELLCMP_FAILREST;
+
+    if(failed[off] & bit)
+        return 0;
+    if(open && ((len-off) >= mm) && wordCompoundPart(word+off,len-off,SPELLROLE_MIDDLE))
+        return 1;
+    for(ii=off+mm ; ii<=len-mm ; ii++)
+        if(wordCompoundPart(word+off,ii-off,SPELLROLE_MIDDLE) &&
+           ((!open && wordCompoundEnd(word,ii,len,failed)) || wordCompoundRest(word,ii,len,open,failed)))
+            return 1;
+    failed[off] |= bit;
+    return 0;
+}
+
+/* Returns non-zero if word is a compound: a begin part, middle parts and an end part, or with
+ * open (a part before a hyphen) a begin part then middle parts */
+static int
+wordCompoundCheck(const meUByte *word, int len, int open)
+{
+    meUByte failed[meWORD_SIZE_MAX+1];
+    int ii, mm=spellCmpMin;
+
+    if(!spellCmpFlag[SPELLCMP_BEGIN] || (!open && !spellCmpFlag[SPELLCMP_END]))
+        return 0;
+    if(open && (len >= mm) && wordCompoundPart(word,len,SPELLROLE_BEGIN))
+        return 1;
+    memset(failed,0,len+1);
+    for(ii=mm ; ii<=len-mm ; ii++)
+        if(wordCompoundPart(word,ii,SPELLROLE_BEGIN) &&
+           ((!open && wordCompoundEnd(word,ii,len,failed)) || wordCompoundRest(word,ii,len,open,failed)))
+            return 1;
+    return 0;
+}
+
+/* Returns non-zero if word can end a compound: an end part, or middle parts then an end part,
+ * for a word after a suspension hyphen (-laken in "Bettbezuege und -laken") */
+static int
+wordCompoundTail(const meUByte *word, int len)
+{
+    meUByte failed[meWORD_SIZE_MAX+1];
+    if(!spellCmpFlag[SPELLCMP_END] || (len < spellCmpMin) || (memchr(word,'-',len) != NULL))
+        return 0;
+    memset(failed,0,len+1);
+    if(wordCompoundEnd(word,0,len,failed))
+        return 1;
+    return wordCompoundRest(word,0,len,0,failed);
+}
+
+/* wordCompoundCheck with open for a part before a hyphen, also capitalised if the word is all
+ * upper case (ARBEITS-ZIMMER) */
+static int
+wordCompoundOpen(const meUByte *word, int len)
+{
+    meUByte buff[meWORD_SIZE_MAX];
+    int ii;
+    if(wordCompoundCheck(word,len,1))
+        return 1;
+    if((caseFlags != (SPELL_CASE_FUPPER|SPELL_CASE_CUPPER)) || (len < 2))
+        return 0;
+    buff[0] = word[0];
+    for(ii=1 ; ii<len ; ii++)
+        buff[ii] = toggleLatinCase(word[ii]);
+    return wordCompoundCheck(buff,len,1);
+}
+
 /* wordCheckSearch
  *
  * Looks in all dictionaries for the given word, then tries all
@@ -2155,33 +2477,71 @@ wordTrySpecialRules(meUByte *word, int wlen)
  *   meABORT  found and word is erroneous
  */
 static int
-wordCheckSearch(meUByte *word, int wlen)
+wordCheckSearch(meUByte *word, int wlen, int cmp)
 {
     meDictionary *dict;
     meDictWord   *wd;
+    int ii;
 
     if((wd=meDictionaryLookupWord(dictIgnr,word,wlen)) == NULL)
     {
         dict = dictHead;
         while(dict != NULL)
         {
-            if((wd=meDictionaryLookupWord(dict,word,wlen)) != NULL)
+            if(((wd=meDictionaryLookupWord(dict,word,wlen)) != NULL) && wordFound(wd,SPELLROLE_WORD))
                 break;
+            wd = NULL;
             dict = dict->next;
         }
         if(wd == NULL)
         {
             /* Now try all the suffixes on the original word */
-            wd = wordTryAffixRules(word,wlen);
+            wd = wordTryAffixRules(word,wlen,SPELLROLE_WORD);
 
             if(wd == NULL)
-                return wordTrySpecialRules(word,wlen);
+            {
+                if((ii = wordTrySpecialRules(word,wlen)) != meFALSE)
+                    return ii;
+                /* a word with a hyphen is checked by parts, with a trailing extended char without it */
+                if(cmp && (wlen >= (spellCmpMin << 1)) && !isSpllExt(word[wlen-1]) &&
+                   (memchr(word,'-',wlen) == NULL) && wordCompoundCheck(word,wlen,0))
+                {
+                    wordCurr = NULL;
+                    return meTRUE;
+                }
+                return meFALSE;
+            }
         }
     }
     wordCurr = wd;
     if(meWordGetErrorFlag(wd))
         return meABORT;
     return meTRUE;
+}
+
+/* Returns the SPELL_CASE flags of the len dictionary bytes at ww */
+static meUByte
+spellBytesCaseFlags(const meUByte *ww, int len)
+{
+    meUByte ff=0, cc;
+    int ii;
+    for(ii=0 ; ii<len ; ii++)
+    {
+        cc = ww[ii];
+#if MEOPT_UNICODE
+        if(spellUpperFlg[cc])
+            ff |= (ii) ? SPELL_CASE_CUPPER:SPELL_CASE_FUPPER;
+        else if(spellToggleTbl[cc] != cc)
+            ff |= (ii) ? SPELL_CASE_CLOWER:SPELL_CASE_FLOWER;
+#else
+        cc = toDisplayCharset(cc);
+        if(isUpper(cc))
+            ff |= (ii) ? SPELL_CASE_CUPPER:SPELL_CASE_FUPPER;
+        else if(isLower(cc))
+            ff |= (ii) ? SPELL_CASE_CLOWER:SPELL_CASE_FLOWER;
+#endif
+    }
+    return ff;
 }
 
 /* wordCheckBase
@@ -2198,7 +2558,7 @@ wordCheckSearch(meUByte *word, int wlen)
  *   meABORT  found and word is erroneous
  */
 static int
-wordCheckBase(meUByte *word, int wlen)
+wordCheckBase(meUByte *word, int wlen, int cmp)
 {
     meUByte *ss, cc;
     int ii;
@@ -2207,7 +2567,7 @@ wordCheckBase(meUByte *word, int wlen)
         /* No letters in the word -> not a word -> word okay */
         return meTRUE;
 
-    if((ii=wordCheckSearch(word,wlen)) != meFALSE)
+    if((ii=wordCheckSearch(word,wlen,cmp)) != meFALSE)
         return ii;
 
     /* If all upper then capitalise */
@@ -2220,14 +2580,14 @@ wordCheckBase(meUByte *word, int wlen)
             cc = *ss;
             *ss++ = toggleLatinCase(cc);
         }
-        if(wordCheckSearch(word,wlen) > 0)
+        if(wordCheckSearch(word,wlen,cmp) > 0)
             return meTRUE;
     }
     if(caseFlags & SPELL_CASE_FUPPER)
     {
         cc = *word;
         *word = toggleLatinCase(cc);
-        if(wordCheckSearch(word,wlen) > 0)
+        if(wordCheckSearch(word,wlen,cmp) > 0)
             return meTRUE;
         *word = cc;
     }
@@ -2257,35 +2617,65 @@ wordCheckBase(meUByte *word, int wlen)
  *   The function only preserves word[0..len-1] chars, chars before & after (including terminator) may be trashed!
  */
 static int
-wordCheck(meUByte *word, int len)
+wordCheckCmp(meUByte *word, int len, int cmp)
 {
-    meUByte *ss;
+    meUByte *ss, cc;
     int ii, hyphen;
 
-    if((ii=wordCheckBase(word,len)) != meFALSE)
+    if((ii=wordCheckBase(word,len,cmp)) != meFALSE)
         return ii;
-    if(isSpllExt(word[len-1]))
+    if(isSpllExt(cc=word[len-1]))
     {
         len--;
-        if(wordCheckBase(word,len) > 0)
+        if(wordCheckBase(word,len,cmp) > 0)
             return meTRUE;
+        /* a suspension hyphen, Arbeits- in Arbeits- und Sozialminister */
+        if(cmp && (cc == '-') && wordCompoundOpen(word,len))
+        {
+            wordCurr = NULL;
+            return meTRUE;
+        }
+    }
+    if(cmp && (word[0] == '-') && wordCompoundTail(word+1,len-1))
+    {
+        wordCurr = NULL;
+        return meTRUE;
     }
     if(hyphenCheck)
     {
-        /* check for hyphenated words such as wise-cracks */
+        /* check for hyphenated words such as wise-cracks, a part before a hyphen can also be a
+         * compound ending in a begin or middle part (Arbeits-Zimmer). Each part is checked in
+         * its own buffer, as a check can trash the chars around the word, i.e. the next part */
+        meWordBuf pb;
+        meUByte *pw=pb+meAFFIXBUF_SIZE_MAX, wcf=caseFlags;
         for(ss=word,hyphen=0 ; len ; len--,ss++)
         {
             if(*ss == '-')
             {
-                if((ss != word) &&
-                   (wordCheckBase(word,(meUByte)(ss-word)) <= 0))
-                    return meFALSE;
+                if(ss != word)
+                {
+                    /* a part's own case, so NATO in NATO-Staaten is also tried as Nato */
+                    caseFlags = spellBytesCaseFlags(word,(int) (ss-word));
+                    memcpy(pw,word,ss-word);
+                    if((wordCheckBase(pw,(meUByte)(ss-word),cmp) <= 0) &&
+                       (memcpy(pw,word,ss-word),(!cmp || !wordCompoundOpen(pw,(int) (ss-word)))))
+                    {
+                        caseFlags = wcf;
+                        return meFALSE;
+                    }
+                }
                 word = ss+1;
                 hyphen = 1;
             }
         }
-        if(hyphen &&
-           (((len=(int) (ss-word)) == 0) || (wordCheckBase(word,(meUByte)len) > 0)))
+        if(hyphen && ((len=(int) (ss-word)) > 0))
+        {
+            caseFlags = spellBytesCaseFlags(word,len);
+            memcpy(pw,word,len);
+        }
+        ii = (hyphen && ((len == 0) || (wordCheckBase(pw,(meUByte)len,cmp) > 0)));
+        caseFlags = wcf;
+        if(ii)
         {
             wordCurr = NULL;
             return meTRUE;
@@ -2531,7 +2921,21 @@ wordGuessScoreSuffixRules(meUByte *word, int olen)
                                     if((sbf = wordApplySuffixRule(buf,jj,sr)) != NULL)
                                     {
                                         sj = jj + sr->changeLen;
-                                        if((scr = wordGuessCalcScore(word+olen-sj,sj,buf,sj,1,maxScore)) < maxScore)
+                                        if(sj <= olen)
+                                            scr = wordGuessCalcScore(word+olen-sj,sj,buf,sj,1,maxScore);
+                                        else
+                                        {
+                                            /* the suffixes are longer than the word: score the word against their
+                                             * end, each char before it as the cheapest missing letter (21), so
+                                             * the score stays a lower bound */
+                                            int ci;
+                                            for(ci=scr=0 ; ci<sj-olen ; ci++)
+                                                if(!isSpllExt(buf[ci]))
+                                                    scr += 21;
+                                            if(scr < maxScore)
+                                                scr += wordGuessCalcScore(word,olen,buf+sj-olen,olen,1,maxScore-scr);
+                                        }
+                                        if(scr < maxScore)
                                         {
                                             use = 1;
                                             if(scr < sscr)
@@ -2678,7 +3082,7 @@ wordGuessGetList(meUByte *word, int olen, meWordBuf *words)
         *sw = word[wlen];
         for(;;)
         {
-            if((wordCheck(wb,wlen) > 0) && (wordCheck(sw,olen-wlen) > 0))
+            if((wordCheckCmp(wb,wlen,0) > 0) && (wordCheckCmp(sw,olen-wlen,0) > 0))
             {
                 wb[wlen] = ' ';
                 memcpy(wb+wlen+1,sw,olen-wlen);
@@ -2729,24 +3133,33 @@ wordGuessGetList(meUByte *word, int olen, meWordBuf *words)
                     }
 #endif
                     if((wlen >= guessWordLenMin) &&
+                       ((!spellCmpFlag[SPELLCMP_ONLY] && !spellCmpFlag[SPELLCMP_NEEDAFFIX]) || wordFound(ent,SPELLROLE_WORD)) &&
                        ((wScr = wordGuessCalcScore(word,olen,ww,wlen,0,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
                         wordGuessAddToList(ww,wlen,wScr,words,scores);
                     if((wfl=meWordGetFlagLen(ent)) > 0)
                     {
-                        meUByte *wf=meWordGetFlag(ent);
-                        int mfl, fi;
+                        meUByte *wf=meWordGetFlag(ent), of=spellCmpFlag[SPELLCMP_ONLY], cc;
+                        int mfl, gs, ge;
+                        /* the affix rules applied are removed again, so wb is the word for every group */
                         memcpy(wb,ww,wlen);
                         if((wScr = wlen - suffixRmvLenMax) >= 1)
                             wScr = wordGuessCalcScore(word,(wScr < olen) ? wScr:olen,wb,wScr,1,scores[meGUESS_MAX-1]);
-                        /* a mixable suffix is only of use with a mixable prefix, pass no
-                         * prefix flags when the word has none so its suffixes are not forced */
-                        for(mfl=0, fi=0 ; fi<wfl ; fi++)
-                            if((wf[fi] >= SPELLRULE_FIRST) && ((meRuleFlags[wf[fi]-SPELLRULE_OFFST] & (RULE_PREFIX|RULE_MIXABLE)) == (RULE_PREFIX|RULE_MIXABLE)))
+                        /* each homonym's flag group on its own, as the checker takes them, the last
+                         * first (the order flags were taken in before). A mixable suffix is only of
+                         * use with a mixable prefix, so pass no prefix flags when a group has none */
+                        for(ge=wfl ; ge >= 0 ; ge=gs-1)
+                        {
+                            for(gs=ge, mfl=0 ; (gs > 0) && ((cc=wf[gs-1]) != SPELLRULE_SEP) ; gs--)
                             {
-                                mfl = wfl;
-                                break;
+                                if(cc == of)
+                                    mfl = -1;
+                                else if((mfl == 0) && (cc >= SPELLRULE_FIRST) && meRuleGuessable[cc-SPELLRULE_OFFST] &&
+                                        ((meRuleFlags[cc-SPELLRULE_OFFST] & (RULE_PREFIX|RULE_MIXABLE)) == (RULE_PREFIX|RULE_MIXABLE)))
+                                    mfl = 1;
                             }
-                        wordGuessAddAffixRulesToList(word,olen,wb,wlen,wf,mfl,wf,wfl,words,scores,wScr,0,0);
+                            if((ge > gs) && (mfl >= 0))
+                                wordGuessAddAffixRulesToList(word,olen,wb,wlen,wf+gs,(mfl) ? ge-gs:0,wf+gs,(meUByte) (ge-gs),words,scores,wScr,0,0);
+                        }
                     }
                     if(TTbreakTest(0))
                         return -1;
@@ -2795,6 +3208,14 @@ wordGuessGetList(meUByte *word, int olen, meWordBuf *words)
 #define SPELLWORD_INFO    0x100      /* Get info on word */
 #define SPELLWORD_DELETE  0x200      /* Delete the given word */
 #define SPELLWORD_NOSGGST 0x400      /* Accept word as correct but don't use in suggest list */
+
+/* Returns non-zero if the word at off follows a suspension hyphen: a - after a space or at the
+ * start of the line ("Bettbezuege und -laken") */
+static int
+spellLineSuspended(meLine *lp, int off)
+{
+    return ((off > 0) && (lp->text[off-1] == '-') && ((off == 1) || isSpace(lp->text[off-2])));
+}
 
 #if MEOPT_UNICODE
 static int
@@ -2887,7 +3308,7 @@ spellWord(int f, int n)
 {
     meWordBuf wb;
     meUByte *wd=wb+meAFFIXBUF_SIZE_MAX;
-    int len;
+    int len, susp=0;
 
     if(meSpellInitDictionaries() <= 0)
         return meABORT;
@@ -2935,7 +3356,8 @@ spellWord(int f, int n)
                 return meTRUE;
             }
             len = spellWordToInternalCharset(wd,(meUByte *) resultStr+1);
-            if(wordCheck(wd,len) <= 0)
+            if((wordCheck(wd,len) <= 0) &&
+               (!spellLineSuspended(cwp->dotLine,soff) || !wordCompoundTail(wd,len)))
                 break;
             if(chkDbl)
             {
@@ -2980,6 +3402,7 @@ spellWord(int f, int n)
             soff = meLineNextChar(cwp->dotLine,soff);
         cwp->dotOffset = soff;
         len = meSpellGetCurrentWord((meUByte *) resultStr+1);
+        susp = spellLineSuspended(cwp->dotLine,soff);
         eoff = cwp->dotOffset;
         cwp->dotOffset = off;
         setShowRegion(cwp->buffer,cwp->dotLineNo,soff,cwp->dotLineNo,eoff);
@@ -3055,7 +3478,7 @@ spellWord(int f, int n)
                 /* don't allow character insert if in read only */
                 return (rdonly());
 
-            if(wordCheck(wd,len) > 0)
+            if(wordCheckCmp(wd,len,0) > 0)
             {
                 spellInsertWord(len,wd);
                 lineInsertNewline(0);
@@ -3076,7 +3499,7 @@ spellWord(int f, int n)
                             meUByte *sswd, *pwd;
                             int ssi, psi, sslen, jj;
                             
-                            if(wordCheck(wd,slen) > 0)
+                            if(wordCheckCmp(wd,slen,0) > 0)
                             {
                                 spellInsertWord(slen,wd);
                                 lineInsertNewline(0);
@@ -3095,7 +3518,7 @@ spellWord(int f, int n)
                                             {
                                                 /* got <base>S1(bs)S2(S1) */
                                                 sslen = slen + ssr->changeLen;
-                                                if(wordCheck(wd,sslen) > 0)
+                                                if(wordCheckCmp(wd,sslen,0) > 0)
                                                 {
                                                     spellInsertWord(sslen,wd);
                                                     lineInsertNewline(0);
@@ -3110,7 +3533,7 @@ spellWord(int f, int n)
                                                             if((pwd = wordApplyPrefixRule(wd,sslen,psr)) != NULL)
                                                             {
                                                                 /* got P1(S1)<base>S1(bs)S2(S1) */
-                                                                if(wordCheck(pwd,sslen+psr->changeLen) > 0)
+                                                                if(wordCheckCmp(pwd,sslen+psr->changeLen,0) > 0)
                                                                 {
                                                                     spellInsertWord(sslen+psr->changeLen,pwd);
                                                                     lineInsertNewline(0);
@@ -3133,7 +3556,7 @@ spellWord(int f, int n)
                                                                 if((pwd = wordApplyPrefixRule(wd,sslen,psr)) != NULL)
                                                                 {
                                                                     /* got P1(S2)<base>S1(bs)S2(S1) */
-                                                                    if(wordCheck(pwd,sslen+psr->changeLen) > 0)
+                                                                    if(wordCheckCmp(pwd,sslen+psr->changeLen,0) > 0)
                                                                     {
                                                                         spellInsertWord(sslen+psr->changeLen,pwd);
                                                                         lineInsertNewline(0);
@@ -3158,7 +3581,7 @@ spellWord(int f, int n)
                                                                 if((pwd = wordApplyPrefixRule(wd,sslen,psr)) != NULL)
                                                                 {
                                                                     /* got P1(bs)<base>S1(bs)S2(S1) */
-                                                                    if(wordCheck(pwd,sslen+psr->changeLen) > 0)
+                                                                    if(wordCheckCmp(pwd,sslen+psr->changeLen,0) > 0)
                                                                     {
                                                                         spellInsertWord(sslen+psr->changeLen,pwd);
                                                                         lineInsertNewline(0);
@@ -3182,7 +3605,7 @@ spellWord(int f, int n)
                                             if((pwd = wordApplyPrefixRule(wd,slen,ssr)) != NULL)
                                             {
                                                 /* got P1(S1)<base>S1(bs) */
-                                                if(wordCheck(pwd,slen+ssr->changeLen) > 0)
+                                                if(wordCheckCmp(pwd,slen+ssr->changeLen,0) > 0)
                                                 {
                                                     spellInsertWord(slen+ssr->changeLen,pwd);
                                                     lineInsertNewline(0);
@@ -3207,7 +3630,7 @@ spellWord(int f, int n)
                                             if((pwd = wordApplyPrefixRule(wd,slen,psr)) != NULL)
                                             {
                                                 /* got P1(bs)<base>S1(bs) */
-                                                if(wordCheck(pwd,slen+psr->changeLen) > 0)
+                                                if(wordCheckCmp(pwd,slen+psr->changeLen,0) > 0)
                                                 {
                                                     spellInsertWord(slen+psr->changeLen,pwd);
                                                     lineInsertNewline(0);
@@ -3232,7 +3655,7 @@ spellWord(int f, int n)
                         {
                             /* got P1(bs)<base> */
                             int psi, plen=len+rr->changeLen;
-                            if(wordCheck(nwd,plen) > 0)
+                            if(wordCheckCmp(nwd,plen,0) > 0)
                             {
                                 spellInsertWord(plen,nwd);
                                 lineInsertNewline(0);
@@ -3253,7 +3676,7 @@ spellWord(int f, int n)
                                             {
                                                 /* got P1(bs)<base>S1(P1) */
                                                 pslen = plen + psr->changeLen;
-                                                if(wordCheck(nwd,pslen) > 0)
+                                                if(wordCheckCmp(nwd,pslen,0) > 0)
                                                 {
                                                     spellInsertWord(pslen,nwd);
                                                     lineInsertNewline(0);
@@ -3270,7 +3693,7 @@ spellWord(int f, int n)
                                                                 if((sswd = wordApplySuffixRule(nwd,pslen,ssr)) != NULL)
                                                                 {
                                                                     /* got P1(bs)<base>S1(P1)S2(S1) */
-                                                                    if(wordCheck(nwd,pslen+ssr->changeLen) > 0)
+                                                                    if(wordCheckCmp(nwd,pslen+ssr->changeLen,0) > 0)
                                                                     {
                                                                         spellInsertWord(pslen+ssr->changeLen,nwd);
                                                                         lineInsertNewline(0);
@@ -3352,7 +3775,10 @@ spellWord(int f, int n)
         return meTRUE;
     }
     wordCurr = NULL;
-    if(((f=wordCheck(wd,len)) == meABORT) && (wordCurr != NULL))
+    if(((f=wordCheck(wd,len)) == meFALSE) && susp && wordCompoundTail(wd,len))
+        f = meTRUE;
+    /* an erroneous word with no correction, e.g. a hunspell FORBIDDENWORD, is not auto-replaced */
+    if((f == meABORT) && (wordCurr != NULL) && (meWordGetFlagLen(wordCurr) > 0))
     {
         resultStr[0] = 'A';
         f = meWordGetFlagLen(wordCurr);
@@ -3406,6 +3832,23 @@ findWordsInit(meUByte *mask)
 #endif
     }
     return meTRUE;
+}
+
+/* Returns non-zero if find-words should give word ww, with compound options only a form the
+ * checker accepts on its own (some homonyms are only valid in a compound or with an affix), and
+ * not a derived form that is the base word again (the compound affixes add nothing) */
+static int
+findWordsCheck(meUByte *ww, int derived)
+{
+    meWordBuf cb;
+    int wl;
+    if(!spellCmpFlag[SPELLCMP_ONLY] && !spellCmpFlag[SPELLCMP_NEEDAFFIX])
+        return 1;
+    wl = (int) meStrlen(ww);
+    if(derived && (wl == meWordGetWordLen(sfwWrd)) && !memcmp(ww,meWordGetWord(sfwWrd),wl))
+        return 0;
+    memcpy(cb+meAFFIXBUF_SIZE_MAX,ww,wl);
+    return (wordCheck(cb+meAFFIXBUF_SIZE_MAX,wl) > 0);
 }
 
 meUByte *
@@ -3493,7 +3936,7 @@ findWordsNext(void)
                     wl = meWordGetWordLen(sfwWrd);
                     memcpy(wp,ww,wl);
                     wp[wl] = '\0';
-                    if(spellMaskCmp(wp) > 0)
+                    if((spellMaskCmp(wp) > 0) && findWordsCheck(wp,0))
                     {
                         spellWordToDisplayCharset(wp,wp);
                         return wp;
@@ -3518,7 +3961,7 @@ sfwJumpBase:
                                             sfwRp1->rule = wFl0;
                                             wRl1 = wl + sfwRp1->changeLen;
                                             wRs1[wRl1] = '\0';
-                                            if(spellMaskCmp(wRs1) > 0)
+                                            if((spellMaskCmp(wRs1) > 0) && findWordsCheck(wRs1,1))
                                             {
                                                 spellWordToDisplayCharset(wRs1,wRs1);
                                                 return wRs1;
@@ -3538,7 +3981,7 @@ sfwJumpP1bsBase:
                                                                 sfwRp2->rule = wFl1;
                                                                 wRl2 = wRl1 + sfwRp2->changeLen;
                                                                 wRs1[wRl2] = '\0';
-                                                                if(spellMaskCmp(wRs1) > 0)
+                                                                if((spellMaskCmp(wRs1) > 0) && findWordsCheck(wRs1,1))
                                                                 {
                                                                     /* got P1(bs)<base>S1(P1) */
                                                                     spellWordToDisplayCharset(wRs1,wRs1);
@@ -3557,7 +4000,7 @@ sfwJumpP1bsBaseS1p1:
                                                                                 if((wRs3 = wordApplySuffixRule(wRs1,wRl2,sfwRp3)) != NULL)
                                                                                 {
                                                                                     wRs1[wRl2+sfwRp3->changeLen] = '\0';
-                                                                                    if(spellMaskCmp(wRs1) > 0)
+                                                                                    if((spellMaskCmp(wRs1) > 0) && findWordsCheck(wRs1,1))
                                                                                     {
                                                                                         /* got P1(bs)<base>S1(P1)S2(S1) */
                                                                                         sfwRp3->rule = wFl2;
@@ -3593,7 +4036,7 @@ sfwJumpP1bsBaseS1p1S2s1:
                                             sfwRp1->rule = wFl0;
                                             wRl1 = wl + sfwRp1->changeLen;
                                             wp[wRl1] = '\0';
-                                            if(spellMaskCmp(wp) > 0)
+                                            if((spellMaskCmp(wp) > 0) && findWordsCheck(wp,1))
                                             {
                                                 /* got <base>S1(bs) */
                                                 spellWordToDisplayCharset(wp,wp);
@@ -3614,7 +4057,7 @@ sfwJumpBaseS1bs:
                                                             if((wRs3 = wordApplyPrefixRule(wp,wRl1,sfwRp3)) != NULL)
                                                             {
                                                                 wRs3[wRl1+sfwRp3->changeLen] = '\0';
-                                                                if(spellMaskCmp(wRs3) > 0)
+                                                                if((spellMaskCmp(wRs3) > 0) && findWordsCheck(wRs3,1))
                                                                 {
                                                                     /* got P1(bs)<base>S1(bs) */
                                                                     sfwRp3->rule = wFl2;
@@ -3641,7 +4084,7 @@ sfwJumpP1bsBaseS1bs:
                                                             if((wRs2 = wordApplyPrefixRule(wp,wRl1,sfwRp2)) != NULL)
                                                             {
                                                                 wRs2[wRl1+sfwRp2->changeLen] = '\0';
-                                                                if(spellMaskCmp(wRs2) > 0)
+                                                                if((spellMaskCmp(wRs2) > 0) && findWordsCheck(wRs2,1))
                                                                 {
                                                                     /* got P1(S1)<base>S1(bs) */
                                                                     sfwRp2->rule = wFl1;
@@ -3663,7 +4106,7 @@ sfwJumpP1s1BaseS1bs:
                                                                 sfwRp2->rule = wFl1;
                                                                 wRl2 = wRl1 + sfwRp2->changeLen;
                                                                 wp[wRl2] = '\0';
-                                                                if(spellMaskCmp(wp) > 0)
+                                                                if((spellMaskCmp(wp) > 0) && findWordsCheck(wp,1))
                                                                 {
                                                                     /* got <base>S1(bs)S2(S1) */
                                                                     spellWordToDisplayCharset(wp,wp);
@@ -3684,7 +4127,7 @@ sfwJumpBaseS1bsS2s1:
                                                                                 if((wRs3 = wordApplyPrefixRule(wp,wRl2,sfwRp3)) != NULL)
                                                                                 {
                                                                                     wRs3[wRl2+sfwRp3->changeLen] = '\0';
-                                                                                    if(spellMaskCmp(wRs3) > 0)
+                                                                                    if((spellMaskCmp(wRs3) > 0) && findWordsCheck(wRs3,1))
                                                                                     {
                                                                                         /* got P1(bs)<base>S1(bs)S2(S1) */
                                                                                         sfwPlc = 0;
@@ -3711,7 +4154,7 @@ sfwJumpP1bsBaseS1bsS2s1:
                                                                             if((wRs3 = wordApplyPrefixRule(wp,wRl2,sfwRp3)) != NULL)
                                                                             {
                                                                                 wRs3[wRl2+sfwRp3->changeLen] = '\0';
-                                                                                if(spellMaskCmp(wRs3) > 0)
+                                                                                if((spellMaskCmp(wRs3) > 0) && findWordsCheck(wRs3,1))
                                                                                 {
                                                                                     /* got P1(S1)<base>S1(bs)S2(S1) */
                                                                                     sfwPlc = 1;
@@ -3738,7 +4181,7 @@ sfwJumpP1s1BaseS1bsS2s1:
                                                                                 if((wRs3 = wordApplyPrefixRule(wp,wRl2,sfwRp3)) != NULL)
                                                                                 {
                                                                                     wRs3[wRl2+sfwRp3->changeLen] = '\0';
-                                                                                    if(spellMaskCmp(wRs3) > 0)
+                                                                                    if((spellMaskCmp(wRs3) > 0) && findWordsCheck(wRs3,1))
                                                                                     {
                                                                                         /* got P1(S2)<base>S1(bs)S2(S1) */
                                                                                         sfwPlc = 2;

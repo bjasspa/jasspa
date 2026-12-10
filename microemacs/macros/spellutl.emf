@@ -416,6 +416,21 @@ define-macro ispell-convert
     !done
     end-of-line
   !done
+  ; the compound options, after the rules
+  set-variable #l1 "|COMPOUNDBEGIN|COMPOUNDMIDDLE|COMPOUNDEND|ONLYINCOMPOUND|COMPOUNDPERMITFLAG|NEEDAFFIX|PSEUDOROOT|COMPOUNDMIN|"
+  set-variable #l2 "|begin|middle|end|only|permit|needaffix|needaffix|min|"
+  set-variable #l3 0
+  !while &not &seq "" &set #l4 &lget #l1 &inc #l3 1
+    beginning-of-buffer
+    !force search-buffer "me" &spr "^[ \\t]*%s[ \\t]+\\(\\S+\\)" #l4
+    !if $status
+      set-variable #l5 @s1
+      find-buffer "*isp-tmp"
+      end-of-buffer
+      insert-string &spr "add-spell-rule \"+\" \"%s\" \"%s%s\"\n" &lget #l2 #l3 &con &sin #l5 "\\\"" "\\" "" #l5
+      find-buffer "*isp-aff"
+    !endif
+  !done
   find-buffer "*isp-tmp"
   beginning-of-buffer
   !if &seq #l6 ""
@@ -458,25 +473,31 @@ define-macro ispell-convert
   !endif
   0 add-dictionary #l7
   find-buffer "*isp-dic"
-  beginning-of-buffer
-  forward-line
-  !while &not &seq @wc ""
-    !if &xse @wl "^\\([^\\t /]+\\)\\(/\\([^\\t ]+\\)\\)?\\([\\t ].*\\)?"
-      !if &sin ":" &set #l1 @s1
-        ml-write &spr "[Error: Unexpected word - %s]" #l1
-        !abort
-      !endif
-      !if &sin .fw &set #l2 @s3
-        0x15 spell #l1 &rep &rep #l2 .fw "" .ns ""
-      !elif &sin .ns #l2
-        0x405 spell #l1 &rep #l2 .ns ""
-      !else
-        0x05 spell #l1 #l2
-      !endif
-    !elif &not &seq &trr @wl ""
-      -8 ml-write &spr "[Error: Unexpected word line - %s]" #l1
-    !endif
+  ; forbidden words are added last, as an erroneous word with no correction, so one wins over a homonym that is not forbidden, as in hunspell
+  set-variable #l3 0
+  !while &not &gre &inc #l3 1 2
+    beginning-of-buffer
     forward-line
+    !while &not &seq @wc ""
+      !if &xse @wl "^\\([^\\t /]+\\)\\(/\\([^\\t ]+\\)\\)?\\([\\t ].*\\)?"
+        !if &sin ":" &set #l1 @s1
+          ml-write &spr "[Error: Unexpected word - %s]" #l1
+          !abort
+        !endif
+        !if &sin .fw &set #l2 @s3
+          !iif &equ #l3 2  0x15 spell #l1 ""
+        !elif &equ #l3 1
+          !if &sin .ns #l2
+            0x405 spell #l1 &rep #l2 .ns ""
+          !else
+            0x05 spell #l1 #l2
+          !endif
+        !endif
+      !elif &not &seq &trr @wl ""
+        -8 ml-write &spr "[Error: Unexpected word line - %s]" #l1
+      !endif
+      forward-line
+    !done
   !done
   !iif &opt "uni"  set-char-mask "S" #l4
   !if &not &band @# 2

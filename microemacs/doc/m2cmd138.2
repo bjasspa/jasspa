@@ -176,6 +176,33 @@ e.g. \fBlsrenus.emf\fR. The rules and the dictionaries are in the spelling code 
 .Ht set-char-mask 2
 flag \fBS\fR, the command fails if it is not set. A Unicode build reads the file as single byte in that code page,
 never as UTF-8, so the rules are read as written whatever the current code page is.
+.PP
+\fBadd-spell-rule\fR "\fI+\fR" "\fIoption\fR" "\fIvalue\fR"
+.IP
+Sets a compound word option, as \fBhunspell\fR's affix file does, the \fIvalue\fR is a flag letter unless stated:
+.RS
+.IP "\fBbegin\fR, \fBmiddle\fR, \fBend\fR"
+The flag of a word, or of an affix (in its sub-rules), that can be the first, a middle or the last part of a compound
+(\fICOMPOUNDBEGIN\fR, \fICOMPOUNDMIDDLE\fR, \fICOMPOUNDEND\fR).
+.IP "\fBonly\fR"
+The flag of a word, or of an affix, whose forms are only valid in a compound (\fIONLYINCOMPOUND\fR).
+.IP "\fBpermit\fR"
+The flag of an affix allowed inside a compound, a suffix on a part before the last or a prefix on a part after the first
+(\fICOMPOUNDPERMITFLAG\fR).
+.IP "\fBneedaffix\fR"
+The flag of a word only valid with an affix (\fINEEDAFFIX\fR).
+.IP "\fBmin\fR"
+The fewest letters of a part, a number, the default is 3 (\fICOMPOUNDMIN\fR).
+.RE
+.IP
+With a \fBbegin\fR and \fBend\fR flag set, a word that is not otherwise found is accepted if it splits into a first
+part, middle parts and a last part. Each homonym of a word (see notes) is judged on its own flags, so a word valid only
+in a compound is wrong on its own, e.g. the German "\fCt\(:ur\fR" while "\fCT\(:ur\fR" and "\fCHaust\(:ur\fR" are
+correct. In a hyphenated word a part before a hyphen may also be a compound ending in a first or middle part
+("\fCArbeits-Zimmer\fR"), as may a word ending in a hyphen ("\fCArbeits-\fR" in "\fCArbeits- und Wohnzimmer\fR"),
+and a word after a hyphen preceded by a space may be a compound's last part ("\fC-laken\fR"). A
+.B "0 add-spell-rule"
+clears these options.
 .SH NOTES
 The \fBispell-convert\fR macro in \fBspellutl.emf\fR can be used to convert
 .Hr ispell 1 ,
@@ -203,11 +230,15 @@ where the "\fC/...\fR" is the valid list of rules for that word.
 \*(mS uses a  proprietary  binary  format for  dictionaries  which allows for rapid  initialisation,  this format only
 supports  a  single  copy of a base  word so a  single  word  requires  multiple  entries  to  define  different  rule
 combinations,  such as for  \fIachieve\fR  above, it separates the rule groups with the 0x01 character  which is not a
-valid rule.
+valid rule. A homonym with no rules is kept as an empty group. A word with the \fIFORBIDDENWORD\fR flag is added as an
+erroneous word with no correction, which wins over its other homonyms.
 .PP
-\*(mS  does  not  support  the  full  set  of  \fBhunspell\fR   features,   some  are  unlikely  to  be  required,  such  as
-\fICOMPLEXPREFIXES\fR  as \*(mS does not support right-to-left languages such as Arabic. Other features such as support
-for compounds may be added at some point in the future, see \fBspell.c\fR for the current list of unsupported futures.
+The compound options \fICOMPOUNDBEGIN\fR, \fICOMPOUNDMIDDLE\fR, \fICOMPOUNDEND\fR, \fIONLYINCOMPOUND\fR,
+\fICOMPOUNDPERMITFLAG\fR, \fINEEDAFFIX\fR and \fICOMPOUNDMIN\fR are written as \fBadd-spell-rule "+"\fR lines, see
+above. \*(mS  does  not  support  the  full  set  of  \fBhunspell\fR   features,   some  are  unlikely  to  be  required,
+such as \fICOMPLEXPREFIXES\fR  as \*(mS does not support right-to-left languages such as Arabic, others such as
+\fICOMPOUNDRULE\fR are not needed by the supported languages, see \fBspell.c\fR for the current list of unsupported
+features.
 .SH "SEE ALSO"
 .na
 .Ht add-dictionary 2 ,

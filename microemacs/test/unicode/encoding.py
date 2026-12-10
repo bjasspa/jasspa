@@ -184,6 +184,37 @@ def main():
             check('ispell-convert %s %s' % (enc, word), get('$result') == ('O' if ok else 'E') + word,
                   repr(get('$result')))
         mm.close()
+    # ispell-convert of compound options: the "+" lines, the compound affixes kept, a forbidden word
+    # wrong but not auto-replaced, a homonym with no flags a word on its own
+    hdir = path('hcmp')
+    os.mkdir(hdir)
+    open(os.path.join(hdir, 'de.aff'), 'wb').write(
+        ('SET UTF-8\nCOMPOUNDBEGIN x\nCOMPOUNDEND z\nONLYINCOMPOUND o\nCOMPOUNDPERMITFLAG c\nNEEDAFFIX h\n'
+         'FORBIDDENWORD d\nCOMPOUNDMIN 2\n\nSFX j Y 1\nSFX j 0 0/xoc .\n\nSFX E Y 1\nSFX E 0 en .\n').encode('utf-8'))
+    open(os.path.join(hdir, 'de.dic'), 'wb').write(
+        '7\nHaus/hj\nHaus/E\ntür/Eozm\nwand\nwand/ozm\nNordhand/d\nNordhand/E\n'.encode('utf-8'))
+    mm = Mec(mec, [], env=mecEnv(home, macros + ':' + hdir))
+    mm.keys(b'\x07', 2.0)
+    run('execute-file "spellutl"', 3)
+    line = run('1 ispell-convert "Deutsch" "%s"' % os.path.join(hdir, 'de.aff'), 15)
+    while 'Save dictionary' in line:
+        mm.keys(b'y', 3.0)
+        line = ''.join(cc or '' for cc in mm.screen.cells[-1]).rstrip()
+    check('ispell-convert compound', 'All Done' in line, repr(line))
+    lsr = open(os.path.join(hdir, 'lsrdede.emf'), 'rb').read().decode('cp1252') if os.path.exists(
+        os.path.join(hdir, 'lsrdede.emf')) else ''
+    for want in ('add-spell-rule "+" "begin" "x"', 'add-spell-rule "+" "end" "z"', 'add-spell-rule "+" "only" "o"',
+                 'add-spell-rule "+" "permit" "c"', 'add-spell-rule "+" "needaffix" "h"', 'add-spell-rule "+" "min" "2"',
+                 '2 add-spell-rule "j" "" "" "" "xoc"'):
+        check('ispell-convert compound rules %s' % want, want in lsr, repr(lsr[-300:]))
+    run('set-registry "/history/language" "Deutsch"')
+    run('execute-file "language"')
+    run('!force spell-rules-init', 5)
+    for word, want in (('Haustür', 'O'), ('Haustüren', 'O'), ('Haus', 'O'), ('tür', 'E'), ('wand', 'O'),
+                       ('Nordhand', 'E'), ('Nordhanden', 'E')):
+        run('!force 1 spell "%s"' % word)
+        check('ispell-convert compound %s' % word, get('$result') == want + word, repr(get('$result')))
+    mm.close()
     shutil.rmtree(home, ignore_errors=True)
     print('%d passed, %d failed' % (passed, failed))
     sys.exit(1 if failed else 0)
