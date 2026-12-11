@@ -145,7 +145,7 @@ define-macro-file hkipipe fhook-ipipe
       !if &set #l5 &not &seq "ERROR" &whi #l2
         !iif &seq "" &set #l3 &lget #l1 2  !break
         file-proc-str $buffer-fhook #l3 "" #l3
-        shell-command #l3
+        0x400 pipe-shell-command #l3 #l4
         !iif &set #l5 &equ $result &lget #l1 3  !break
       !endif
       !iif @?  !break
