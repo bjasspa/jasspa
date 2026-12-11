@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, aarch64]
+        arch: [x86_64, aarch64, i686]
     runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     timeout-minutes: 45
     name: Debian 10 buster (${{ matrix.arch }})
@@ -28,6 +28,7 @@ jobs:
       - name: Build in Debian 10
         run: |
           docker run --rm \
+            ${{ matrix.arch == 'i686' && '--platform linux/386' || '' }} \
             --volume "$GITHUB_WORKSPACE:/src" \
             --workdir /src \
             debian/eol:buster \
@@ -46,19 +47,26 @@ jobs:
                 libx11-dev libxft-dev libxpm-dev zip
               echo "== Debian: $(cat /etc/debian_version)"
               echo "== Architecture: $(uname -m)"
+              echo "== Debian architecture: $(dpkg --print-architecture)"
               echo "== glibc: $(ldd --version | head -n 1)"
               echo "== Compiler: $(gcc --version | head -n 1)"
-              test "$(uname -m)" = "${{ matrix.arch }}"
+              case "$(dpkg --print-architecture)" in
+                amd64) test "${{ matrix.arch }}" = x86_64 ;;
+                arm64) test "${{ matrix.arch }}" = aarch64 ;;
+                i386) test "${{ matrix.arch }}" = i686 ;;
+                *) echo "Unsupported architecture: $(dpkg --print-architecture)" >&2; exit 1 ;;
+              esac
 
               cd microemacs/src
               bash build.sh -t c
               bash build.sh -t w
               bash build.sh -t cw
 
-              case "$(uname -m)" in
-                x86_64) arch_tag=intel64 ;;
-                aarch64) arch_tag=aarch64 ;;
-                *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+              case "$(dpkg --print-architecture)" in
+                amd64) arch_tag=intel64 ;;
+                arm64) arch_tag=aarch64 ;;
+                i386) arch_tag=intel32 ;;
+                *) echo "Unsupported architecture: $(dpkg --print-architecture)" >&2; exit 1 ;;
               esac
               build_dir="../bin/linux$(uname -r | cut -d. -f1)-${arch_tag}-gcc$(gcc -dumpversion)"
               test -x "$build_dir/mec"
@@ -76,16 +84,25 @@ jobs:
               PATH="$build_dir:$PATH" bash mesgen.sh \
                 -d -o mesw -p "$build_dir/mew" -t "$build_dir/tfs"
               PATH="$build_dir:$PATH" bash mesgen.sh \
+                -d -o mesc-${{ matrix.arch }}.AppImage \
+                  -p "$build_dir/mec" -t "$build_dir/tfs"
+              PATH="$build_dir:$PATH" bash mesgen.sh \
+                -d -o mesw-${{ matrix.arch }}.AppImage \
+                  -p "$build_dir/mew" -t "$build_dir/tfs"
+              PATH="$build_dir:$PATH" bash mesgen.sh \
                 -d -o mescw-${{ matrix.arch }}.AppImage \
                   -p "$build_dir/mecw" -t "$build_dir/tfs"
               test -x mesc
               test -x mesw
+              test -x mesc-${{ matrix.arch }}.AppImage
+              test -x mesw-${{ matrix.arch }}.AppImage
               test -x mescw-${{ matrix.arch }}.AppImage
 
               output="/src/debian10-build/Debian-10-${{ matrix.arch }}"
               mkdir -p "$output"
               cp "$build_dir/mec" "$build_dir/mew" "$build_dir/mecw" "$build_dir/tfs" "$output/"
-              cp mesc mesw mescw-${{ matrix.arch }}.AppImage "$output/"
+              cp mesc mesw mesc-${{ matrix.arch }}.AppImage \
+                mesw-${{ matrix.arch }}.AppImage mescw-${{ matrix.arch }}.AppImage "$output/"
               cp ../../LICENSE "$output/"
               cp ../../release_readme.txt "$output/readme.txt"
             '
@@ -102,3 +119,15 @@ jobs:
         with:
           name: Debian-10-mescw-${{ matrix.arch }}.AppImage
           path: debian10-build/Debian-10-${{ matrix.arch }}/mescw-${{ matrix.arch }}.AppImage
+
+      - name: Upload mesc AppImage
+        uses: actions/upload-artifact@v6
+        with:
+          name: Debian-10-mesc-${{ matrix.arch }}.AppImage
+          path: debian10-build/Debian-10-${{ matrix.arch }}/mesc-${{ matrix.arch }}.AppImage
+
+      - name: Upload mesw AppImage
+        uses: actions/upload-artifact@v6
+        with:
+          name: Debian-10-mesw-${{ matrix.arch }}.AppImage
+          path: debian10-build/Debian-10-${{ matrix.arch }}/mesw-${{ matrix.arch }}.AppImage
