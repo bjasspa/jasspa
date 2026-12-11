@@ -18,7 +18,7 @@
 ;
 !if &les @# 1
   ; if executed with an argument of 0 or less, return the list
-  set-variable %keyboard-names "|American|Belgian|British|Deutsch|Espanol|Finnish|Francais|Greek|Polish|Portugues|Russian|"
+  set-variable %keyboard-names "|American|Belgian|British|Deutsch|Espanol|Finnish|Francais|Greek|Polish|Portugues|Russian|Svenska|"
   !return
 !endif
 

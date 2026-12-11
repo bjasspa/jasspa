@@ -291,13 +291,15 @@ define-macro ispell-convert
       beginning-of-buffer
       !force search-buffer "Me" "\CG"
       !if $status
-        recenter
-        !force !force set-variable #l2 @mc5 "Dic file contains unconvertable unicode chars - remove words (?/y/n) ? " "nNyY" "(Y)es, (N)o ? "
-        !if &not &iseq #l2 "y"
-          set-variable #l6 $window-line
-          undo
-          set-variable $window-line #l6
-          -8 ml-write "[Abort - words containing unconvertable chars must be fixed first]"
+        !if &band @# 1
+          recenter
+          !force !force set-variable #l2 @mc5 "Dic file contains unconvertable unicode chars - remove words (?/y/n) ? " "nNyY" "(Y)es, (N)o ? "
+          !if &not &iseq #l2 "y"
+            set-variable #l6 $window-line
+            undo
+            set-variable $window-line #l6
+            -8 ml-write "[Abort - words containing unconvertable chars must be fixed first]"
+          !endif
         !endif
         !repeat
           beginning-of-line
@@ -481,10 +483,8 @@ define-macro ispell-convert
     !while &not &seq @wc ""
       !if &xse @wl "^\\([^\\t /]+\\)\\(/\\([^\\t ]+\\)\\)?\\([\\t ].*\\)?"
         !if &sin ":" &set #l1 @s1
-          ml-write &spr "[Error: Unexpected word - %s]" #l1
-          !abort
-        !endif
-        !if &sin .fw &set #l2 @s3
+          ; the spell checker splits words at a ':' so one can never be matched (e.g. Swedish EU:s)
+        !elif &sin .fw &set #l2 @s3
           !iif &equ #l3 2  0x15 spell #l1 ""
         !elif &equ #l3 1
           !if &sin .ns #l2

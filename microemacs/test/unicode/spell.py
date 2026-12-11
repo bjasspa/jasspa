@@ -40,6 +40,12 @@ LANGS = [
     ('frfr', 'latin_1', 'cp1252',
      [('reçoivent', 1), ('aperçu', 1), ('sait', 1), ('Reçu', 1), ('reçoivant', 0)],
      ('recevior', 'recevoir')),
+    # Swedish compounds use the same options as German, a forbidden word and one needing an affix are wrong
+    ('svse', 'latin_1', 'cp1252',
+     [('järnväg', 1), ('Järnvägsstation', 1), ('Även', 1), ('ÖVER', 1), ('Göteborgs', 1), ('fotbollsförbundet', 1),
+      ('glasskål', 1), ('miljö-', 1), ('EU-rätten', 1), ('afghanstan', 0), ('antigen', 0), ('antigenet', 1),
+      ('jarnvag', 0)],
+     ('sjukhs', 'sjukhus')),
     ('ruru', 'koi8_r', 'cp1251',
      [('мир', 1), ('слово', 1), ('Москва', 1), ('МОСКВА', 1), ('слова', 1), ('славo', 0)],
      ('слвоо', 'слово')),

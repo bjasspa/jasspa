@@ -185,14 +185,14 @@ def main():
                   repr(get('$result')))
         mm.close()
     # ispell-convert of compound options: the "+" lines, the compound affixes kept, a forbidden word
-    # wrong but not auto-replaced, a homonym with no flags a word on its own
+    # wrong but not auto-replaced, a homonym with no flags a word on its own, a word with a ':' skipped
     hdir = path('hcmp')
     os.mkdir(hdir)
     open(os.path.join(hdir, 'de.aff'), 'wb').write(
         ('SET UTF-8\nCOMPOUNDBEGIN x\nCOMPOUNDEND z\nONLYINCOMPOUND o\nCOMPOUNDPERMITFLAG c\nNEEDAFFIX h\n'
          'FORBIDDENWORD d\nCOMPOUNDMIN 2\n\nSFX j Y 1\nSFX j 0 0/xoc .\n\nSFX E Y 1\nSFX E 0 en .\n').encode('utf-8'))
     open(os.path.join(hdir, 'de.dic'), 'wb').write(
-        '7\nHaus/hj\nHaus/E\ntür/Eozm\nwand\nwand/ozm\nNordhand/d\nNordhand/E\n'.encode('utf-8'))
+        '8\nHaus/hj\nHaus/E\ntür/Eozm\nwand\nwand/ozm\nNordhand/d\nNordhand/E\nEU:s/E\n'.encode('utf-8'))
     mm = Mec(mec, [], env=mecEnv(home, macros + ':' + hdir))
     mm.keys(b'\x07', 2.0)
     run('execute-file "spellutl"', 3)
@@ -211,7 +211,7 @@ def main():
     run('execute-file "language"')
     run('!force spell-rules-init', 5)
     for word, want in (('Haustür', 'O'), ('Haustüren', 'O'), ('Haus', 'O'), ('tür', 'E'), ('wand', 'O'),
-                       ('Nordhand', 'E'), ('Nordhanden', 'E')):
+                       ('Nordhand', 'E'), ('Nordhanden', 'E'), ('EU', 'E')):
         run('!force 1 spell "%s"' % word)
         check('ispell-convert compound %s' % word, get('$result') == want + word, repr(get('$result')))
     mm.close()

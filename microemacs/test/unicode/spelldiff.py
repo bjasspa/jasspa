@@ -20,7 +20,7 @@ import spell  # noqa: E402
 
 LANGS = [('dede', 'cp1252'), ('enus', 'cp1252'), ('engb', 'cp1252'), ('eses', 'cp1252'), ('fifi', 'cp1252'),
          ('frfr', 'cp1252'), ('itit', 'cp1252'), ('ptpt', 'cp1252'), ('plpl', 'cp1250'), ('ruru', 'cp1251'),
-         ('elgr', 'cp1253')]
+         ('elgr', 'cp1253'), ('svse', 'cp1252')]
 
 
 def run(mec, wdir, mac):

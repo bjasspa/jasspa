@@ -21,6 +21,7 @@ LibreOffice copy is normally the most recent packaging) with the Version column.
 | plpl | pl_PL (sjp.pl) | generated 2017-05-14 | 2017-05-14 | 2024-04-25 | [LibreOffice pl_PL](https://github.com/LibreOffice/dictionaries/tree/master/pl_PL) ([sjp.pl](https://sjp.pl/)) |
 | ptpt | pt_PT (Natura) | - | - | 2024-04-23 | [LibreOffice pt_PT](https://github.com/LibreOffice/dictionaries/tree/master/pt_PT) ([natura.di.uminho.pt](http://natura.di.uminho.pt/)) |
 | ruru | ru_RU (A. Lebedev) | 2012-08-24 | 2012-08-24 | 2024-04-25 | [LibreOffice ru_RU](https://github.com/LibreOffice/dictionaries/tree/master/ru_RU) |
+| svse | sv_SE (Den stora svenska ordlistan) | 2.42 | 2026-10-27 | 2026-12-11 | [LibreOffice sv_SE](https://github.com/LibreOffice/dictionaries/tree/master/sv_SE), files `dictionaries/sv_SE.*` ([dsso.se](http://www.dsso.se/), synced from [hunspell-sv](https://github.com/yeager/hunspell-sv) 2026-10-14) |
 
 A `-` is a version or date the README does not give. "ME copy" is when the `.edf` was last
 updated in git.
