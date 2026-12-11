@@ -77,9 +77,11 @@ define-macro md-process
   beginning-of-buffer
   set-variable #l0 0
   !repeat
-    !force search-buffer "me" "\\\\[]\\\\`*_{}[<>()#+\\x2d.!|]\\|<!--\\|\\*+\\|_+\\|^ *```+ *\\(\\w+\\)?\\|^ *#+ +\\|^ *=+ *\n\\|`\\|!\\[[^]]*](\\|\\[[^]]+](\\|^-+ *$\\|\\(file\\|https?\\|ftps?\\|mailto\\|news\\):[-@~_a-zA-Z#%=\\.:\\/0-9]+"
+    !force search-buffer "me" "^.*|.*\n *|? *:?-+:? *|\\|\\\\[]\\\\`*_{}[<>()#+\\x2d.!|]\\|<!--\\|\\*+\\|_+\\|^ *```+ *\\(\\w+\\)?\\|^ *#+ +\\|^ *=+ *\n\\|`\\|!\\[[^]]*](\\|\\[[^]]+](\\|^-+ *$\\|\\(file\\|https?\\|ftps?\\|mailto\\|news\\):[-@~_a-zA-Z#%=\\.:\\/0-9]+"
     !iif &not $status  !break
-    !if &seq "*" &set #l1 @s0
+    !if &and &sin "\n" &set #l1 @s0 &sin "|" #l1
+      md-table-convert
+    !elif &seq "*" #l1
       !if &band #l0 1
         backward-delete-char
         set-variable #l0 &bxor #l0 1
@@ -174,11 +176,18 @@ define-macro md-process
         !endif
       !endif
     !elif &seq "`" #l1
-      backward-delete-char
+      set-variable #l2 $window-col
+      !while &seq @wc "`"
+        forward-char
+      !done
+      set-variable #l2 &add 1 &sub $window-col #l2
+      #l2 backward-delete-char
+      -1 yank
       insert-string "\CCK"
-      !force search-buffer "Me" "`"
+      !force search-buffer "Me" &spr "%n" #l2 "`"
       !if $status
-        backward-delete-char
+        #l2 backward-delete-char
+        -1 yank
         insert-string &cat "\CC" &mid .cl #l0 1
       !else
         end-of-buffer
@@ -312,8 +321,8 @@ define-macro md-process
       !iif &not $status  !break
       !if &equ &set #l5 &len @s0 2
         !force search-buffer "Me" "\CDA"
-      !elif &seq "|" &lef &trl @s0 1
-        !force search-buffer "me" "^ *\\([^|]\\|$\\)"
+      !elif &sin &lef @s0 1 "\x1e\x1f"
+        !force search-buffer "me" "^\\([^\x1e\x1f]\\|$\\)"
         !iif &not $status  !break
         beginning-of-line
         backward-char
@@ -342,6 +351,356 @@ define-macro md-process
       !endif
     !done
   !endif
+  ; table target width
+  &con $buffer-fill-col $buffer-fill-col &sub $window-width 2 md-process-tables
   beginning-of-buffer
 !emacro
 set-variable .md-process.cl "AEDFE_F_DF__F___"
+
+; Tables are converted in 2 stages, md-table-convert turns the table source
+; into marker lines so the inline formatting can be processed:
+;   \x1f<cell>\x1f<cell>\x1f      header & body rows (a \x1f list)
+;   \x1e\x1f<l|c|r>\x1f...        delimiter row, column alignments
+; then md-process-tables renders them with $box-chars, all widths are taken
+; from $window-acol so tags, hidden link urls & wide chars are measured as
+; displayed.
+
+; Split the table row @1 into a \x1f list of trimmed cells, returned in #p9
+0 define-macro md-table-split
+  set-variable #l0 &trb @1
+  !iif &seq "|" &lef #l0 1  set-variable #l0 &rig #l0 1
+  !if &seq "|" &rig #l0 -1
+    !iif &not &seq "\\" &mid #l0 &sub &len #l0 2 1  set-variable #l0 &lef #l0 &sub &len #l0 1
+  !endif
+  set-variable #l1 "\x1f"
+  set-variable #l2 ""
+  ; #l3 is the length of the open code span backtick run
+  set-variable #l3 0
+  set-variable #l4 0
+  set-variable #l5 &len #l0
+  !while &les #l4 #l5
+    set-variable #l6 &mid #l0 #l4 1
+    !if &seq #l6 "\\"
+      set-variable #l2 &cat #l2 &mid #l0 #l4 2
+      set-variable #l4 &add #l4 1
+    !elif &seq #l6 "`"
+      set-variable #l7 1
+      !while &seq "`" &mid #l0 &add #l4 #l7 1
+        set-variable #l7 &add #l7 1
+      !done
+      !if &not #l3
+        set-variable #l3 #l7
+      !elif &equ #l3 #l7
+        set-variable #l3 0
+      !endif
+      set-variable #l2 &cat #l2 &mid #l0 #l4 #l7
+      set-variable #l4 &add #l4 &sub #l7 1
+    !elif &and &seq #l6 "|" &not #l3
+      set-variable #l1 &spr "%s%s\x1f" #l1 &trb #l2
+      set-variable #l2 ""
+    !elif &seq #l6 "\t"
+      set-variable #l2 &cat #l2 " "
+    !else
+      set-variable #l2 &cat #l2 #l6
+    !endif
+    set-variable #l4 &add #l4 1
+  !done
+  set-variable #p9 &spr "%s%s\x1f" #l1 &trb #l2
+!emacro
+
+; Point is in the delimiter line, convert the table into marker lines
+0 define-macro md-table-convert
+  beginning-of-line
+  backward-line
+  set-variable #l0 $window-line
+  md-table-split @wl
+  set-variable #l1 &llen #l9
+  set-variable #l2 0
+  !repeat
+    md-table-split @wl
+    set-variable #l3 "\x1f"
+    set-variable #l4 0
+    !while &les #l4 #l1
+      set-variable #l5 &trb &lget #l9 &inc #l4 1
+      !if &equ #l2 1
+        set-variable #l5 &con &seq ":" &rig #l5 -1 &con &seq ":" &lef #l5 1 "c" "r" "l"
+      !endif
+      set-variable #l3 &spr "%s%s\x1f" #l3 #l5
+    !done
+    beginning-of-line
+    set-mark
+    end-of-line
+    -1 kill-region
+    !iif &equ #l2 1  insert-string "\x1e"
+    insert-string #l3
+    !force forward-line
+    !iif &not $status  !break
+    !iif &not &sin "|" @wl  !break
+    set-variable #l2 &add #l2 1
+  !done
+  #l0 goto-line
+!emacro
+
+; Measure the cell text @1 using a scratch line below the current line,
+; returns the width in #p8 and the widest word in #p7
+0 define-macro md-table-measure
+  set-variable #l0 @1
+  end-of-line
+  insert-string "\n"
+  insert-string #l0
+  set-variable #p8 $window-acol
+  beginning-of-line
+  set-variable #l1 0
+  set-variable #l2 0
+  !repeat
+    !force search-buffer "me" " \\|\n"
+    !iif &not $status  !break
+    backward-char
+    !iif &gre &set #l3 &sub $window-acol #l1 #l2  set-variable #l2 #l3
+    !iif &seq @wc "\n"  !break
+    forward-char
+    set-variable #l1 $window-acol
+  !done
+  set-variable #p7 #l2
+  end-of-line
+  set-mark
+  backward-line
+  end-of-line
+  -1 kill-region
+!emacro
+
+; Wrap the cell text @1 to width @2 using scratch lines below the current
+; line. Styles & links are closed at the end of each line and reopened on
+; the next (as separate links) so each line can be placed independently.
+; Returns the \x1f list of lines in #p9 and the | list of widths in #p8
+0 define-macro md-table-wrap
+  set-variable #l0 @2
+  set-variable #l1 @1
+  end-of-line
+  insert-string "\n"
+  set-variable #l9 $window-line
+  insert-string #l1
+  beginning-of-line
+  !repeat
+    !force set-variable $window-acol #l0
+    !iif &not $status  !break
+    !iif &les $window-acol #l0  !break
+    set-variable #l2 $window-col
+    ; zero width tags may sit between the width limit and a space
+    !force search-buffer "me" " \\|\n"
+    backward-char
+    !if &equ $window-acol #l0
+      !iif &seq @wc "\n"  !break
+    !else
+      set-variable $window-col #l2
+      !force -1 search-buffer "bme" "[^ ] "
+      !if $status
+        forward-char
+      !elif &not #l2
+        forward-char
+      !endif
+    !endif
+    !while &seq @wc " "
+      forward-delete-char
+    !done
+    insert-string "\n"
+  !done
+  set-variable #l8 $window-line
+  #l9 goto-line
+  set-variable #l1 "\x1f"
+  set-variable #l2 "|"
+  !repeat
+    end-of-line
+    set-variable #l2 &spr "%s%d|" #l2 $window-acol
+    !if &les $window-line #l8
+      set-variable #l3 @wl
+      set-variable #l4 ""
+      set-variable #l5 ""
+      !if &set #l6 &rsin "\CEm" #l3
+        !if &gre #l6 &rsin "\CEe" #l3
+          set-variable #l7 &rsin "\CEs" #l3
+          set-variable #l4 "\CEe"
+          set-variable #l5 &spr "\CEs%s\CEm" &mid #l3 &add #l7 1 &sub &sub #l6 #l7 2
+        !endif
+      !endif
+      !if &set #l6 &rsin "\CC" #l3
+        !if &not &seq "A" &set #l7 &mid #l3 #l6 1
+          set-variable #l4 &cat #l4 "\CCA"
+          set-variable #l5 &cat &cat "\CC" #l7 #l5
+        !endif
+      !endif
+      insert-string #l4
+      set-variable #l1 &spr "%s%s\x1f" #l1 @wl
+      forward-line
+      beginning-of-line
+      insert-string #l5
+    !else
+      set-variable #l1 &spr "%s%s\x1f" #l1 @wl
+      !break
+    !endif
+  !done
+  set-mark
+  #l9 goto-line
+  backward-line
+  end-of-line
+  -1 kill-region
+  set-variable #p9 #l1
+  set-variable #p8 #l2
+!emacro
+
+; Insert a table border line, @1 @2 @3 are the $box-chars indices of the
+; left, middle & right joins
+0 define-macro md-table-border
+  set-variable #l0 &mid $box-chars @1 1
+  set-variable #l1 &mid $box-chars @2 1
+  set-variable #l2 0
+  !while &les #l2 .md-table-render.nc
+    set-variable #l0 &spr "%s%n" #l0 &add 2 &lget .md-table-render.w &inc #l2 1 &rig $box-chars -1
+    !iif &les #l2 .md-table-render.nc  set-variable #l0 &cat #l0 #l1
+  !done
+  insert-string &cat #l0 &mid $box-chars @3 1
+!emacro
+
+; Render the table starting at the current line to target width @#, the
+; widest columns are narrowed first but never below their widest word so
+; the target is exceeded when it is impractical
+0 define-macro md-table-render
+  set-variable .tw @#
+  set-variable #l0 $window-line
+  set-variable .nc &llen @wl
+  set-variable .nw "|"
+  set-variable .al ""
+  set-variable #l1 0
+  !while &les &pinc #l1 1 .nc
+    set-variable .nw &cat .nw "0|"
+  !done
+  set-variable .mw .nw
+  !repeat
+    set-variable #l2 @wl
+    !if &seq "\x1e" &lef #l2 1
+      set-variable .al &rig #l2 1
+    !else
+      set-variable #l1 0
+      !while &les #l1 .nc
+        md-table-measure &lget #l2 &inc #l1 1
+        !iif &gre #l8 &lget .nw #l1  set-variable .nw &lset .nw #l1 #l8
+        !iif &gre #l7 &lget .mw #l1  set-variable .mw &lset .mw #l1 #l7
+      !done
+    !endif
+    !force forward-line
+    !iif &not $status  !break
+    !iif &not &sin &lef &cat @wl "\n" 1 "\x1e\x1f"  !break
+  !done
+  ; #l4 is the width available to cells, #l5 the total and #l6 the cap
+  set-variable #l4 &sub .tw &add 1 &mul 3 .nc
+  set-variable #l5 0
+  set-variable #l6 0
+  set-variable #l1 0
+  !while &les #l1 .nc
+    set-variable #l3 &lget .nw &inc #l1 1
+    set-variable #l5 &add #l5 #l3
+    !iif &gre #l3 #l6  set-variable #l6 #l3
+  !done
+  set-variable .w .nw
+  ; separate body rows when some will wrap
+  set-variable .rs &gre #l5 #l4
+  !while &and &gre #l5 #l4 &gre #l6 1
+    set-variable #l6 &sub #l6 1
+    set-variable #l5 0
+    set-variable .w "|"
+    set-variable #l1 0
+    !while &les #l1 .nc
+      set-variable #l3 &lget .nw &inc #l1 1
+      !iif &gre #l3 #l6  set-variable #l3 #l6
+      !iif &les #l3 &lget .mw #l1  set-variable #l3 &lget .mw #l1
+      set-variable .w &spr "%s%d|" .w #l3
+      set-variable #l5 &add #l5 #l3
+    !done
+  !done
+  #l0 goto-line
+  set-variable .v &lef $box-chars 1
+  md-table-border 1 5 2
+  insert-string "\n"
+  ; #l1 is set while in the header, #l3 once a body row is done
+  set-variable #l1 1
+  set-variable #l3 0
+  !repeat
+    set-variable #l2 @wl
+    beginning-of-line
+    set-mark
+    end-of-line
+    -1 kill-region
+    !if &seq "\x1e" &lef #l2 1
+      md-table-border 6 7 8
+      set-variable #l1 0
+    !else
+      !if &and .rs #l3
+        md-table-border 6 7 8
+        insert-string "\n"
+      !endif
+      ; build the output lines .o one column at a time, .b is the blank
+      ; line prefix used when a column has more lines than those before
+      set-variable .o "\x1e"
+      set-variable .b ""
+      set-variable .m 0
+      set-variable #l4 0
+      !while &les #l4 .nc
+        set-variable #l5 &lget #l2 &inc #l4 1
+        !iif &and #l1 &not &sin "\CC" #l5  set-variable #l5 &spr "\CCD%s\CCA" #l5
+        set-variable #l6 &lget .w #l4
+        md-table-wrap #l5 #l6
+        set-variable .k &llen #l9
+        set-variable .a &lget .al #l4
+        set-variable #l7 0
+        !while &or &les #l7 .m &les #l7 .k
+          set-variable #l7 &add #l7 1
+          set-variable #l5 &con &gre #l7 .m .b &lget .o #l7
+          !if &gre #l7 .k
+            set-variable .s ""
+            set-variable .p #l6
+          !else
+            set-variable .s &lget #l9 #l7
+            set-variable .p &sub #l6 &lget #l8 #l7
+            !iif &les .p 0  set-variable .p 0
+          !endif
+          set-variable .q &con &seq .a "c" &div .p 2 &con &seq .a "r" .p 0
+          set-variable #l5 &spr "%s%s %n%s%n " #l5 .v .q " " .s &sub .p .q " "
+          !if &gre #l7 .m
+            set-variable .o &lin .o -1 #l5
+          !else
+            set-variable .o &lset .o #l7 #l5
+          !endif
+        !done
+        !iif &gre .k .m  set-variable .m .k
+        set-variable .b &spr "%s%s%n" .b .v &add #l6 2 " "
+      !done
+      set-variable #l7 0
+      !while &les #l7 .m
+        !iif &pinc #l7 1  insert-string "\n"
+        insert-string &cat &lget .o #l7 .v
+      !done
+      !iif &not #l1  set-variable #l3 1
+    !endif
+    !force forward-line
+    !if &not $status
+      end-of-line
+      insert-string "\n"
+      !break
+    !endif
+    beginning-of-line
+    !iif &not &sin &lef &cat @wl "\n" 1 "\x1e\x1f"  !break
+  !done
+  md-table-border 3 9 4
+  insert-string "\n"
+!emacro
+
+; Render all tables converted by md-table-convert to target width @#
+0 define-macro md-process-tables
+  beginning-of-buffer
+  !repeat
+    !force search-buffer "me" "^\x1f"
+    !iif &not $status  !break
+    beginning-of-line
+    @# md-table-render
+  !done
+!emacro
