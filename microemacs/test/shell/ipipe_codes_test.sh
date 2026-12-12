@@ -21,8 +21,8 @@
 NOPROMPT=0
 for arg in "$@"; do
     case "$arg" in
-    --noprompt) NOPROMPT=1 ;;
-    -h|--help)
+        --noprompt) NOPROMPT=1 ;;
+        -h|--help)
         echo "usage: $0 [--noprompt]"
         exit 0
         ;;
