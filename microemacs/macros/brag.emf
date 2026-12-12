@@ -350,7 +350,6 @@
     3 screen-poke &inc #l2 1 #l3 .scheme.cardback .hl1
     3 screen-poke &inc #l2 1 #l3 .scheme.cardback .bot
   !endif
-;  set-variable $debug 2
 !emacro
 set-variable .bragDrawCard.top &spr "%s%n%s" &mid $box-chars 1 1 7 &rig $box-chars 10 &mid $box-chars 2 1
 set-variable .bragDrawCard.bot &spr "%s%n%s" &mid $box-chars 3 1 7 &rig $box-chars 10 &mid $box-chars 4 1

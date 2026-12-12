@@ -4145,8 +4145,9 @@ get_flag:
                     
                     v7[0] = '\0';
                     if(ftype & (meIOTYPE_HTTP|meIOTYPE_DICT))
-                        /* For simplicity treat dict:// as a http type file */
-                        v1 = v2 = 'H';
+                    {
+                        v1 = v2 = (ftype & meIOTYPE_HTTP) ? 'H':'W';
+                    }
                     else if(ftype & (meIOTYPE_FTP|meIOTYPE_FTPE))
                     {
                         v1 = 'F';
@@ -4248,10 +4249,10 @@ get_flag:
                     else
                         *dd++ = '\b';
                     *dd++ = '\b';
-                    if(v7[0] != '\0')
+                    if((v4=meStrlen(v7)) > 0)
                     {
-                        meStrcpy(dd,v7);
-                        dd += meStrlen(dd);
+                        memcpy(dd,v7,v4);
+                        dd += v4;
                     }
                     *dd++ = '\b';
                     *dd = '\0';
@@ -4340,8 +4341,10 @@ get_flag:
                     evalResult[0] = 'X';
                 else if(ftype & (meIOTYPE_REGULAR|meIOTYPE_DIRECTORY))
                     evalResult[0] = (ftype & meIOTYPE_REGULAR) ? 'R':'D';
-                else if(ftype & (meIOTYPE_HTTP|meIOTYPE_FTP|meIOTYPE_FTPE|meIOTYPE_DICT))
-                    evalResult[0] = (ftype & (meIOTYPE_HTTP|meIOTYPE_DICT)) ? 'H':'F';
+                else if(ftype & (meIOTYPE_HTTP|meIOTYPE_DICT))
+                    evalResult[0] = (ftype & meIOTYPE_HTTP) ? 'H':'W';
+                else if(ftype & (meIOTYPE_FTP|meIOTYPE_FTPE))
+                    evalResult[0] = 'F';
                 else
                     evalResult[0] = 'N';
                 evalResult[1] = '\0';

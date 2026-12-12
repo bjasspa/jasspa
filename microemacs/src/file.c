@@ -2648,8 +2648,11 @@ fileOp(int f, int n)
         {
             if(meTestExist(sfname))
             {
-                mlwrite(MWABORT|MWCLEXEC,(meUByte *)"[%s: No such file]",sfname);
-                rr = -2 ;
+                if(((getFileStats(sfname,gfsERRON_ILLEGAL_NAME|gfsERRON_BAD_FILE,NULL,lfname) & meIOTYPE_NOTEXIST) == 0) || (lfname[0] == '\0'))
+                {
+                    mlwrite(MWABORT|MWCLEXEC,(meUByte *)"[%s: No such file]",sfname);
+                    rr = -2 ;
+                }
             }
             else if(meTestWrite(sfname))
             {

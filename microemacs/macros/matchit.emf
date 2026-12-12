@@ -9,7 +9,6 @@
 ; Authors:     Steven Phillips
 ;
 0 define-macro mi-get-bit-square
-  ;    set-variable $debug 1
   !if &seq &mid :mi-tiles @# 1 "\xfe"
     set-variable #g1 0
   !else

@@ -1173,14 +1173,12 @@ define-macro dirlst-search
     -1 dirlst-tag-set
   !endif
 !emacro
-
 0 define-macro dirlst-tag-list-delete-file
-  set-variable #l1 &cat @1 &set #l3 @2
-  !iif &xseq #l3 "\\(.*/\\)?\\.?\\./?"  !return
-  !if &seq "F" &set #l4 &stat "t" #l1
-    set-variable #l4 &lget &stat "i" #l1 2
+  !iif &sin &rig &set #l3 @2 -1 "/\\"  set-variable #l3 &lef #l3 -1
+  !iif &xseq #l3 "\\(.*/\\)?\\.?\\.?"  !return
+  !if &not &seq "R" &set #l4 &lget &set #l6 &stat "i" &set #l1 &cat @1 #l3 2 
   !elif &not &band @# 2
-  !elif &seq #l4 "R"
+  !elif &seq "L" &lget #l6 1 
     ; trash the file first - this is not in any way full proof but is better than nothing
     set-variable #l5 &stat s #l1
     set-position "\x84"
@@ -1222,8 +1220,6 @@ define-macro dirlst-search
       set-variable .result &lset .result 3 &add 1 &lget .result 3
     !endif
   !elif &equ $result 5
-    ; delete failed
-    !iif &seq #l4 "F"  set-variable #l4 &lget &stat "i" #l1 2
     !if &seq #l4 "D"
       !iif &not &seq &rig #l3 &sub &len #l3 1 "/"  set-variable #l3 &cat #l3 "/"
       set-variable &cat ".find-file.dir" &inc .find-file.dir-count 1 #l3
@@ -1242,7 +1238,6 @@ define-macro dirlst-search
     !abort
   !endif
 !emacro
-
 0 define-macro dirlst-tag-list-delete
   set-variable #l1 .find-file.file-dir
   !if &lfin "|ftp://|ftps:/|ftpe:/|" &lef #l1 6

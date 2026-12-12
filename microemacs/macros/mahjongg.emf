@@ -69,7 +69,6 @@
 
   ; Compute the special cases
   !if &gre @# 119
-    ;        set-variable $debug 1
     set-variable #g0 @#
     !if &equ #g0 120
       !if &seq &mid :mjg-tiles 600 1 "\xfe"
