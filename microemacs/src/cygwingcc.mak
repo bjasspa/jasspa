@@ -118,9 +118,13 @@ else ifneq (,$(OPENSSLPATH))
 OPENSSLP = 1 -I$(OPENSSLPATH)
 else ifneq (0,$(shell $(PKG_CONFIG) --libs openssl > /dev/null 2> /dev/null; echo $$? ))
 $(warning WARNING: No OpenSSL support found, https support will be disabled.)
-else ifneq (,$(shell $(PKG_CONFIG) --modversion openssl | grep "^3\..*"))
+else ifneq (,$(shell $(PKG_CONFIG) --modversion openssl | grep -E "^[3-9][0-9]*\."))
 OPENSSLP = 1
-OPENSSLV = -3
+## The runtime DLL name carries the OpenSSL soname (cygssl-3.dll,
+## cygssl-4.dll, ...) and Cygwin follows the OpenSSL major release like
+## MSYS2 does, so derive the suffix from the pkg-config version instead
+## of hardcoding "-3".
+OPENSSLV = -$(firstword $(subst ., ,$(shell $(PKG_CONFIG) --modversion openssl)))
 else
 $(warning WARNING: Unsupported OpenSSL version, https support will be disabled.)
 endif
