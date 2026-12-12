@@ -200,7 +200,10 @@ part, middle parts and a last part. Each homonym of a word (see notes) is judged
 in a compound is wrong on its own, e.g. the German "\fCt\(:ur\fR" while "\fCT\(:ur\fR" and "\fCHaust\(:ur\fR" are
 correct. In a hyphenated word a part before a hyphen may also be a compound ending in a first or middle part
 ("\fCArbeits-Zimmer\fR"), as may a word ending in a hyphen ("\fCArbeits-\fR" in "\fCArbeits- und Wohnzimmer\fR"),
-and a word after a hyphen preceded by a space may be a compound's last part ("\fC-laken\fR"). A
+and a word after a hyphen preceded by a space may be a compound's last part ("\fC-laken\fR"). The guess list of a
+misspelt compound includes guesses with its mistakes in one part, the rest of the word being valid compound parts,
+e.g. "\fCKriminalstatistik\fR" for "\fCKriinalstatistik\fR"; such a compound scores slightly worse than a
+dictionary word with the same mistakes. A
 .B "0 add-spell-rule"
 clears these options.
 .SH NOTES

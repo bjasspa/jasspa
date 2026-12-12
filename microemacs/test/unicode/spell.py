@@ -40,12 +40,13 @@ LANGS = [
     ('frfr', 'latin_1', 'cp1252',
      [('reçoivent', 1), ('aperçu', 1), ('sait', 1), ('Reçu', 1), ('reçoivant', 0)],
      ('recevior', 'recevoir')),
-    # Swedish compounds use the same options as German, a forbidden word and one needing an affix are wrong
+    # Swedish compounds use the same options as German, a forbidden word and one needing an affix are
+    # wrong, the guess has two mistakes in one compound part
     ('svse', 'latin_1', 'cp1252',
      [('järnväg', 1), ('Järnvägsstation', 1), ('Även', 1), ('ÖVER', 1), ('Göteborgs', 1), ('fotbollsförbundet', 1),
       ('glasskål', 1), ('miljö-', 1), ('EU-rätten', 1), ('afghanstan', 0), ('antigen', 0), ('antigenet', 1),
       ('jarnvag', 0)],
-     ('sjukhs', 'sjukhus')),
+     ('råaaruexporterande', 'råvaruexporterande')),
     ('ruru', 'koi8_r', 'cp1251',
      [('мир', 1), ('слово', 1), ('Москва', 1), ('МОСКВА', 1), ('слова', 1), ('славo', 0)],
      ('слвоо', 'слово')),
@@ -241,6 +242,8 @@ def compounds(mec, wdir, sdir):
     spell(mac, 'forbid', 'Nordhand')
     spell(mac, 'g1', 'T\xfc\xfcr', 33)
     spell(mac, 'g2', 'Bnak', 33)
+    spell(mac, 'g3', 'Kriinalstatistik', 33)
+    spell(mac, 'g4', 'ohlenstoffdioxid', 33)
     mac += ['  set-variable $find-words "[tT]\xfcr"', '  set-variable #l0 ""',
             '  !while &not &seq "" &set #l1 $find-words', '    set-variable #l0 &cat #l0 &cat "|" #l1', '  !done',
             '  -2 ml-write &cat "R:fw=" #l0',
@@ -257,6 +260,10 @@ def compounds(mec, wdir, sdir):
     gl = got.get('g2', '').split('|')[1:-1]
     check('dede guess list has no word twice (Bank and bank both show as Bank)', 'Bank' in gl and len(gl) == len(set(gl)),
           ascii(got.get('g2')))
+    # a compound with a mistake in one part: the start (not a word on its own) guessed with the rest
+    # known, and a lost capital first letter
+    check('dede guess compound start part', got.get('g3', '').startswith('|Kriminalstatistik|'), ascii(got.get('g3')))
+    check('dede guess compound lost capital', got.get('g4', '').startswith('|Kohlenstoffdioxid|'), ascii(got.get('g4')))
     check('dede find-words has no compound-only forms', got.get('fw') == '|T\xfcr', ascii(got.get('fw')))
     check('dede buffer scan past suspension hyphens', got.get('scan') == 'EFehlr|%d' % (text.index('Fehlr') + 5),
           ascii(got.get('scan')))

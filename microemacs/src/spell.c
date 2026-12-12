@@ -34,9 +34,10 @@
  * hunspell aff features not yet implemented:
  *
  * a. CIRCUMFIX, COMPOUNDRULE, COMPOUNDFLAG, COMPOUNDFORBIDFLAG, COMPOUNDWORDMAX, the CHECKCOMPOUND*
- *    options and FORCEUCASE; Deutsch, the one language using compounds, needs none of them given
- *    ME's hyphen handling (see add-spell-rule "+"), EN ordinals are ME regex rules. CHECKSHARPS
- *    (Deutsch, STRASSE for Strasse with a sharp s) is not done either.
+ *    options, SIMPLIFIEDTRIPLE and FORCEUCASE; Deutsch needs none of them given ME's hyphen
+ *    handling (see add-spell-rule "+"), Svenska uses COMPOUNDWORDMAX, CHECKCOMPOUNDTRIPLE, DUP and
+ *    REP, SIMPLIFIEDTRIPLE and FORCEUCASE but each changes only the odd word. EN ordinals are ME
+ *    regex rules. CHECKSHARPS (Deutsch, STRASSE for Strasse with a sharp s) is not done either.
  *
  * b. KEEPCASE (used only by Francais)
  *
@@ -128,8 +129,8 @@ typedef struct meSpellRule {
     meUByte rule;
     /* offset in ending of the element tested against the word's last (suffix) or first (prefix) char */
     meUByte edge;
-    /* set by spellRuleEdgeBuild: the rule is not used for guesses, its continuation flags hold the
-     * compound only or permit flag */
+    /* set by spellRuleEdgeBuild: the RULEGUESS bits of why the rule is not used for guesses, its
+     * continuation flags hold the compound only or permit flag */
     meUByte noGuess;
     meUByte cont;
     meUByte subRule[1];
@@ -140,11 +141,17 @@ static meSpellRule *meRuleTable[SPELLRULE_COUNT];
 /* For each rule flag and byte c, the flag's rules whose edge element accepts c (or which have no
  * ending), in rule order so guess list ties are unchanged, NULL terminated. Built with meRuleMax */
 static meSpellRule ***meRuleEdge[SPELLRULE_COUNT];
+/* as meRuleEdge for guessing a compound part, so with the compound only rules */
+static meSpellRule ***meRuleEdgePart[SPELLRULE_COUNT];
 /* the mixable prefix rule flags, in ascending order, built with meRuleEdge */
 static meUByte meRulePfxMix[SPELLRULE_COUNT];
 static int meRulePfxMixCnt;
-/* non-zero for a rule flag with a rule used for guesses, built with meRuleEdge */
+/* non-zero for a rule flag with a rule used for guesses (bit 1) or compound part guesses (bit 2),
+ * built with meRuleEdge */
 static meUByte meRuleGuessable[SPELLRULE_COUNT];
+/* bit 1<<role (SPELLROLE_BEGIN to END) set for a rule flag whose rules can give a form that role,
+ * directly or through their continuation rules, built with meRuleEdge */
+static meUByte meRuleRoles[SPELLRULE_COUNT];
 #define ruleContHas(rr,ff) (((rr) != NULL) && ((rr)->subRuleLen > 0) && (memchr((rr)->subRule,(ff),(rr)->subRuleLen) != NULL))
 #define RULECONT_ONLY       1
 #define RULECONT_PERMIT     2
@@ -209,6 +216,11 @@ static meDictWord *wordCurr;
 static meUByte suffixRmvLenMax;
 static meUByte guessWordLenMin;
 static meUByte guessWordLenMax;
+/* The rule index used by the guess pass, meRuleEdge or meRuleEdgePart. When guessing a compound
+ * part guessPartPre is not NULL, it and guessPartSuf are the known parts before and after it */
+static meSpellRule ****guessRuleEdge;
+static meUByte *guessPartPre, *guessPartSuf;
+static int guessPartPreLen, guessPartSufLen;
 static meUByte caseFlags;
 static meUByte hyphenCheck;
 static meUByte maxScore;
@@ -221,6 +233,11 @@ static meUByte maxScore;
 #define SPELLCMP_PERMIT    4
 #define SPELLCMP_NEEDAFFIX 5
 #define SPELLCMP_MIN       6
+/* The role a form is checked for: a word on its own or a compound part */
+#define SPELLROLE_WORD   0
+#define SPELLROLE_BEGIN  1
+#define SPELLROLE_MIDDLE 2
+#define SPELLROLE_END    3
 static const char *spellCmpNames[SPELLCMP_MIN+1] = {
     "begin", "middle", "end", "only", "permit", "needaffix", "min" };
 static meUByte spellCmpFlag[SPELLCMP_MIN];
@@ -230,6 +247,10 @@ static meUByte spellCmpMin=spellCMPMIN_DEFAULT;
  * (23) letter fixes, which a split with its two forms would otherwise win ties against, but before
  * an extra (25) or wrong (27) letter; measured as the best balance in all the languages */
 #define spellSPLIT_SCORE 24
+/* added to the score of a compound built by guessing one of its parts, a valid compound is less
+ * likely than a dictionary word, so it comes after one with the next score (a missing letter fix
+ * after a transposition) and after a split with the same score; measured in German and Swedish */
+#define spellPART_SCORE   2
 
 /* find-words static variables */
 static meUByte        sfwPlc;
@@ -781,16 +802,73 @@ static int ruleElementFail(const meUByte *ec, meUByte wc);
 
 /* Not used for guesses, so left out of meRuleEdge: a rule whose forms are only valid in a
  * compound, or that adds a hyphen at the word's edge (hunspell's -Tier and Arbeits- forms, which
- * score as well as the word) */
+ * score as well as the word). Only the latter are left out of meRuleEdgePart */
+#define RULEGUESS_ONLY      1
+#define RULEGUESS_HYPHEN    2
 #define ruleGuessSkip(rr,pre)                                                    \
-    ((spellCmpFlag[SPELLCMP_ONLY] && ruleContHas(rr,spellCmpFlag[SPELLCMP_ONLY])) || \
-     ((rr)->appendLen && ((rr)->append[(pre) ? 0:(rr)->appendLen-1] == '-')))
+    (((spellCmpFlag[SPELLCMP_ONLY] && ruleContHas(rr,spellCmpFlag[SPELLCMP_ONLY])) ? RULEGUESS_ONLY:0) | \
+     (((rr)->appendLen && ((rr)->append[(pre) ? 0:(rr)->appendLen-1] == '-')) ? RULEGUESS_HYPHEN:0))
+#define ruleEdgeUse(rr,part) (((rr)->noGuess & ((part) ? RULEGUESS_HYPHEN:(RULEGUESS_ONLY|RULEGUESS_HYPHEN))) == 0)
+
+/* Builds the meRuleEdge (or with part meRuleEdgePart) table of rule flag ii */
+static meSpellRule ***
+spellRuleEdgeTable(int ii, int part)
+{
+    meSpellRule *rr, ***tbl, **rp;
+    int cc, cnt=0;
+
+    for(cc=0 ; cc<256 ; cc++)
+        for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
+            if(ruleEdgeUse(rr,part) && ((rr->endingLen == 0) || !ruleElementFail(rr->ending+rr->edge,(meUByte) cc)))
+                cnt++;
+    if((tbl = meMalloc((sizeof(meSpellRule **)*256)+(sizeof(meSpellRule *)*(cnt+256)))) == NULL)
+        return NULL;
+    rp = (meSpellRule **) (tbl+256);
+    for(cc=0 ; cc<256 ; cc++)
+    {
+        tbl[cc] = rp;
+        for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
+            if(ruleEdgeUse(rr,part) && ((rr->endingLen == 0) || !ruleElementFail(rr->ending+rr->edge,(meUByte) cc)))
+                *rp++ = rr;
+        *rp++ = NULL;
+    }
+    return tbl;
+}
+
+/* Sets meRuleRoles, a flag's continuation flags are followed until nothing changes */
+static void
+spellRuleRolesBuild(void)
+{
+    meSpellRule *rr;
+    meUByte rf, bb;
+    int ii, jj, role, chg;
+
+    memset(meRuleRoles,0,sizeof(meRuleRoles));
+    for(role=SPELLROLE_BEGIN ; role<=SPELLROLE_END ; role++)
+        if((rf = spellCmpFlag[role-SPELLROLE_BEGIN+SPELLCMP_BEGIN]) != 0)
+            for(ii=0 ; ii<SPELLRULE_COUNT ; ii++)
+                for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
+                    if(ruleContHas(rr,rf))
+                        meRuleRoles[ii] |= (meUByte) (1 << role);
+    do {
+        chg = 0;
+        for(ii=0 ; ii<SPELLRULE_COUNT ; ii++)
+            for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
+                for(jj=0 ; jj<rr->subRuleLen ; jj++)
+                    if((rr->subRule[jj] >= SPELLRULE_FIRST) &&
+                       ((bb = meRuleRoles[rr->subRule[jj]-SPELLRULE_OFFST]) & ~meRuleRoles[ii]))
+                    {
+                        meRuleRoles[ii] |= bb;
+                        chg = 1;
+                    }
+    } while(chg);
+}
 
 static int
 spellRuleEdgeBuild(void)
 {
-    meSpellRule *rr, ***tbl, **rp;
-    int ii, cc, cnt, pre;
+    meSpellRule *rr;
+    int ii, pre;
 
     for(ii=1, meRulePfxMixCnt=0 ; ii<SPELLRULE_COUNT ; ii++)
         if((meRuleFlags[ii] & (RULE_PREFIX|RULE_MIXABLE)) == (RULE_PREFIX|RULE_MIXABLE))
@@ -803,6 +881,11 @@ spellRuleEdgeBuild(void)
             free(meRuleEdge[ii]);
             meRuleEdge[ii] = NULL;
         }
+        if(meRuleEdgePart[ii] != NULL)
+        {
+            free(meRuleEdgePart[ii]);
+            meRuleEdgePart[ii] = NULL;
+        }
         if(((rr = meRuleTable[ii]) == NULL) || (ii == SPELLRULE_REGEX))
             continue;
         pre = (meRuleFlags[ii] & RULE_PREFIX);
@@ -810,28 +893,19 @@ spellRuleEdgeBuild(void)
         for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
         {
             if(!(rr->noGuess = (meUByte) ruleGuessSkip(rr,pre)))
-                meRuleGuessable[ii] = 1;
+                meRuleGuessable[ii] |= 1;
+            if(!(rr->noGuess & RULEGUESS_HYPHEN))
+                meRuleGuessable[ii] |= 2;
             rr->cont = ((spellCmpFlag[SPELLCMP_ONLY] && ruleContHas(rr,spellCmpFlag[SPELLCMP_ONLY])) ? RULECONT_ONLY:0) |
                   ((spellCmpFlag[SPELLCMP_PERMIT] && ruleContHas(rr,spellCmpFlag[SPELLCMP_PERMIT])) ? RULECONT_PERMIT:0);
         }
-        cnt = 0;
-        for(cc=0 ; cc<256 ; cc++)
-            for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
-                if(!rr->noGuess && ((rr->endingLen == 0) || !ruleElementFail(rr->ending+rr->edge,(meUByte) cc)))
-                    cnt++;
-        if((tbl = meMalloc((sizeof(meSpellRule **)*256)+(sizeof(meSpellRule *)*(cnt+256)))) == NULL)
+        if((meRuleEdge[ii] = spellRuleEdgeTable(ii,0)) == NULL)
             return meFALSE;
-        meRuleEdge[ii] = tbl;
-        rp = (meSpellRule **) (tbl+256);
-        for(cc=0 ; cc<256 ; cc++)
-        {
-            tbl[cc] = rp;
-            for(rr=meRuleTable[ii] ; rr != NULL ; rr=rr->next)
-                if(!rr->noGuess && ((rr->endingLen == 0) || !ruleElementFail(rr->ending+rr->edge,(meUByte) cc)))
-                    *rp++ = rr;
-            *rp++ = NULL;
-        }
+        /* the part table is only needed with compound rules, else it would be the same */
+        if(spellCmpFlag[SPELLCMP_BEGIN] && ((meRuleEdgePart[ii] = spellRuleEdgeTable(ii,1)) == NULL))
+            return meFALSE;
     }
+    spellRuleRolesBuild();
     return meTRUE;
 }
 
@@ -1760,12 +1834,7 @@ wordApplySuffixRule(meUByte *wd, int wlen, meSpellRule *rr)
 }
 
 
-/* The role a form is checked for: a word on its own or a compound part */
 #define wordCheck(word,len) wordCheckCmp((word),(len),1)
-#define SPELLROLE_WORD   0
-#define SPELLROLE_BEGIN  1
-#define SPELLROLE_MIDDLE 2
-#define SPELLROLE_END    3
 
 
 /* Returns non-zero if a form of the homonym with flag group gf (gl bytes), with prefix pr and
@@ -2902,6 +2971,71 @@ wordGuessAddToList(meUByte *word, int wlen, int curScr, meWordBuf *words, int *s
 #endif
 }
 
+#if MEOPT_UNICODE
+#define spellLatinUpper(c)    (spellUpperFlg[(c)] ? (c):toggleLatinCase(c))
+#else
+#define spellLatinUpper(c)    (isLower(toDisplayCharset(c)) ? toggleLatinCase(c):(c))
+#endif
+
+/* Builds in pw the word of guessed compound part word (wlen bytes) and the known parts, with a
+ * capital if cap, returns its length */
+static int
+wordGuessPartBuild(meUByte *pw, const meUByte *word, int wlen, int cap)
+{
+    memcpy(pw,guessPartPre,guessPartPreLen);
+    memcpy(pw+guessPartPreLen,word,wlen);
+    memcpy(pw+guessPartPreLen+wlen,guessPartSuf,guessPartSufLen);
+    if(cap)
+        pw[0] = spellLatinUpper(pw[0]);
+    return guessPartPreLen+wlen+guessPartSufLen;
+}
+
+/* Adds guessed compound part word as the whole word if the checker takes it, as written or with a
+ * capital (a German noun from lower case parts), with the part's score plus spellPART_SCORE */
+static void
+wordGuessAddPart(meUByte *word, int wlen, int curScr, meWordBuf *words, int *scores)
+{
+    meWordBuf pb;
+    meUByte *pw=pb+meAFFIXBUF_SIZE_MAX, cf=caseFlags;
+    int len, ii, cap;
+
+    /* a part with a hyphen (dictionary words like KPML-) would be a hyphenated word */
+    if(((len = guessPartPreLen+wlen+guessPartSufLen) >= meWORD_SIZE_MAX) || (memchr(word,'-',wlen) != NULL))
+        return;
+    if((curScr += spellPART_SCORE) >= scores[meGUESS_MAX-1])
+        return;
+    wordGuessPartBuild(pw,word,wlen,0);
+    /* the check is slow, so not for a word already in the list */
+    for(ii=0 ; (ii<meGUESS_MAX) && (scores[ii] <= curScr) ; ii++)
+        if(wordGuessSame(pw,len,words[ii]))
+            return;
+    for(cap=0 ; cap<2 ; cap++)
+    {
+        /* a check can change the word and the bytes around it, so it is built each time */
+        wordGuessPartBuild(pw,word,wlen,cap);
+        if(cap && (pw[0] == ((guessPartPreLen) ? guessPartPre[0]:word[0])))
+            return;
+        caseFlags = spellBytesCaseFlags(pw,len);
+        ii = wordCheck(pw,len);
+        caseFlags = cf;
+        if(ii > 0)
+        {
+            wordGuessPartBuild(pw,word,wlen,cap);
+            wordGuessAddToList(pw,len,curScr,words,scores);
+            return;
+        }
+    }
+}
+
+static void
+wordGuessAdd(meUByte *word, int wlen, int curScr, meWordBuf *words, int *scores)
+{
+    if(guessPartPre == NULL)
+        wordGuessAddToList(word,wlen,curScr,words,scores);
+    else
+        wordGuessAddPart(word,wlen,curScr,words,scores);
+}
+
 static void
 wordGuessScoreSuffixRules(meUByte *word, int olen)
 {
@@ -3016,7 +3150,7 @@ wordGuessAddAffixRulesToList(meUByte *sword, int slen, meUByte *bword, int blen,
         {
             if((prf == 0) && ((srf == 0) || (meRuleFlags[ii] & RULE_MIXABLE)))
             {
-                rp = meRuleEdge[ii][bword[0]];
+                rp = guessRuleEdge[ii][bword[0]];
                 while((rr = *rp++) != NULL)
                 {
                     if(((rwl = blen+rr->changeLen) <= guessWordLenMax) &&
@@ -3026,7 +3160,7 @@ wordGuessAddAffixRulesToList(meUByte *sword, int slen, meUByte *bword, int blen,
                         {
                             if((rwl >= guessWordLenMin) &&
                                ((rScr = wordGuessCalcScore(sword,slen,rws,rwl,0,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
-                                wordGuessAddToList(rws,rwl,rScr,words,scores);
+                                wordGuessAdd(rws,rwl,rScr,words,scores);
                         }
                         else if(((rScr = rwl - suffixRmvLenMax) < 1) ||
                                 ((rScr = wordGuessCalcScore(sword,(rScr < slen) ? rScr:slen,rws,rScr,1,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
@@ -3034,7 +3168,7 @@ wordGuessAddAffixRulesToList(meUByte *sword, int slen, meUByte *bword, int blen,
                             wordGuessAddAffixRulesToList(sword,slen,rws,rwl,wfp,wfc,rr->subRule,rr->subRuleLen,words,scores,rScr,1,0);
                             if((rwl >= guessWordLenMin) &&
                                ((rScr = wordGuessCalcScore(sword,slen,rws,rwl,0,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
-                                wordGuessAddToList(rws,rwl,rScr,words,scores);
+                                wordGuessAdd(rws,rwl,rScr,words,scores);
                         }
                         wordPrefixRuleRemove(bword,rr);
                     }
@@ -3047,7 +3181,7 @@ wordGuessAddAffixRulesToList(meUByte *sword, int slen, meUByte *bword, int blen,
                  ((prf == 0) && ((wfc && (meRuleFlags[ii] & RULE_MIXABLE)) || (meRuleFlags[ii] & RULE_SUBR_USEP)))))
         {
             /* if prf is not 0 then this is a prefix subRule so doesn't matter if not mixable */
-            rp = meRuleEdge[ii][(blen > 0) ? bword[blen-1]:0];
+            rp = guessRuleEdge[ii][(blen > 0) ? bword[blen-1]:0];
             while((rr = *rp++) != NULL)
             {
                 /* TODO? this does not support P1(S1)<base>S1(bs)S2(S1) */
@@ -3061,7 +3195,7 @@ wordGuessAddAffixRulesToList(meUByte *sword, int slen, meUByte *bword, int blen,
                     wordSuffixRuleAdd(rws,rr);
                     if((rwl >= guessWordLenMin) && (bScr+rr->score < scores[meGUESS_MAX-1]) &&
                        ((rScr = wordGuessCalcScore(sword,slen,bword,rwl,0,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
-                        wordGuessAddToList(bword,rwl,rScr,words,scores);
+                        wordGuessAdd(bword,rwl,rScr,words,scores);
                     if(((srf == 0) && (bScr+rr->rule < scores[meGUESS_MAX-1]) &&
                         (((rScr = rwl - suffixRmvLenMax) < 1) ||
                          ((rScr = wordGuessCalcScore(sword,(rScr < slen) ? rScr:slen,bword,rScr,1,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))) ||
@@ -3078,15 +3212,171 @@ wordGuessAddAffixRulesToList(meUByte *sword, int slen, meUByte *bword, int blen,
     }
 }
 
+/* Returns non-zero if a form of dictionary word wd could play compound part role, its flags or
+ * the roles of its rule flags have it. Only a test to skip most words when guessing a part */
 static int
-wordGuessGetList(meUByte *word, int olen, meWordBuf *words)
+wordCanPlayRole(meDictWord *wd, int role)
+{
+    meUByte *fp=meWordGetFlag(wd), *fe=fp+meWordGetFlagLen(wd), rf=spellCmpFlag[role-SPELLROLE_BEGIN+SPELLCMP_BEGIN], rb=(meUByte) (1 << role), cc;
+    for( ; fp<fe ; fp++)
+        if(((cc = *fp) == rf) || ((cc >= SPELLRULE_FIRST) && (meRuleRoles[cc-SPELLRULE_OFFST] & rb)))
+            return 1;
+    return 0;
+}
+
+/* Scores every dictionary word and its affix forms against word, adding the best to the list.
+ * With a role other than SPELLROLE_WORD, word is a compound part with that role (see
+ * wordGuessParts) so only the words that can play it are scored, with their compound only forms.
+ * Returns -1 if interrupted */
+static int
+wordGuessScan(meUByte *word, int olen, int role, meWordBuf *words, int *scores)
 {
     meDictionary *dict;
     meDictWord *ent;
-    meUByte cc, *wb, *ww, wbuff[meWORDBUF_SIZE_MAX];
+    meUByte *wb, *ww, wbuff[meWORDBUF_SIZE_MAX], gm=(role) ? 2:1;
+    meInt ii, off;
+    int wlen, part=(role != SPELLROLE_WORD);
+
+    guessRuleEdge = (part) ? meRuleEdgePart:meRuleEdge;
+    wb = wbuff+meAFFIXBUF_SIZE_MAX;
+    guessWordLenMin = maxScore/22;
+    guessWordLenMax = olen + guessWordLenMin;
+    guessWordLenMin = (guessWordLenMin >= olen) ? 1:olen-guessWordLenMin;
+    wordGuessScoreSuffixRules(word,olen);
+    dict = dictHead;
+    while(dict != NULL)
+    {
+        for(ii=0 ; ii<dict->tableSize ; ii++)
+        {
+            off = meEntryGetAddr(dict->table[ii]);
+            while(off != 0)
+            {
+                ent = (meDictWord *) mePtrOffset(dict->table,off);
+                /* Check this is not an error or no-suggest word and has not been erased */
+                if(meWordIsSuggestable(ent) && ((ww=meWordGetWord(ent))[0] != '\0') &&
+                   ((wlen = meWordGetWordLen(ent)) <= guessWordLenMax) && (!part || wordCanPlayRole(ent,role)))
+                {
+                    int wfl, wScr;
+#ifdef __LOG_FILE
+                    {
+                        meUByte ccc=ww[wlen];
+                        ww[wlen]='\0';
+                        fprintf(fp,"Word [%s]:\n",ww);
+                        ww[wlen]=ccc;
+                    }
+#endif
+                    /* a part's forms are checked as the whole word by wordGuessAddPart */
+                    if((wlen >= guessWordLenMin) &&
+                       (part || (!spellCmpFlag[SPELLCMP_ONLY] && !spellCmpFlag[SPELLCMP_NEEDAFFIX]) || wordFound(ent,SPELLROLE_WORD)) &&
+                       ((wScr = wordGuessCalcScore(word,olen,ww,wlen,0,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
+                        wordGuessAdd(ww,wlen,wScr,words,scores);
+                    if((wfl=meWordGetFlagLen(ent)) > 0)
+                    {
+                        meUByte *wf=meWordGetFlag(ent), of=(part) ? 0:spellCmpFlag[SPELLCMP_ONLY], cc;
+                        int mfl, gs, ge;
+                        /* the affix rules applied are removed again, so wb is the word for every group */
+                        memcpy(wb,ww,wlen);
+                        if((wScr = wlen - suffixRmvLenMax) >= 1)
+                            wScr = wordGuessCalcScore(word,(wScr < olen) ? wScr:olen,wb,wScr,1,scores[meGUESS_MAX-1]);
+                        /* each homonym's flag group on its own, as the checker takes them, the last
+                         * first (the order flags were taken in before). A mixable suffix is only of
+                         * use with a mixable prefix, so pass no prefix flags when a group has none */
+                        for(ge=wfl ; ge >= 0 ; ge=gs-1)
+                        {
+                            for(gs=ge, mfl=0 ; (gs > 0) && ((cc=wf[gs-1]) != SPELLRULE_SEP) ; gs--)
+                            {
+                                if(cc == of)
+                                    mfl = -1;
+                                else if((mfl == 0) && (cc >= SPELLRULE_FIRST) && (meRuleGuessable[cc-SPELLRULE_OFFST] & gm) &&
+                                        ((meRuleFlags[cc-SPELLRULE_OFFST] & (RULE_PREFIX|RULE_MIXABLE)) == (RULE_PREFIX|RULE_MIXABLE)))
+                                    mfl = 1;
+                            }
+                            if((ge > gs) && (mfl >= 0))
+                                wordGuessAddAffixRulesToList(word,olen,wb,wlen,wf+gs,(mfl) ? ge-gs:0,wf+gs,(meUByte) (ge-gs),words,scores,wScr,0,0);
+                        }
+                    }
+                    if(TTbreakTest(0))
+                        return -1;
+                }
+                off = meWordGetAddr(ent);
+            }
+        }
+        dict = dict->next;
+    }
+    return 0;
+}
+
+/* Returns non-zero if the len bytes at word can start a compound (a begin part then middle
+ * parts), also with the first letter's case changed (a capital at the start of a sentence, or a
+ * German noun typed in lower case) */
+static int
+wordGuessPartOpen(const meUByte *word, int len)
+{
+    meUByte buff[meWORD_SIZE_MAX], cc;
+    if(wordCompoundCheck(word,len,1))
+        return 1;
+    if((cc = toggleLatinCase(word[0])) == word[0])
+        return 0;
+    buff[0] = cc;
+    memcpy(buff+1,word+1,len-1);
+    return wordCompoundCheck(buff,len,1);
+}
+
+/* Guesses a compound with its mistakes in one part: with a known start (a begin part and middle
+ * parts) the rest is guessed as its end, with a known end (middle parts and an end part) the
+ * start is guessed, and with both the middle. The known parts cost nothing, so a guess has its
+ * part's score. orig is the word as typed, word in lower case. Returns -1 if interrupted */
+static int
+wordGuessParts(const meUByte *orig, meUByte *word, int olen, meWordBuf *words, int *scores)
+{
+    meUByte pre[meWORD_SIZE_MAX], suf[meWORD_SIZE_MAX];
+    const meUByte *kw;
+    int ii, jj, mm=spellCmpMin, rr=0;
+
+    /* the known parts are found as typed, unless all upper case */
+    kw = (caseFlags == (SPELL_CASE_FUPPER|SPELL_CASE_CUPPER)) ? word:orig;
+    for(ii=mm ; ii<=olen-mm ; ii++)
+    {
+        pre[ii] = (meUByte) wordGuessPartOpen(kw,ii);
+        suf[ii] = (meUByte) wordCompoundTail(kw+ii,olen-ii);
+    }
+    guessPartPre = word;
+    for(ii=mm ; (rr >= 0) && (ii<=olen-mm) ; ii++)
+    {
+        if(pre[ii])
+        {
+            guessPartPreLen = ii;
+            guessPartSufLen = 0;
+            rr = wordGuessScan(word+ii,olen-ii,SPELLROLE_END,words,scores);
+            for(jj=ii+mm ; (rr >= 0) && (jj<=olen-mm) ; jj++)
+            {
+                if(suf[jj])
+                {
+                    guessPartSuf = word+jj;
+                    guessPartSufLen = olen-jj;
+                    rr = wordGuessScan(word+ii,jj-ii,SPELLROLE_MIDDLE,words,scores);
+                }
+            }
+        }
+        if((rr >= 0) && suf[ii])
+        {
+            guessPartPreLen = 0;
+            guessPartSuf = word+ii;
+            guessPartSufLen = olen-ii;
+            rr = wordGuessScan(word,ii,SPELLROLE_BEGIN,words,scores);
+        }
+    }
+    guessPartPre = NULL;
+    return rr;
+}
+
+static int
+wordGuessGetList(meUByte *word, int olen, meWordBuf *words)
+{
+    meUByte cc, *wb, *ww, wbuff[meWORDBUF_SIZE_MAX], orig[meWORD_SIZE_MAX];
     meInt ii, off;
     int scores[meGUESS_MAX];
-    int wlen;
+    int wlen, part;
 
 #ifdef __LOG_FILE
     fp = fopen("log","w+");
@@ -3129,6 +3419,10 @@ wordGuessGetList(meUByte *word, int olen, meWordBuf *words)
             *sw = wb[wlen];
         }
     }
+    /* a compound with a wrong part, only for a word without a hyphen or trailing '.' etc */
+    if((part = (spellCmpFlag[SPELLCMP_BEGIN] && spellCmpFlag[SPELLCMP_END] && (olen >= (spellCmpMin << 1)) &&
+                !isSpllExt(word[olen-1]) && (memchr(word,'-',olen) == NULL))) != 0)
+        memcpy(orig,word,olen);
     /* Implement COMPLEXPREFIXES support - see main comment in header */
     if(caseFlags & (SPELL_CASE_FUPPER|SPELL_CASE_CUPPER))
     {
@@ -3137,69 +3431,9 @@ wordGuessGetList(meUByte *word, int olen, meWordBuf *words)
         while((cc = *ww) != '\0')
             *ww++ = toLatinLower(cc);
     }
-    guessWordLenMin = maxScore/22;
-    guessWordLenMax = olen + guessWordLenMin;
-    guessWordLenMin = (guessWordLenMin >= olen) ? 1:olen-guessWordLenMin;
-    wordGuessScoreSuffixRules(word,olen);
-    dict = dictHead;
-    while(dict != NULL)
-    {
-        for(ii=0 ; ii<dict->tableSize ; ii++)
-        {
-            off = meEntryGetAddr(dict->table[ii]);
-            while(off != 0)
-            {
-                ent = (meDictWord *) mePtrOffset(dict->table,off);
-                /* Check this is not an error or no-suggest word and has not been erased */
-                if(meWordIsSuggestable(ent) && ((ww=meWordGetWord(ent))[0] != '\0') &&
-                   ((wlen = meWordGetWordLen(ent)) <= guessWordLenMax))
-                {
-                    int wfl, wScr;
-#ifdef __LOG_FILE
-                    {
-                        meUByte ccc=ww[wlen];
-                        ww[wlen]='\0';
-                        fprintf(fp,"Word [%s]:\n",ww);
-                        ww[wlen]=ccc;
-                    }
-#endif
-                    if((wlen >= guessWordLenMin) &&
-                       ((!spellCmpFlag[SPELLCMP_ONLY] && !spellCmpFlag[SPELLCMP_NEEDAFFIX]) || wordFound(ent,SPELLROLE_WORD)) &&
-                       ((wScr = wordGuessCalcScore(word,olen,ww,wlen,0,scores[meGUESS_MAX-1])) < scores[meGUESS_MAX-1]))
-                        wordGuessAddToList(ww,wlen,wScr,words,scores);
-                    if((wfl=meWordGetFlagLen(ent)) > 0)
-                    {
-                        meUByte *wf=meWordGetFlag(ent), of=spellCmpFlag[SPELLCMP_ONLY], cc;
-                        int mfl, gs, ge;
-                        /* the affix rules applied are removed again, so wb is the word for every group */
-                        memcpy(wb,ww,wlen);
-                        if((wScr = wlen - suffixRmvLenMax) >= 1)
-                            wScr = wordGuessCalcScore(word,(wScr < olen) ? wScr:olen,wb,wScr,1,scores[meGUESS_MAX-1]);
-                        /* each homonym's flag group on its own, as the checker takes them, the last
-                         * first (the order flags were taken in before). A mixable suffix is only of
-                         * use with a mixable prefix, so pass no prefix flags when a group has none */
-                        for(ge=wfl ; ge >= 0 ; ge=gs-1)
-                        {
-                            for(gs=ge, mfl=0 ; (gs > 0) && ((cc=wf[gs-1]) != SPELLRULE_SEP) ; gs--)
-                            {
-                                if(cc == of)
-                                    mfl = -1;
-                                else if((mfl == 0) && (cc >= SPELLRULE_FIRST) && meRuleGuessable[cc-SPELLRULE_OFFST] &&
-                                        ((meRuleFlags[cc-SPELLRULE_OFFST] & (RULE_PREFIX|RULE_MIXABLE)) == (RULE_PREFIX|RULE_MIXABLE)))
-                                    mfl = 1;
-                            }
-                            if((ge > gs) && (mfl >= 0))
-                                wordGuessAddAffixRulesToList(word,olen,wb,wlen,wf+gs,(mfl) ? ge-gs:0,wf+gs,(meUByte) (ge-gs),words,scores,wScr,0,0);
-                        }
-                    }
-                    if(TTbreakTest(0))
-                        return -1;
-                }
-                off = meWordGetAddr(ent);
-            }
-        }
-        dict = dict->next;
-    }
+    if((wordGuessScan(word,olen,SPELLROLE_WORD,words,scores) < 0) ||
+       (part && (wordGuessParts(orig,word,olen,words,scores) < 0)))
+        return -1;
     off=0;
     while((off<meGUESS_MAX) && (scores[off] < maxScore))
         off++;
