@@ -182,21 +182,21 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
 
 !if &sin "d" .fhook-sh.setup
   0 indent .hilight.sh 1 10
-  indent .hilight.sh    n "function"        t
-  indent .hilight.sh    n "^\*{\s*$"        t
-  indent .hilight.sh    o "^\\s*}"         -t
-  indent .hilight.sh    n "if"              t
-  indent .hilight.sh    s "then"           -t
-  indent .hilight.sh    o "fi"             -t
-  indent .hilight.sh    s "else"           -t
-  indent .hilight.sh    s "elif"           -t
-  indent .hilight.sh    n "case"            t
-  indent .hilight.sh    s "in"             -t
-  indent .hilight.sh    o "esac"           -t
-  indent .hilight.sh    n "for"             t
-  indent .hilight.sh    n "while"           t
-  indent .hilight.sh    s "do"             -t
-  indent .hilight.sh    o "done"           -t
+  ;indent .hilight.sh    N "function"        t
+  indent .hilight.sh    n "{\\s*$"           t
+  indent .hilight.sh    o "}$"             -t
+  indent .hilight.sh    N "if"              t
+  indent .hilight.sh    S "^\\s*then"      -t
+  indent .hilight.sh    O "fi"             -t
+  indent .hilight.sh    S "else"           -t
+  indent .hilight.sh    S "elif"           -t
+  indent .hilight.sh    N "case"            t
+  indent .hilight.sh    S "in"             -t
+  indent .hilight.sh    O "esac"           -t
+  indent .hilight.sh    N "for"             t
+  indent .hilight.sh    N "while"           t
+  indent .hilight.sh    S "do"             -t
+  indent .hilight.sh    O "done"           -t
   indent .hilight.sh    i "#"
   indent .hilight.sh    e "\"" "\"" "\\"
 !endif
