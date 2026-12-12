@@ -64,6 +64,11 @@ jobs:
     - name: Print makefile info
       run: |
         cd microemacs/src
+        ## show what the makefile's OpenSSL detection sees - this makes a
+        ## failed OPENSSLP=sys assertion diagnosable from the log alone
+        echo "== pkg-config: $(command -v pkg-config || echo 'not found')"
+        pkg-config --modversion openssl
+        pkg-config --variable=prefix openssl
         make -f winmingwucrt.mak print-info | tee make-info.txt
         grep -q 'OPENSSLP=sys' make-info.txt || { echo "ERROR: OpenSSL not enabled (https support missing)"; exit 1; }
 
