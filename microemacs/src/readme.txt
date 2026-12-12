@@ -105,32 +105,36 @@ INSTALLATION
           jasspa-metree-YYYYMMDD.zip - Complete install tree + help 
 
      Spelling Dictionaries (all platforms) 
-          One of the following base  dictionaries is required for spelling. The
-          extended dictionaries require the base dictionary and are recommended
-          for  a  more   comprehensive  spelling  list.   Other  languages  are
-          supported. 
+          Each of the following holds the spelling rules and dictionary for one
+          language, with its readme and license. MicroEmacs can also download and
+          install a language when it is first used, other languages may be
+          supported by converting a hunspell dictionary, see Locale Support. 
 
-          ls_dede.zip - German rules and base + extended dictionary. 
-          ls_engb.zip - British rules and base + extended dictionary. 
-          ls_enus.zip - American rules and base + extended dictionary. 
+          ls_dede.zip - German rules and dictionary. 
+          ls_elgr.zip - Greek rules and dictionary. 
+          ls_engb.zip - British English rules and dictionary. 
+          ls_enus.zip - American English rules and dictionary. 
           ls_eses.zip - Spanish rules and dictionary. 
+          ls_fifi.zip - Finnish rules and dictionary. 
           ls_frfr.zip - French rules and dictionary. 
-          ls_itit.zip - Italian rules and dictionary 
+          ls_itit.zip - Italian rules and dictionary. 
           ls_plpl.zip - Polish rules and dictionary. 
           ls_ptpt.zip - Portuguese rules and dictionary. 
-          ls_ruye.zip - Russian YE rules and dictionary. 
-          ls_ruyo.zip - Russian YO rules and dictionary. 
+          ls_ruru.zip - Russian rules and dictionary. 
+          ls_svse.zip - Swedish rules and dictionary. 
 
-          ls_dede.tar.gz - German rules and base + extended dictionary. 
-          ls_engb.tar.gz - British rules and base + extended dictionary. 
-          ls_enus.tar.gz - American rules and base + extended dictionary. 
+          ls_dede.tar.gz - German rules and dictionary. 
+          ls_elgr.tar.gz - Greek rules and dictionary. 
+          ls_engb.tar.gz - British English rules and dictionary. 
+          ls_enus.tar.gz - American English rules and dictionary. 
           ls_eses.tar.gz - Spanish rules and dictionary. 
+          ls_fifi.tar.gz - Finnish rules and dictionary. 
           ls_frfr.tar.gz - French rules and dictionary. 
-          ls_itit.tar.gz - Italian rules and dictionary 
+          ls_itit.tar.gz - Italian rules and dictionary. 
           ls_plpl.tar.gz - Polish rules and dictionary. 
           ls_ptpt.tar.gz - Portuguese rules and dictionary. 
-          ls_ruye.tar.gz - Russian YE rules and dictionary. 
-          ls_ruyo.tar.gz - Russian YO rules and dictionary. 
+          ls_ruru.tar.gz - Russian rules and dictionary. 
+          ls_svse.tar.gz - Swedish rules and dictionary. 
 
           NOTE: The binary versions of the executables held on the site include
           the platform name as part  of the executable name  i.e. me for DOS is

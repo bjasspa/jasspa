@@ -226,6 +226,10 @@ static const char *spellCmpNames[SPELLCMP_MIN+1] = {
 static meUByte spellCmpFlag[SPELLCMP_MIN];
 #define spellCMPMIN_DEFAULT 3
 static meUByte spellCmpMin=spellCMPMIN_DEFAULT;
+/* guess score of a word split in two by a missing ' ' or '-', after the missing (22) and transposed
+ * (23) letter fixes, which a split with its two forms would otherwise win ties against, but before
+ * an extra (25) or wrong (27) letter; measured as the best balance in all the languages */
+#define spellSPLIT_SCORE 24
 
 /* find-words static variables */
 static meUByte        sfwPlc;
@@ -2841,34 +2845,61 @@ wordGuessCalcScore(const meUByte *swd, int slen, const meUByte *dwd, int dlen, i
     return (scr >= maxScore) ? maxScore:scr;
 }
 
+#if MEOPT_UNICODE
+#define spellGuessUpper(c)    (spellUpperFlg[(c)] ? (c):spellToggleTbl[(c)])
+#else
+#define spellGuessUpper(c)    toUpper(toDisplayCharset(c))
+#endif
+/* Returns non-zero if guess word (wlen chars) shows the same as list entry ent once given the
+ * misspelt word's case by spellWordToDisplayCharset, e.g. Bank & bank for "Bnak" */
+static int
+wordGuessSame(meUByte *word, int wlen, meUByte *ent)
+{
+    int ii, up;
+    if(caseFlags == (SPELL_CASE_FUPPER|SPELL_CASE_CUPPER))
+        up = wlen;
+    else
+        up = ((caseFlags & SPELL_CASE_FUPPER) || (caseFlags == (SPELL_CASE_FLOWER|SPELL_CASE_CUPPER))) ? 1:0;
+    /* a shorter ent fails at its terminator, so ent[wlen] is only read when set */
+    for(ii=0 ; ii<wlen ; ii++)
+        if((word[ii] != ent[ii]) && ((ii >= up) || (spellGuessUpper(word[ii]) != spellGuessUpper(ent[ii]))))
+            return 0;
+    return (ent[wlen] == '\0');
+}
+
 static void
 wordGuessAddToList(meUByte *word, int wlen, int curScr, meWordBuf *words, int *scores)
 {
     int ii, jj;
 
+    /* the same word can be reached in several ways with different scores (e.g. a homonym's flag
+     * groups or an affix rule adding nothing), or two words show the same, only the best is kept */
     for(ii=0 ; ii<meGUESS_MAX ; ii++)
     {
         if(curScr < scores[ii])
-        {
-            for(jj=meGUESS_MAX-2 ; jj>=ii ; jj--)
-            {
-                scores[jj+1] = scores[jj];
-                meStrcpy(words[jj+1],words[jj]);
-            }
-            scores[ii] = curScr;
-            memcpy(words[ii],word,wlen);
-            words[ii][wlen] = '\0';
-#ifdef __LOG_FILE
-            {
-                fprintf(fp,"Added %d [%s]:\n",ii,words[ii]);
-            }
-#endif
             break;
-        }
-        /* check for duplicate */
-        if((curScr == scores[ii]) && !memcmp(words[ii],word,wlen) && (words[ii][wlen] == '\0'))
-            break;
+        if(wordGuessSame(word,wlen,words[ii]))
+            return;
     }
+    if(ii == meGUESS_MAX)
+        return;
+    /* drop the word's worse entry if there is one, otherwise the last */
+    for(jj=ii ; jj<meGUESS_MAX-1 ; jj++)
+        if((scores[jj] < maxScore) && wordGuessSame(word,wlen,words[jj]))
+            break;
+    for( ; jj>ii ; jj--)
+    {
+        scores[jj] = scores[jj-1];
+        meStrcpy(words[jj],words[jj-1]);
+    }
+    scores[ii] = curScr;
+    memcpy(words[ii],word,wlen);
+    words[ii][wlen] = '\0';
+#ifdef __LOG_FILE
+    {
+        fprintf(fp,"Added %d [%s]:\n",ii,words[ii]);
+    }
+#endif
 }
 
 static void
@@ -3072,7 +3103,7 @@ wordGuessGetList(meUByte *word, int olen, meWordBuf *words)
     } while(--ii >= 0);
     wb = wbuff+meAFFIXBUF_SIZE_MAX;
     /* check for two words with a missing ' ' or '-' */
-    if((wlen=olen-1) > 0)
+    if(((wlen=olen-1) > 0) && (spellSPLIT_SCORE < maxScore))
     {
         /* wordCheck only preserves wlen chars, chars before & after (including terminator) can be trashed!
          * so we must use two different buffers to do this */
@@ -3086,10 +3117,10 @@ wordGuessGetList(meUByte *word, int olen, meWordBuf *words)
             {
                 wb[wlen] = ' ';
                 memcpy(wb+wlen+1,sw,olen-wlen);
-                wordGuessAddToList(wb,olen+1,22,words,scores);
+                wordGuessAddToList(wb,olen+1,spellSPLIT_SCORE,words,scores);
                 wb[wlen] = '-';
-                wordGuessAddToList(wb,olen+1,22,words,scores);
-                if(scores[meGUESS_MAX-1] <= 22)
+                wordGuessAddToList(wb,olen+1,spellSPLIT_SCORE,words,scores);
+                if(scores[meGUESS_MAX-1] <= spellSPLIT_SCORE)
                     break;
             }
             if(--wlen <= 0)

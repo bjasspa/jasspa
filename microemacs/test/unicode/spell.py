@@ -240,6 +240,7 @@ def compounds(mec, wdir, sdir):
         spell(mac, 'c%d' % ii, ww)
     spell(mac, 'forbid', 'Nordhand')
     spell(mac, 'g1', 'T\xfc\xfcr', 33)
+    spell(mac, 'g2', 'Bnak', 33)
     mac += ['  set-variable $find-words "[tT]\xfcr"', '  set-variable #l0 ""',
             '  !while &not &seq "" &set #l1 $find-words', '    set-variable #l0 &cat #l0 &cat "|" #l1', '  !done',
             '  -2 ml-write &cat "R:fw=" #l0',
@@ -253,6 +254,9 @@ def compounds(mec, wdir, sdir):
     check('dede forbidden word wrong, not auto-replaced', got.get('forbid') == 'ENordhand', ascii(got.get('forbid')))
     check('dede guess has no compound-only forms', '|T\xfcr|' in got.get('g1', '') and '|t\xfcr|' not in got.get('g1', ''),
           ascii(got.get('g1')))
+    gl = got.get('g2', '').split('|')[1:-1]
+    check('dede guess list has no word twice (Bank and bank both show as Bank)', 'Bank' in gl and len(gl) == len(set(gl)),
+          ascii(got.get('g2')))
     check('dede find-words has no compound-only forms', got.get('fw') == '|T\xfcr', ascii(got.get('fw')))
     check('dede buffer scan past suspension hyphens', got.get('scan') == 'EFehlr|%d' % (text.index('Fehlr') + 5),
           ascii(got.get('scan')))
