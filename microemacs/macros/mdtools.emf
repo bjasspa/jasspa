@@ -217,6 +217,18 @@ define-macro md-process
       set-mark
       beginning-of-line
       -1 kill-region
+      ; the rest of the heading is not searched, so its comments, such as one noting the model on
+      ; an AI chat's role line, are removed here
+      !repeat
+        !force -1 search-buffer "me" "[ \t]*<!--"
+        !iif &not $status  !break
+        &len @s0 backward-char
+        set-mark
+        !force -1 search-buffer "Me" "-->"
+        !iif &not $status  !break
+        -1 kill-region
+      !done
+      beginning-of-line
       !if &not &seq @wc "\n"
         insert-string "\CCB"
         !if &set #l2 &sin "![](" @wl
