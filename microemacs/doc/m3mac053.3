@@ -4,14 +4,14 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m3mac053.3,v 2.7 2026/07/16 21:15:28 jon Exp $
+.Id $Id: m3mac053.3,v 2.7 2026/12/01 14:35:52 jon Exp $
 .Im MicroEmacs command|file
 .so me.tni
 .TH reread-file 3
-.XI reread-file - "Reload the current buffer's file"
+.XI reread-file - "Reload the current buffers file"
 .XI reread-all - "Reload all files"
 .SH NAME
-reread-file \- Reload the current buffer's file
+reread-file \- Reload the current buffers file
 .Me $a
 .SH SYNOPSIS
 .na
@@ -28,34 +28,36 @@ reread-file \- Reload the current buffer's file
 .B reread-file
 reloads from disk the file associated with the current buffer, this command is particularly useful when the file is
 continually updated by an external program. If the buffer has been edited and its name does not start with a
-\&'\fC*\fR' then the user is prompted as to whether the changes should be discarded. Also if the buffer has an active
+\&'\fC*\fR' then the user is prompted as to whether the changes should be discarded. Where if the buffer has an active
 process running in it, such as a URL still loading with
 .Ht ipipe-find-file 2 ,
 then confirmation is sought from the user before it is killed. A buffer loaded by \fBipipe-find-file\fR is
-loaded again by \fBipipe-find-file\fR, in the background with the same
+loaded again by \fBreread-file\fR, in the background with the same
 .Ht $buffer-ipipe 5
-command, the cursor position is not restored. A buffer running, or which ran, an
+command,  the cursor  position  is not  restored.  A buffer  running, or which
+previously ran an
 .Ht ipipe-shell-command 2
 cannot be reread.
 .PP
-The argument \fIn\fR can be used to change the default behavior of reread-file described above, \fIn\fR is a bit based
-flag where:
+The argument \fIn\fR is used to change the default behavior of 
+.B reread-file
+described above, \fIn\fR is a bit based flag where:
 .IP \fB0x01\fR
 Enables loss of work checks (default), if this flag is not supplied then the buffer is reread without any user prompts
 (useful in macros).
 .PP
 .B reread-all
 reloads out-of-date buffers. The argument \fIn\fR is a bit based flag where:
-.IP \fB0x01\fR
+.BP 0x01
 Prompt before discarding edits in a modified buffer. This flag takes priority over \fB0x02\fR.
-.IP \fB0x02\fR
+.BP 0x02
 Yes to all, discard edits in modified buffers without prompting.
-.IP \fB0x04\fR
+.BP 0x04
 Reload all buffers, not just those that are out-of-date.
-.IP \fB0x08\fR
+.BP 0x08
 Reload only those buffers whose file is within the given \fIpath\fR. If \fIpath\fR is not supplied on the command line
 the user is prompted for it.
-.PP
+.LP
 Note that when both \fB0x01\fR and \fB0x02\fR are clear, buffers with unsaved edits are left untouched (not reloaded)
 and no prompt is given. The default with no numeric argument (i.e. \fIn\fR is zero) is thus to reload out-of-date
 buffers that have no unsaved edits, leaving any buffer with unsaved edits untouched.

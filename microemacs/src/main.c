@@ -1084,6 +1084,10 @@ sigchild(SIGNAL_PROTOTYPE)
 {
     meWAIT_STATUS status;              /* Status return from waitpid() */
     
+#ifdef _ME_MACOSNW
+    if(meNativeSignalForward(SIGCHLD))
+        return;
+#endif
 #if MEOPT_IPIPES
     if(noIpipes != 0)
     {

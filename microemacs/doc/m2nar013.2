@@ -1,0 +1,267 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 2026 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.Id $Id: m2nar013.2,v 1.1 2026/12/02 00:00:00 jon Exp $
+.Im MicroEmacs
+.so me.tni
+.TH cuaEmulation 2
+.XI cuaEmulation - "CUA Emulation Quick Start"
+.SH "CUA EMULATION QUICK START"
+\*(mS has two emulations of the key bindings used by most Windows and Linux GUI editors, such as Notepad, Notepad++
+and VS Code (CUA, Common User Access). Both are set with the \fBEmulation\fR option of
+.Ht user-setup 3
+and take effect when \*(mS is restarted.
+.IP "\fBCUA (Windows Style - Minimal)\fR"
+Adds the CUA clipboard keys to the normal \*(mS bindings, much like the GNU Emacs \fBcua-mode\fR. It suits users
+who know \*(mS or Emacs, or who want to learn it a step at a time.
+.IP "\fBCUA (Windows Style - Full)\fR"
+Replaces all the \*(mS bindings with CUA ones: \fCC-s\fR saves, \fCC-f\fR finds, \fCC-a\fR selects all, and so
+on.
+.IP "\fBNEdit v5\fR"
+The full CUA emulation with the NEdit editor's own keys where they differ, see \fBNEdit\fR below.
+.SS "Minimal CUA"
+The \*(mS bindings are kept, apart from:
+.IP "\fCshift\fR+\fImovement\fR"
+Selects text. Typing, \fCreturn\fR, \fCdelete\fR, \fCbackspace\fR or pasting replaces or removes the selection.
+.IP "\fCC-x\fR, \fCC-c\fR"
+Cut and copy while a selection is hilighted. Without a selection they are the normal \*(mS prefixes, so
+\fCC-x\ C-s\fR still saves; to use one of these commands while text is selected, first clear the selection, e.g. by
+moving the cursor.
+.IP "\fCC-v\fR, \fCC-z\fR"
+Paste and undo, instead of scrolling down and up (\fCpage-down\fR and \fCpage-up\fR still scroll).
+.IP "\fChome\fR, \fCend\fR, \fCC-home\fR, \fCC-end\fR"
+Start and end of the line, and of the buffer.
+.PP
+As with the \fBMS Shift Region\fR option of
+.Ht user-setup 3 ,
+selected text is also copied to the clipboard, unless it is then cut, deleted or replaced. The bindings are defined in
+\fCmemcua.emf\fR. The rest of this page covers the full emulation.
+.SS "Full CUA"
+The full emulation removes all the default bindings, so leaving it also needs a restart. The following sections cover
+the keys needed to get going, the things that work differently from other CUA editors, and the keys for the commands
+that have no CUA key. The bindings are defined in \fCmecua.emf\fR.
+.SS "Survival Keys"
+.IP "\fCesc\fR"
+Cancels the current command, prompt, menu or search. This is the key to press when something unexpected happens.
+.IP "\fCC-z\fR, \fCC-y\fR"
+Undo and redo.
+.IP "\fCC-s\fR, \fCC-q\fR"
+Save the current file, and exit (asking about any unsaved files).
+.IP "\fCC-o\fR, \fCC-n\fR, \fCC-w\fR"
+Open a file, start a new file, and close the current one.
+.IP "\fCC-c\fR, \fCC-x\fR, \fCC-v\fR"
+Copy, cut and paste.
+.IP "\fCC-f\fR, \fCf3\fR"
+Find, and find the next match.
+.IP "\fCf10\fR, \fCAlt\fR+\fIletter\fR"
+Open the menu bar. Everything in this page can also be found in the menus.
+.IP "\fCf1\fR"
+Help.
+.IP "\fCA-x\fR"
+Run any command by name; \fCtab\fR completes the name. \fCC-d\fR and \fCA-c\fR do the same.
+.SS "What Works Differently"
+.BS
+\fBThe help pages give the default keys.\fR The \*(mS documentation describes the default bindings, which use
+\fCesc\fR, \fCC-x\fR, \fCC-c\fR and \fCC-h\fR as prefixes (e.g. \fCesc\ x\fR, \fCC-x\ C-f\fR).
+These are not available in the CUA emulation. Use the command name with \fCA-x\fR instead, or use \fCC-k\ k\fR (see
+.Ht describe-key 2 )
+and \fCC-k\ i\fR (see
+.Ht describe-bindings 2 )
+to find the CUA key.
+.BU
+\fBOnly the first key after a selection can replace it.\fR Typing a character or \fCreturn\fR replaces the
+selection, but only if it is the first key used after the text was selected (or after \fCC-a\fR, \fCC-c\fR,
+\fCC-l\fR or \fCC-u\fR). Moving the cursor clears the selection, but some keys leave it hilighted, e.g.
+cancelling the dialog opened by \fCC-o\fR; after that, typing inserts at the cursor and the hilighted text is kept.
+\fCdelete\fR, \fCbackspace\fR, cut and paste act on the selection whenever the cursor is within it.
+.BU
+\fBCut and copy need a selection.\fR They act on the hilighted region, made by holding \fCshift\fR while moving
+the cursor or by dragging the mouse, and the cursor must be within it. Without one they report an error.
+.BU
+\fBMany commands prompt on the message line\fR at the bottom of the window, not in a dialog. Type the answer and
+press \fCreturn\fR; \fCtab\fR completes file, buffer and command names, \fCup\fR and \fCdown\fR step through
+previous answers, \fCesc\fR cancels.
+.BU
+\fBSearching is incremental.\fR \fCC-f\fR searches as you type. Press \fCC-f\fR again for the next match and
+\fCC-r\fR for the previous one, then \fCreturn\fR (or any movement key) to stay at the match. \fCesc\fR cancels the
+search and returns the cursor to where the search started. After the search is over, \fCf3\fR and \fCS-f3\fR find
+the next and previous matches.
+.BU
+\fBReplace asks at each match.\fR \fCC-h\fR prompts for the search and replacement strings, then for each match
+press \fCy\fR (or \fCspace\fR) to replace, \fCn\fR to skip, \fC!\fR to replace all the rest, \fCu\fR to undo the last
+replacement, \fC?\fR for the full list, or \fCesc\fR to stop.
+.BU
+\fBFiles are buffers.\fR An open file is a buffer, and closing a window does not close its buffer. Use
+\fCC-PgDn\fR and \fCC-PgUp\fR (or \fCC-tab\fR and \fCS-C-tab\fR) to step through the buffers, \fCC-k\ b\fR to switch
+to a buffer by name and \fCC-k\ C-b\fR to list them. \fCC-w\fR closes the buffer.
+.BU
+\fBWindows are panes\fR within the \*(mS frame; see \fCC-k\fR below.
+.BU
+\fBNumeric arguments.\fR Many commands take a number, e.g. to repeat them. Press \fCA-0\fR, type the number and then
+the key, or hold \fCAlt\fR while typing the first digit. For example \fCA-0\ 8\ 0\ -\fR inserts 80 dashes.
+.BE 0
+.SS "Editing and Selection"
+.IP "\fCshift\fR+\fImovement\fR"
+Select text. \fCC-a\fR selects the whole buffer.
+.IP "\fCC-c\fR, \fCC-x\fR, \fCC-v\fR"
+Copy, cut and paste. \fCC-insert\fR, \fCS-delete\fR and \fCS-insert\fR do the same. \fCA-C-v\fR pastes a
+column (see
+.Ht yank-rectangle 2 ).
+.IP "\fCC-backspace\fR, \fCC-delete\fR"
+Delete the previous and next word.
+.IP "\fCinsert\fR"
+Toggle overwrite mode.
+.IP "\fCC-l\fR, \fCC-u\fR"
+Lower and upper case the selection; \fCA-l\fR and \fCA-u\fR change the word at the cursor.
+.IP "\fCA-j\fR"
+Fill (reformat) the current paragraph.
+.IP "\fCC-b\fR"
+Expand an abbreviation or template (also \fCC-k\ esc\fR).
+.IP "\fCC-space\fR"
+Set the mark. Commands that work on a region, such as those in the \fBFormat\fR menu, act between the mark and the
+cursor.
+.SS "Moving and Finding"
+.IP "\fCC-left\fR, \fCC-right\fR"
+Previous and next word.
+.IP "\fCC-up\fR, \fCC-down\fR"
+Scroll the window by one line.
+.IP "\fCC-home\fR, \fCC-end\fR"
+Start and end of the buffer.
+.IP "\fCC-g\fR"
+Go to a line number.
+.IP "\fCC-e\fR"
+Go to the matching bracket.
+.IP "\fCA-m\fR, \fCA-g\fR"
+Set and go to a bookmark; each prompts for a letter to name the bookmark.
+.IP "\fCC-f\fR, \fCC-r\fR"
+Incremental search forwards and backwards (\fCA-C-f\fR also searches backwards).
+.IP "\fCf3\fR, \fCS-f3\fR"
+Find the next and previous match.
+.IP "\fCC-h\fR"
+Find and replace.
+.IP "\fCf6\fR, \fCS-f6\fR"
+Search files (see
+.Ht grep 3 )
+and list the matching lines in the current buffer (see
+.Ht occur 3 ).
+.IP "\fCf12\fR"
+Go to the definition of the word at the cursor, using a tags file (see
+.Ht find-tag 2 ).
+.SS "Files"
+.IP "\fCC-n\fR, \fCC-o\fR"
+New and open.
+.IP "\fCC-s\fR, \fCA-C-s\fR"
+Save and save as.
+.IP "\fCC-w\fR, \fCC-f4\fR"
+Close the current buffer.
+.IP "\fCC-p\fR"
+Print.
+.IP "\fCf5\fR"
+Reload the file from disk.
+.IP "\fCf4\fR"
+Show the changes made since the file was last saved.
+.IP "\fCC-f10\fR"
+File browser.
+.IP "\fCC-q\fR, \fCA-f4\fR"
+Exit.
+.SS "Other Function Keys"
+.IP "\fCf1\fR, \fCC-f1\fR"
+Help, and help on the current buffer's mode (e.g. C).
+.IP "\fCS-f1\fR, \fCS-f10\fR, \fCmenu\fR"
+The context menu.
+.IP "\fCf2\fR"
+Fold or unfold the current block, in modes that support it.
+.IP "\fCf7\fR"
+Spell check the buffer.
+.IP "\fCf8\fR"
+Notes.
+.IP "\fCf10\fR"
+The menu bar.
+.IP "\fCS-f11\fR, \fCC-f11\fR"
+Show white space, and toggle the toolbar.
+.SS "The C-k Prefix"
+Commands with no CUA key are on two-key sequences starting with \fCC-k\fR, as in Visual Studio and VS Code: press
+\fCC-k\fR, release it, then press the second key.
+.IP "\fCC-k\ 2\fR, \fCC-k\ 3\fR"
+Split the window vertically (one above the other) and horizontally (side by side).
+.IP "\fCC-k\ 1\fR, \fCC-k\ 0\fR"
+Keep only the current window, and close the current window.
+.IP "\fCC-k\ o\fR, \fCC-k\ p\fR"
+Move to the next and previous window.
+.IP "\fCC-k\ b\fR, \fCC-k\ C-b\fR"
+Switch to a buffer by name, and list the buffers.
+.IP "\fCC-k\ f\fR"
+Insert a file at the cursor.
+.IP "\fCC-k\ g\fR"
+Search files (also \fCf6\fR).
+.IP "\fCC-k\ (\fR, \fCC-k\ )\fR, \fCC-k\ e\fR"
+Start recording a keyboard macro, stop recording, and play it back.
+.IP "\fCC-k\ C-c\fR, \fCC-k\ C-u\fR"
+Comment and uncomment the line or region, in modes that support it.
+.IP "\fCC-k\ h\fR"
+The help index.
+.IP "\fCC-k\ k\fR, \fCC-k\ i\fR"
+Describe what a key does, and list all the key bindings.
+.IP "\fCC-k\ a\fR, \fCC-k\ c\fR, \fCC-k\ C-h\fR"
+Find commands by part of their name, list all commands, and show the help page of a command.
+.IP "\fCC-k\ v\fR, \fCC-k\ d\fR, \fCC-k\ C-v\fR"
+List all variables, show a variable's value, and show the help page of a variable.
+.IP "\fCC-k\ w\fR"
+Describe the word at the cursor.
+.SS "NEdit"
+The NEdit emulation is the full CUA emulation with the following NEdit keys, the \fCC-k\fR prefix commands above
+are on \fCC-b\fR instead (e.g. \fCC-b\ 2\fR splits the window):
+.IP "\fCC-f\fR, \fCC-g\fR, \fCC-h\fR"
+Find (using the search dialog), find the next match, and find the selected text (or the word at the cursor).
+.IP "\fCC-r\fR, \fCC-l\fR, \fCC-d\fR"
+Replace, go to a line number, and go to the definition of the word at the cursor using a tags file.
+.IP "\fCC-u\fR, \fCC-delete\fR"
+Delete to the start and to the end of the line.
+.IP "\fCC-j\fR"
+Fill the paragraph.
+.IP "\fCA-k\fR, \fCC-k\fR"
+Start or stop recording a keyboard macro, and play it back.
+.IP "\fCA-i\fR, \fCA-x\fR"
+Insert a file, and run a shell command. \fCA-c\fR runs a \*(mS command by name.
+.IP "\fCC-up\fR, \fCC-down\fR"
+Previous and next paragraph.
+.IP "\fCC-i\fR, \fCC-1\fR, \fCC-2\fR, \fCC-6\fR, \fCC-^\fR, \fCC-9\fR, \fCC-0\fR, \fCC-/\fR, \fCA-C-i\fR"
+Incremental search, close the current window (the same as \fCC-b\ 0\fR, not \fCC-b\ 1\fR which closes all the
+others) and split it (as \fCC-b\ 2\fR), upper and lower case the selection, decrease and increase the indent, select
+all, and insert a control character. These keys cannot be typed in a terminal so are only bound in the GUI version.
+NEdit has no other \fCctrl\fR+\fIdigit\fR keys.
+.PP
+NEdit's \fCshift\fR+\fCctrl\fR keys cannot be told apart from the \fCctrl\fR keys so are not available, the CUA
+keys for these commands remain: \fCC-y\fR redo, \fCS-f3\fR find previous and \fCA-C-v\fR paste column. The
+bindings are defined in \fCmenedit.emf\fR.
+.SS "Using a Terminal"
+A terminal cannot send every key combination, so some keys need another route:
+.BS
+\fCAlt\fR keys arrive as \fCesc\fR followed by the key; \*(mS turns these back into \fCAlt\fR keys when they arrive
+together. Some terminals use \fCAlt\fR for their own menus, in which case use \fCf10\fR for the menu bar.
+.BU
+\fCC-tab\fR, \fCC-S-\fR\fIletter\fR, \fCC-\fR\fIdigit\fR and the font size keys cannot be typed; use \fCC-PgDn\fR
+and \fCC-PgUp\fR to change buffers.
+.BU
+Some terminals take keys such as \fCf10\fR, \fCf11\fR and \fCA-f4\fR for themselves; most let this be turned off
+in their preferences. The Linux console sends \fCshift\fR with \fCf1\fR to \fCf8\fR only, and no \fCctrl\fR or
+\fCAlt\fR function keys.
+.BU
+In a terminal, cut, copy and paste only use \*(mS's own clipboard. To copy between \*(mS and other programs use the
+terminal's own copy and paste (often \fCC-S-c\fR and \fCC-S-v\fR, or the mouse).
+.BE 0
+.SH "SEE ALSO"
+.na
+.Ht user-setup 3 ,
+.Ht describe-bindings 2 ,
+.Ht describe-key 2 ,
+.Ht execute-named-command 2 ,
+.Ht isearch-forward 2 ,
+.Ht query-replace-string 2 .
+.br
+.Hl Compatibility Compatibility 2
+.ad
+.FH

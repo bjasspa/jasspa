@@ -13,6 +13,11 @@
 TOPDIR=..
 include $(TOPDIR)/etc/makeinc
 
+# Use the locally built nroff tools when the documentation is built directly
+# from this directory. A caller-provided PATH remains available after them.
+NROFF_BINDIR=	../../nroff/bin/$(UNAME)
+export PATH := $(abspath $(NROFF_BINDIR)):$(PATH)
+
 #
 # Build components
 #
@@ -165,7 +170,9 @@ NAR2_000=	$(DOCDIR)m2nar000.2 $(DOCDIR)m2nar001.2	$(DOCDIR)m2nar002.2\
 		$(DOCDIR)m2nar003.2 $(DOCDIR)m2nar004.2 $(DOCDIR)m2nar005.2\
 		$(DOCDIR)m2nar006.2 $(DOCDIR)m2nar007.2 $(DOCDIR)m2nar008.2\
 		$(DOCDIR)m2nar009.2
-NAR2_010=	$(DOCDIR)m2nar010.2 $(DOCDIR)m2nar011.2 $(DOCDIR)m2nar012.2
+NAR2_010=	$(DOCDIR)m2nar010.2 $(DOCDIR)m2nar011.2 $(DOCDIR)m2nar012.2\
+		$(DOCDIR)m2nar013.2 $(DOCDIR)m2nar014.2\
+		$(DOCDIR)m2nar015.2
 #
 NAR2_ALL=	$(NAR2_000) $(NAR2_010)
 #
@@ -358,9 +365,10 @@ TYP9_070=	$(DOCDIR)m9typ070.9 $(DOCDIR)m9typ071.9 $(DOCDIR)m9typ072.9\
 		$(DOCDIR)m9typ073.9 $(DOCDIR)m9typ074.9 $(DOCDIR)m9typ075.9\
 		$(DOCDIR)m9typ076.9 $(DOCDIR)m9typ077.9 $(DOCDIR)m9typ078.9\
 		$(DOCDIR)m9typ079.9
+TYP9_080=	$(DOCDIR)m9typ080.9
 #
 TYP9_ALL=	$(TYP9_000) $(TYP9_010) $(TYP9_020) $(TYP9_030) $(TYP9_040) \
-		$(TYP9_050) $(TYP9_060) $(TYP9_070)
+		$(TYP9_050) $(TYP9_060) $(TYP9_070) $(TYP9_080)
 #
 TNIS	=	me.tni
 

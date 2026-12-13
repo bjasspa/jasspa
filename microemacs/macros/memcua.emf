@@ -1,0 +1,119 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    Minimal CUA (Windows style) emulation
+; Authors:     Steven Phillips
+;
+; Notes:
+;     Adds the CUA clipboard keys to the default ME bindings, along the lines
+;     of GNU Emacs cua-mode: shift+movement selects (msshift.emf), typing
+;     replaces the selection, C-v pastes, C-z undoes, and while a selection
+;     is hilighted C-x cuts and C-c copies, otherwise they are the normal
+;     prefixes. See mecua.emf for the full CUA emulation.
+;
+;     See osdmcua.emf for OSD main menu changes for this emulation.
+;
+execute-file "msshift"
+
+global-bind-key yank "C-v"
+global-bind-key undo "C-z"
+global-bind-key beginning-of-line "home"
+global-bind-key beginning-of-buffer "C-home"
+global-bind-key end-of-line "end"
+global-bind-key end-of-buffer "C-end"
+
+; ME reads a prefix key before looking up its binding, so to free C-x and C-c
+; the prefixes are moved to unlikely keys; all the "C-x ..." bindings are kept
+; as they are stored by prefix number. C-x & C-c are bound to kill-region &
+; copy-region so msshift-input handles them (it already holds a copy of the
+; region in the kill ring). &cbind cannot be used to find the prefix numbers
+; ("C-x" alone is an incomplete key) so these are set here
+2 global-bind-key prefix "C-x"
+4 global-bind-key prefix "C-c"
+
+0 define-macro mcua-keys-set
+  !if &not .on
+    set-variable .on 1
+    2 global-bind-key prefix "A-C-S-f11"
+    global-bind-key kill-region "C-x"
+    4 global-bind-key prefix "A-C-S-f12"
+    global-bind-key copy-region "C-c"
+  !endif
+!emacro
+
+0 define-macro mcua-keys-restore
+  !if .mcua-keys-set.on
+    set-variable .mcua-keys-set.on 0
+    2 global-bind-key prefix "C-x"
+    4 global-bind-key prefix "C-c"
+  !endif
+!emacro
+
+set-variable .mcua-keys-set.on 0
+
+; replace msshift.emf's versions. S-drop is only executed once the key after
+; the selection has been read, too late to stop C-x being read as a prefix, so
+; the keys are swapped as the selection starts. mouse.emf calls msshift for a
+; mouse selection; the input hook is mcua-input rather than msshift-input
+0 define-macro msshift-move
+  !if &equ .msshift.state 1
+    set-mark
+    set-variable .msshift.state 2
+    mcua-keys-set
+  !endif
+  set-variable #l1 &cbind &rep @cck "S-" ""
+  set-variable @cl @cl
+  !if @?
+    @# execute-named-command #l1
+  !else
+    execute-named-command #l1
+  !endif
+  set-variable @cc #l1
+!emacro
+
+0 define-macro msshift
+  !if &equ .state 2
+    copy-region
+    !if &not &seq $buffer-input "mcua-input"
+      set-variable .input $buffer-input
+      set-variable $buffer-input mcua-input
+    !endif
+    ; the buffer's exit hook restores the keys if the next key is not in this
+    ; buffer, e.g. a client-server request switches buffers
+    !if &not &seq $buffer-ehook "mcua-ehook"
+      set-variable .mcua-ehook.ehook $buffer-ehook
+      set-variable $buffer-ehook mcua-ehook
+    !endif
+    mcua-keys-set
+  !endif
+  set-variable .state -1
+!emacro
+
+0 define-macro mcua-ehook
+  mcua-keys-restore
+  set-variable $buffer-ehook .ehook
+  !iif &seq $buffer-input "mcua-input"  set-variable $buffer-input .msshift.input
+  !iif &not &seq .ehook ""  execute-named-command .ehook
+!emacro
+
+0 define-macro mcua-input
+  set-variable .status "0"
+  !if &seq @cck "redraw"
+    !abort
+  !elif &seq @cck "callback"
+    !abort
+  !elif &seq @cck "idle-pick"
+    !abort
+  !endif
+  mcua-keys-restore
+  !iif &seq $buffer-ehook "mcua-ehook"  set-variable $buffer-ehook .mcua-ehook.ehook
+  set-variable $buffer-input msshift-input
+  !force msshift-input
+  set-variable #l0 $status
+  set-variable .status .msshift-input.status
+  !return #l0
+!emacro

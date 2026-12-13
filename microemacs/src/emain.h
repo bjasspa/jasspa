@@ -564,6 +564,7 @@
  *************************************************************************/
 #if (defined _USG)
 #include <signal.h>                     /* Required for signal(2)        */
+#include <sys/select.h>                 /* Required for select(2) types  */
 #include <sys/stat.h>                   /* Required for stat(2) types    */
 #include <unistd.h>
 #endif

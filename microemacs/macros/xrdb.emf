@@ -1,30 +1,23 @@
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; -!- emf -!-
 ;
-;  Author        : Detlef Groth, University of Potsdam
-;  Created By    : Detlef Groth
-;  Created       : Mon Sep 16 17:09:35 2024
-;  Last Modified : <250927.0116>
+; Copyright (C) 2001-2024 JASSPA (www.jasspa.com)
 ;
-;  Description   : Load xrdb themes for X11 applications
-;                  directly as schemes into MicroEmacs
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
 ;
-;  Notes         : you can install editor themes from
-;                  https://github.com/mbadolato/iTerm2-Color-Schemes/tree/master/xrdb
-;                  To install schemes, download the files to
-;                  ~/.config/jasspa/themes or ~/.config/jasspa/themes
-;                  as filenames like theme-github-dark.sh
-;  History
+; Synopsis:    Load X11 xrdb themes directly into MicroEmacs
+; Authors:     Detlef Groth
 ;
-;  Copyright (c) 2024 Detlef Groth, University of Potsdam, Germany.
+; Notes: You can install editor themes from:  https://github.com/mbadolato/iTerm2-Color-Schemes/tree/master/xrdb
+;        To install schemes, download the files to ~/.config/jasspa/themes
+;        or ~/.config/jasspa/themes as filenames like theme-github-dark.sh
 ;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 ; Usage: xrdb-scheme ?scheme-name?
 ;        if no scheme name is given then a message line request with valid
 ;        theme names  is shown, you can use tab completion to select a theme
 ;        a command like `xrdb-scheme "github-light"` will load the
 ;        theme data from a file ~/.config/jasspa/USERNAME/themes/github-light.xrdb
-; the actual scheme parsing for a given filename
+;        the actual scheme parsing for a given filename
 
 0 define-macro xrdb-scheme-parse
   find-file @1
@@ -73,7 +66,6 @@
 
 ; return all valid theme names ino $user-path/themes folder
 0 define-macro xrdb-scheme-get-files
-  ;set-variable $debug 1
   set-variable .xrdb-scheme.themes "|"
   set-variable #l1  &cat $user-path "themes/.*.xrdb"
   set-variable $file-names #l1

@@ -314,20 +314,25 @@ endif
 ifeq "$(OPENSSLP)" ""
 ifeq "$(UNX_SHLL)" "1"
 ifneq (0,$(shell pkg-config --exists openssl 2>/dev/null; echo $$?))
-else ifeq (0,$(shell pkg-config --modversion openssl 2>/dev/null | grep -c "^3\."))
+else ifeq (0,$(shell pkg-config --modversion openssl 2>/dev/null | grep -cE "^[3-9][0-9]*\."))
 else
+## The runtime DLL name carries the OpenSSL soname (libssl-3-x64.dll,
+## libssl-4-x64.dll, msys-ssl-4.dll, ...) and MSYS2 moved to OpenSSL 4
+## in late 2026, so derive the suffix from the pkg-config version instead
+## of hardcoding "-3".
+OSSL_MAJVER := $(firstword $(subst ., ,$(shell pkg-config --modversion openssl 2>/dev/null)))
 ifeq "$(BDIST)" "msys2"
 OSSL_SYSFX = /usr
-OPENSSLV = -3
+OPENSSLV = -$(OSSL_MAJVER)
 else ifeq "$(BDIST)" "mingw32"
 OSSL_SYSFX = /mingw32
-OPENSSLV = -3$(OSSL_LIB)
+OPENSSLV = -$(OSSL_MAJVER)$(OSSL_LIB)
 else ifeq "$(BDIST)" "mingw64"
 OSSL_SYSFX = /mingw64
-OPENSSLV = -3$(OSSL_LIB)
+OPENSSLV = -$(OSSL_MAJVER)$(OSSL_LIB)
 else
 OSSL_SYSFX = /ucrt64
-OPENSSLV = -3$(OSSL_LIB)
+OPENSSLV = -$(OSSL_MAJVER)$(OSSL_LIB)
 endif
 OSSL_SYSPREFIX := $(shell pkg-config --variable=prefix openssl 2>/dev/null)
 ifneq "$(findstring $(OSSL_SYSFX),$(OSSL_SYSPREFIX))" ""
@@ -468,4 +473,6 @@ print-info:
 	@echo "CCDEFS=$(CCDEFS)"
 	@echo "BCOR_CDF=$(BCOR_CDF)"
 	@echo "OPENSSLP=$(OPENSSLP)"
+	@echo "OPENSSLV=$(OPENSSLV)"
+	@echo "OSSL_SYSPREFIX=$(OSSL_SYSPREFIX)"
 	@echo "LDLIBSB=$(LDLIBSB)"

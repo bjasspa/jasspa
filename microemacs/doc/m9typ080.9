@@ -1,0 +1,142 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 1999-2026 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.\"  Created By    : Detlef Groth
+.\"  Created       : Tue Dec 08 15:55:38 2026
+.\"
+.Id $Id: m9typ080.9,v 2.8 2026/12/08 15:55:38 groth Exp $
+.Im MicroEmacs filetype
+.so me.tni
+.TH d 9
+.XI d - "D programming language"
+.XI di - "D programming language"
+.SH SYNOPSIS
+d \- D programming language
+.SH FILES
+.na
+.B hkd.emf
+\- D programming language hook definition
+.br
+.B d.eaf
+\- D programming language abbreviation file
+.br
+.B d.etf
+\- D programming language template file
+.ad
+.SH EXTENSIONS
+.na
+\fB.d\fR \- D
+.ad
+.SH DESCRIPTION
+.IP "\fBGeneral Editing\fR"
+On creating a new file, a new header is automatically included into the file.
+.Ht time 2m
+is by default enabled, allowing the modification time-stamp to be maintained in
+the header.
+.IP "\fBHilighting\fR"
+The hilighting features differentiate D comments, Ddoc comments and declarations,
+keywords, primitive types, strings, constants and preprocessor-like declarations.
+Both
+\fC///\fR
+line comments and
+\fC/** ... */\fR
+block comments are recognized as Ddoc markup.
+.IP "\fBAuto Layout\fR"
+The command
+.Ht indent 2
+performs automatic layout of the text. Brace highlighting and empty-loop,
+\fCif\fR
+and
+\fCfor\fR
+body warnings are controlled by the D file hook setup options.
+.IP
+.Ht restyle-region 3
+and
+.Ht restyle-buffer 3
+are available to reformat selected sections of the buffer or the whole buffer,
+respectively.
+.IP
+Comments may be formatted using
+\fC\*eo\fR,
+which reformats the comments according to the current fill paragraph.
+.IP "\fBFolding and Information Hiding\fR"
+Generic folding is enabled within a D file. Folds occur around declarations and
+their opening braces and at closing braces at the beginning of a line.
+.Ht collapse-all 3
+(un)folds all regions in the file,
+.Ht collapse-current 3
+(un)folds the current region.
+.IP "\fBNavigation via Item List\fR"
+The D mode provides an outline of functions, classes, interfaces, structs,
+unions, enums, templates, aliases and constructors or destructors using
+.Ht item-list 3 .
+.IP "\fBAbbreviations\fR"
+The installation comes with a default abbreviation file for D editing. Short
+abbreviations such as
+\fBif\fR,
+\fBfo\fR
+(for),
+\fBfe\fR
+(foreach),
+\fBcl\fR
+(class), or
+\fBma\fR
+(main) may be typed and expanded using the key-binding for
+.Ht expand-abbrev-handle 3 .
+The abbreviation list may be used interactively in the GUI version of \*(mS
+using
+.Ht abbrev-list 3 .
+.IP "\fBWorking Environment\fR"
+.Ht file-lint 3 ,
+.Ht file-exec 3
+and
+.Ht file-format 3
+may be invoked where the corresponding D tools are installed. The default
+commands use
+\fCdmd\fR
+for linting and execution, and
+\fBdfmt\fR
+for formatting.
+.IP "\fBShort Cuts\fR"
+The short cut keys used within the buffer are:
+.IP
+\fB\*cc \*cc\fR \- Comment out the current line.
+.br
+\fB\*cc \*cd\fR \- Uncomment the current line.
+.br
+\fB\*cc \*ce\fR \- Comment to the end of the line with stars (*).
+.br
+\fB\*eq\fR \- Format a comment.
+.br
+\fB\*eo\fR \- Format a comment.
+.br
+\fBf2\fR \- (Un)fold the current region.
+.br
+\fB\*cf2\fR \- (Un)fold all regions.
+.br
+\fBf6\fR \- List items.
+.br
+\fB\*ef6\fR \- Close item list,
+.SH NOTES
+The hilighting or additional item list matches may be extended using a file
+\fBmyd.emf\fR.
+.SH "SEE ALSO"
+.na
+.Ht abbrev-list 3 ,
+.Ht collapse-all 3 ,
+.Ht collapse-current 3 ,
+.Ht expand-abbrev-handle 3 ,
+.Ht file-exec 3 ,
+.Ht file-format 3 ,
+.Ht file-lint 3 ,
+.Ht item-list 3 ,
+.Ht restyle-buffer 3 ,
+.Ht restyle-region 3 ,
+.Ht time 2m .
+.sp 1
+.Hl "Supported File Types" FileTypes -
+.ad
+.FH

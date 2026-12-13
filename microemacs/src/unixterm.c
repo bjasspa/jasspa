@@ -3851,6 +3851,27 @@ TCAPstart(void)
                 translateKeyAdd(&TTtransKey,charListToShorts(sl,tcapSpecKeyDefs[ii]),
                                 TTtransKey.time,sl,ME_SPECIAL|ii);
         }
+#ifdef _USE_NCURSES
+        /* xterm (and Debian console) convention: each block of 12 caps above kf12 is F1-F12 with
+         * another modifier set, terminfo has no names beyond kf63 */
+        if(tcapSpecKeyStrs[SKEY_f12] != NULL)
+        {
+            static const meUByte fkeys[12] = {
+                SKEY_f1, SKEY_f2, SKEY_f3, SKEY_f4,  SKEY_f5,  SKEY_f6,
+                SKEY_f7, SKEY_f8, SKEY_f9, SKEY_f10, SKEY_f11, SKEY_f12 };
+            static const meKey fmods[5] = {
+                ME_SHIFT, ME_CONTROL, ME_CONTROL|ME_SHIFT, ME_ALT, ME_ALT|ME_SHIFT };
+            char cap[8];
+
+            for(ii=13 ; ii<=63 ; ii++)
+            {
+                sprintf(cap,"kf%d",ii);
+                if(((ss=meTCAPgetstr(cap,&p)) != NULL) && (ss != (char *)-1) && (ss[0] != '\0'))
+                    translateKeyAdd(&TTtransKey,charListToShorts(sl,(meUByte *) ss),TTtransKey.time,sl,
+                                    fmods[(ii-13)/12]|ME_SPECIAL|fkeys[(ii-1)%12]);
+            }
+        }
+#endif
         ii = 0;
         while(tcapSpecSKeyIdxs[ii])
         {

@@ -1,0 +1,85 @@
+; -!- emf -!-
+;
+; Headless tests of the GNU Emacs emulation's macros, run by emacs.py: mec -p "@./emacs"
+;
+define-macro chk
+  ; @1 label, @2 expected, @3 actual
+  !if &seq @2 @3
+    -2 ml-write &spr "PASS emacs: %s" @1
+  !else
+    -2 ml-write &spr "FAIL emacs: %s: expected [%s] got [%s]" @1 @2 @3
+  !endif
+!emacro
+define-macro setbuf
+  beginning-of-buffer
+  set-mark
+  end-of-buffer
+  -1 kill-region
+  insert-string @1
+  beginning-of-buffer
+!emacro
+define-macro start-up
+  execute-file "autoload"
+  !force execute-file "meemacs"
+  chk "meemacs.emf loads" "1" $status
+  find-buffer "*test*"
+  setbuf "abc,def,ghi"
+  zap-to-char ","
+  chk "zap-to-char" "def,ghi" @wl
+  setbuf "abc,def,ghi"
+  2 zap-to-char ","
+  chk "2 zap-to-char" "ghi" @wl
+  setbuf "abc"
+  !force zap-to-char ","
+  chk "zap-to-char not found fails" "0" $status
+  chk "zap-to-char not found unchanged" "abc" @wl
+  setbuf "one two three"
+  forward-char
+  transpose-words
+  chk "transpose-words in a word" "two one three" @wl
+  chk "transpose-words cursor" "7" $window-col
+  setbuf "one two three"
+  4 forward-char
+  transpose-words
+  chk "transpose-words between" "two one three" @wl
+  setbuf "one two"
+  end-of-line
+  !force transpose-words
+  chk "transpose-words at end fails" "0" $status
+  chk "transpose-words at end unchanged" "one two" @wl
+  setbuf "    indented"
+  end-of-line
+  back-to-indentation
+  chk "back-to-indentation" "4" $window-col
+  setbuf "a     b"
+  3 forward-char
+  just-one-space
+  chk "just-one-space" "a b" @wl
+  setbuf "First one. Second (two). Third!"
+  forward-sentence
+  chk "forward-sentence" "10" $window-col
+  forward-sentence
+  chk "forward-sentence closing bracket" "24" $window-col
+  backward-sentence
+  chk "backward-sentence" "11" $window-col
+  backward-sentence
+  chk "backward-sentence to start" "0" $window-col
+  setbuf "First one. Second two."
+  kill-sentence
+  chk "kill-sentence" " Second two." @wl
+  setbuf "  (a (b) c) rest"
+  kill-sexp
+  chk "kill-sexp" " rest" @wl
+  setbuf "word rest"
+  kill-sexp
+  chk "kill-sexp word" " rest" @wl
+  chk "esc z" "zap-to-char" &cbind "esc z"
+  chk "esc C-k" "kill-sexp" &cbind "esc C-k"
+  chk "esc c" "capitalize-word" &cbind "esc c"
+  chk "C-x s" "save-some-buffers" &cbind "C-x s"
+  chk "C-x n" "emacs-prefix-C-x-n" &cbind "C-x n"
+  chk "C-h i" "info" &cbind "C-h i"
+  chk "C-h v" "describe-variable" &cbind "C-h v"
+  chk "f4" "kmacro-end-or-call-macro" &cbind "f4"
+  4 exit-emacs 0
+!emacro

@@ -18,7 +18,7 @@ include $(TOPDIR)/etc/makeinc
 ZIPOBJS	=	ls_dede.zip	ls_elgr.zip	ls_engb.zip	\
 		ls_enus.zip	ls_eses.zip	ls_fifi.zip	\
 		ls_frfr.zip	ls_itit.zip	ls_plpl.zip	\
-		ls_ptpt.zip	ls_ruru.zip
+		ls_ptpt.zip	ls_ruru.zip	ls_svse.zip
 TAROBJS	=	$(ZIPOBJS:.zip=.tar.gz)
 #
 # Text files.
@@ -45,6 +45,7 @@ LSITIT	=	lsritit.emf	lsmitit.edf	LICENSE_itit.txt	README_itit.txt
 LSPLPL	=	lsrplpl.emf	lsmplpl.edf	LICENSE_plpl.txt	README_plpl.txt
 LSPTPT	=	lsrptpt.emf	lsmptpt.edf	LICENSE_ptpt.txt	README_ptpt.txt
 LSRURU	=	lsrruru.emf	lsmruru.edf	README_ruru.txt
+LSSVSE	=	lsrsvse.emf	lsmsvse.edf	LICENSE_svse.txt	README_svse.txt
 
 all:	$(TAROBJS) $(ZIPOBJS)
 
@@ -113,6 +114,12 @@ ls_ruru.zip:	$(LSRURU)
 	$(ZIP) $@ $(LSRURU)
 ls_ruru.tar.gz:	$(LSRURU)
 	$(TAR) cf - $(LSRURU) | $(GZIP) -c > $@
+
+# Swedish
+ls_svse.zip:	$(LSSVSE)
+	$(ZIP) $@ $(LSSVSE)
+ls_svse.tar.gz:	$(LSSVSE)
+	$(TAR) cf - $(LSSVSE) | $(GZIP) -c > $@
 
 #
 # Build Release

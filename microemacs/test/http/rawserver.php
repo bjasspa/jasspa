@@ -20,7 +20,10 @@
 //   /echo        the request, header and body, exactly as received
 //   /longrel?len= a redirect to a relative Location of len x's (2040)
 //   /bytes?n=    n bytes (5000) of every value, chunked in chunk byte pieces (1000) written delay ms apart (0)
-//   /setcookie?c= a Set-Cookie header for each |-separated value of c, the body is the Cookie header received
+//   /setcookie[/...]?c=&to= a Set-Cookie header for each |-separated value of c, a 302 to the URL to if given, the body is
+//                the Cookie header received as received: [cookies]
+//   /redirto?to= a 302 redirect to the URL to
+//   /headers     awkward header lines for the :http-* buffer variables: case, padding, repeats, folding, bytes
 // Each request is logged to stdout.
 
 $port = (int) ($argv[1] ?? 8080);
@@ -71,7 +74,10 @@ function respond($s,$target,$nreq,$blen,$req)
     parse_str($u['query'] ?? '',$q);
     $n = max(0,(int) ($q['n'] ?? 20));
     $ka = "Keep-Alive: timeout=5, max=100\r\n";
-    switch($u['path'] ?? '/')
+    $path = $u['path'] ?? '/';
+    if(strncmp($path,'/setcookie/',11) == 0)
+        $path = '/setcookie';
+    switch($path)
     {
     case '/':
     case '/drop':
@@ -144,7 +150,27 @@ function respond($s,$target,$nreq,$blen,$req)
         foreach(explode('|',$q['c'] ?? '') as $c)
             if($c !== '')
                 $h .= "Set-Cookie: $c\r\n";
-        $b = "received: ".(preg_match('/^cookie:\s*(.*)$/mi',$req,$m) ? trim($m[1]):'(none)')."\n";
+        $b = "received: [".(preg_match('/^cookie:\s*(.*)$/mi',$req,$m) ? trim($m[1]):'')."]\n";
+        if(isset($q['to']))
+            put($s,head('302 Found',$h."Location: ".$q['to']."\r\nContent-Length: ".strlen($b)."\r\n$ka").$b);
+        else
+            put($s,head('200 OK',$h."Content-Length: ".strlen($b)."\r\n$ka").$b);
+        return true;
+    case '/redirto':
+        $b = "redirecting\n";
+        put($s,head('302 Found',"Location: ".($q['to'] ?? '/')."\r\nX-Redirect: yes\r\nContent-Length: ".strlen($b)."\r\n$ka").$b);
+        return true;
+    case '/headers':
+        $b = "headers ok\n";
+        $h = "X-Mixed-CASE:   padded value \t\r\n".
+             "X-Multi: one\r\nX-Multi: two\r\n".
+             "X-Folded: first\r\n \t second part\r\n".
+             "Set-Cookie: a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT\r\nSet-Cookie: b=2\r\n".
+             "X-Empty:\r\n".
+             "X-Latin: caf\xe9\r\nX-Utf8: caf\xc3\xa9\r\n".
+             "Bad Header: ignored\r\n".
+             "X-Ctl: a\x01b\r\n".
+             "Status: 999 bogus\r\n";
         put($s,head('200 OK',$h."Content-Length: ".strlen($b)."\r\n$ka").$b);
         return true;
     case '/bytes':

@@ -60,6 +60,7 @@ extern int  TTaddColor(meColor index, meUByte r, meUByte g, meUByte b);
 extern void TTsetBgcol(void);
 extern void TTcharsetChanged(void);
 extern int  meMain(int argc, char *argv[]);
+extern int  meNativeSignalForward(int sig);
 extern void meFrameSetWindowTitle(meFrame *frame, meUByte *title);
 extern void meFrameSetWindowSize(meFrame *frame);
 extern void meFrameRepositionWindow(meFrame *frame, int resize);

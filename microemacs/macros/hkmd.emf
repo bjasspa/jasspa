@@ -28,11 +28,11 @@ define-macro fhook-md
 set-variable .fhook-md.setup &reg "/history/fhook/md" "bfghijnopsx"
 set-variable .fhook-md.setup-mask "abefghijkmnopstuwx"
 set-variable .fhook-md.comment "|<!---|-->|-|  -- | --||"
-set-variable .fhook-md.command-flag  "|thbo|bo|th|th|"
-set-variable .fhook-md.command-name  "|md-fill-paragraph|md-fill-paragraph|md-fill-paragraph|md-fill-paragraph|"
-set-variable .fhook-md.command-nbind "|||999999|-999999|"
-set-variable .fhook-md.command-kbind "|esc q|esc o|||"
-set-variable .fhook-md.command-desc  "|\HFill Paragraph||Fill \HAll Paragraphs|All Paragraphs to Li\Hnes|"
+set-variable .fhook-md.command-flag  "|thbo|thbo|bo|th|th|"
+set-variable .fhook-md.command-name  "|md-view|md-fill-paragraph|md-fill-paragraph|md-fill-paragraph|md-fill-paragraph|"
+set-variable .fhook-md.command-nbind "||||999999|-999999|"
+set-variable .fhook-md.command-kbind "|C-c C-h|esc q|esc o|||"
+set-variable .fhook-md.command-desc  "|\HView in MicroEmacs|\HFill Paragraph||Fill \HAll Paragraphs|All Paragraphs to Li\Hnes|"
 
 ; setup item-list
 set-variable .fhook-md.item-list-s1 "^# \\(\\w\.+\\)"
@@ -141,8 +141,9 @@ set-variable .fhook-md.item-list-r3 "H2 \CCb\\1\CCA"
   hilight   .hilight.mdU 0x80 ")" .hilight.md          .scheme.hide
 
   ; Code blocks
-  hilight .hilight.md 1 "`[^`]+`"         .scheme.code
-  hilight .hilight.md 1 "`` `[^`]+` ``"   .scheme.code  ; backticks in backticks
+  hilight .hilight.md 1 "`[^`]+`"           .scheme.code
+  hilight .hilight.md 1 "``[^`]+`[^`]+``" .scheme.code  ; backticks in backticks...
+  hilight .hilight.md 1 "``[^`]+`[^`]+`[^`]+``"  .scheme.code
   hilight .hilight.md 0x220 "```"
   hilight .hilight.md 0x0a0 "```.*"   .hilight.mdC .scheme.hide
 

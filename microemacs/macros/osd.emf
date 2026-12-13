@@ -41,7 +41,7 @@ define-macro-file osdhelp osd-help
   !endif
   set-variable #l0 &ind &spr ".%s.setup" $buffer-fhook
   !if &sin "p" #l0
-    osd 9 10 "" "\HMajor Mode Help      esc h" f major-mode-help
+    osd 9 10 "" &cat "\HMajor Mode Help      " .mmhelp-key f major-mode-help
   !else
     osd 9 10 "" "No Major Mode Help"
   !endif
@@ -339,7 +339,7 @@ osd 3 20  ""  "Reverse Inc \HSearch   C-r"       f isearch-backward
 osd 3 30  "-"
 osd 3 40  ""  "\HFind..."                        1 osd-search
 osd 3 50  ""  "Find \HNext            C-x h"     f hunt-forward
-osd 3 60  ""  "Find \HPrevious        C-x C-h"   f hunt-backward
+osd 3 60  ""  "Find \HPrevious"                  f hunt-backward
 osd 3 70  ""  "\HReplace...           esc C-r"   2 osd-search
 osd 3 75  ""  "\HHilight Search..."              3 osd-search
 osd 3 80  "-"
@@ -363,7 +363,7 @@ osd 4 30  ""  "\HRemove Single Narrow"           2 narrow-buffer
 osd 4 40  ""  "Remove \HAll Narrows"             1 narrow-buffer
 osd 4 50  "-"
 osd 4 60  ""  "Buffer \HInfo           C-x ="    f buffer-info
-osd 4 70  ""  "Word \HCount            esc C-c"  f count-words
+osd 4 70  ""  "Word \HCount            C-c ="    f count-words
 osd 4 80  ""  "\HOccurrences           S-f6"     f occur
 osd 4 90  "-"
 osd 4 100 "M" "\HBuffer                C-x b"   16 osd-1-buffer
@@ -392,7 +392,7 @@ osd 5 110 ""  "C\Hhange Encoding..."               f change-buffer-encoding
 osd 5 120 ""  "\HTabs to Spaces"                   f tabs-to-spaces
 osd 5 130 ""  "\HClean Buffer"                     f clean
 osd 5 140 "-"
-osd 5 150 ""  "Capitali\Hze Word          esc c"   f capitalize-word
+osd 5 150 ""  "Capitali\Hze Word"                  f capitalize-word
 osd 5 160 ""  "\HLower Case Word          esc l"   f lower-case-word
 osd 5 170 ""  "\HUpper Case Word          esc u"   f upper-case-word
 osd 5 180 ""  "L\Hower Case Region        C-x C-l" f lower-case-region
@@ -472,25 +472,25 @@ osd 8 120 ""  "\HNext Window         C-x o"       f next-window
 ; MENU #9 - HELP sub-window
 ;
 osd 9 0   "b"
-osd 9 20  ""  "General \HHelp         esc ?"      f osd-help
+osd 9 20  ""  "General \HHelp         esc ?"   f osd-help
 osd 9 30  "-"
-osd 9 40  ""  "List \HBindings        C-h b"      f describe-bindings
-osd 9 50  ""  "List Bu\Hffers         C-x C-b"    f list-buffers
-osd 9 60  ""  "List \HCommands        C-h c"      f list-commands
-osd 9 70  ""  "List \HRegistry"                   f list-registry
-osd 9 80  ""  "List \HVariables       C-h v"      f list-variables
-osd 9 90  ""  "Command Apropo\Hs...   C-h a"      f command-apropos
+osd 9 40  ""  "List \HBindings        C-h b"   f describe-bindings
+osd 9 50  ""  "List Bu\Hffers         C-x C-b" f list-buffers
+osd 9 60  ""  "List \HCommands        C-h c"   f list-commands
+osd 9 70  ""  "List \HRegistry"                f list-registry
+osd 9 80  ""  "List \HVariables       C-h v"   f list-variables
+osd 9 90  ""  "Command Apropo\Hs...   C-h a"   f command-apropos
 osd 9 100 "-"
-osd 9 110 ""  "Describe \HKey...      C-h k"      f describe-key
-osd 9 120 ""  "Describe Var\Hiable... C-h d"      f describe-variable
-osd 9 130 ""  "Describe \HWord...     C-h w"      f describe-word
-osd 9 140 ""  "Help on C\Hommand...   C-h C-c"    f help-command
-osd 9 150 ""  "Help on Variab\Hle...  C-h C-v"    f help-variable
+osd 9 110 ""  "Describe \HKey...      C-h k"   f describe-key
+osd 9 120 ""  "Describe Var\Hiable... C-h d"   f describe-variable
+osd 9 130 ""  "Describe \HWord...     C-h w"   f describe-word
+osd 9 140 ""  "Help on C\Hommand...   C-h C-c" f help-command
+osd 9 150 ""  "Help on Variab\Hle...  C-h C-v" f help-variable
 osd 9 160 "-"
-osd 9 170 "M" "\HGames"                          21
-osd 9 180 "i" "\HProduct Support"                 f "help-item \"Contact\""
-osd 9 190 ""  "Check for \HUpdates"               f check-for-updates
-osd 9 200 ""  "\HAbout MicroEmacs"                f about
+osd 9 170 "M" "\HGames"             21
+osd 9 180 "i" "\HProduct Support"    f "help-item \"Contact\""
+osd 9 190 ""  "Check for \HUpdates"  f check-for-updates
+osd 9 200 ""  "\HAbout MicroEmacs"   f about
 ;
 ; MENU #11 (12 & 17) - File type Quick-open file
 ; MENU #14 (15 & 17) - Buffer (by type)
@@ -676,6 +676,8 @@ osd 21 130  ""  "T\Hyping"     f Typing
   !endif
 !emacro
 
+; the key shown for Major Mode Help, an emulation may change it
+set-variable .osd-main.mmhelp-key "esc h"
 ; execute any emulation osd file, e.g. Emacs, Vi etc
 !iif &exi %emulate  !force execute-file &cat "osd" %emulate
 ; load in user extensions if found

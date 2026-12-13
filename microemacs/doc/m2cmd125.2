@@ -46,7 +46,9 @@ should be made to the ignore dictionary of the spelling code page (see
 Otherwise word additions are made the last added dictionary and deletions are made to all main dictionaries.
 .IP \fB0x010\fR
 When set flags that the given word is erroneous, used solely by word additions
-to create auto-corrections.
+to create auto-corrections. With an empty correction the word is erroneous with
+no auto-correction (a \fBhunspell\fR \fIFORBIDDENWORD\fR), it is reported with
+the status flag \fBE\fR rather than \fBA\fR.
 .IP \fB0x020\fR
 Returns a '\fI|\fR' separated guess list for the given word in \fB$result\fR.
 .IP \fB0x040\fR
@@ -92,6 +94,15 @@ Not a word. The current word found contains no alphabetic characters so is not
 deemed to be a word, e.g. 3.141593. 
 .IP \fBO\fR
 Okay. The word was found and is not an erroneous word.
+.PP
+In a Unicode build a word is converted to the form the dictionaries hold before
+it is  checked:  the  apostrophes  U+2018,  U+2019,  U+02BC, U+2032 and U+FF07
+become '\fC'\fR', the hyphens U+2010 and U+2011 become  '\fC-\fR', a soft hyphen
+(U+00AD) is dropped and decomposed letters are composed (NFC). In the buffer
+they continue a word as their mapped char does. Guesses, derivatives and
+auto-replace corrections are returned in the forms of the given word (its
+apostrophe, hyphen and decomposed letters), and an added word is stored in the
+dictionaries' form, so both forms match it.
 .SH "SEE ALSO"
 .na
 .Ht add-dictionary 2 ,

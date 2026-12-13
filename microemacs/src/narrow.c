@@ -51,6 +51,10 @@ meBufferCreateNarrow(meBuffer *bp, meLine *slp, meLine *elp, meInt sln, meInt el
     meNarrow *nrrw, *cn, *pn;
     meInt nln;
     
+#if MEOPT_UNDO
+    if((bp->undoHead != NULL) && (bp != frameCur->windowCur->buffer))
+        return NULL;
+#endif
     pn = NULL;
     cn = bp->narrow;
     if((name & meANCHOR_NARROW) == 0)
@@ -131,7 +135,8 @@ meBufferCreateNarrow(meBuffer *bp, meLine *slp, meLine *elp, meInt sln, meInt el
     bp->lineCount -= nln;
     meModeSet(bp->mode,MDNARROW);
 #if MEOPT_UNDO
-    meUndoAddNarrow(sln,name,markupCmd,nrrw->slp);
+    if(bp->undoHead != NULL)
+        meUndoAddNarrow(sln,name,markupCmd,nrrw->slp);
 #endif
     meFrameLoopBegin();
     for (wp=loopFrame->windowList; wp!=NULL; wp=wp->next)
@@ -289,8 +294,14 @@ meBufferRemoveNarrow(meBuffer *bp, register meNarrow *nrrw, meUByte *firstLine, 
     meNarrow *nn;
     meLine *lp;
     
+#if MEOPT_UNDO
+    if((bp->undoHead != NULL) && (bp != frameCur->windowCur->buffer))
+        /* meUndoAddUnnarrow requires this to be the current buffer, better to fail than corrupt the undo stack */
+        return;
+#endif
     meBufferExpandNarrow(bp,nrrw,firstLine,undoCall);
 #if MEOPT_UNDO
+    if(bp->undoHead != NULL)
     {
         meScheme scheme;
         if(nrrw->scheme)
@@ -353,9 +364,10 @@ meBufferRemoveNarrow(meBuffer *bp, register meNarrow *nrrw, meUByte *firstLine, 
             }
         }
     }
-    if(!undoCall && ((nrrw->name & meNARROW_TYPE_MASK) != meNARROW_TYPE_OUT))
+    if(!undoCall && (((nrrw->name & meNARROW_TYPE_MASK) == meNARROW_TYPE_TO_TOP) ||
+                     ((nrrw->name & meNARROW_TYPE_MASK) == meNARROW_TYPE_TO_BOTTOM)))
     {
-        nn = frameCur->windowCur->buffer->narrow;
+        nn = bp->narrow;
         while(nn != NULL)
         {
             if((nn->name & meNARROW_NUMBER_MASK) == (nrrw->name & meNARROW_NUMBER_MASK))
@@ -372,16 +384,15 @@ meBufferRemoveNarrow(meBuffer *bp, register meNarrow *nrrw, meUByte *firstLine, 
 static meNarrow *
 meLineGetNarrow(meBuffer *bp, meLine *lp)
 {
-    meBuffer *cbp=frameCur->windowCur->buffer;
     meNarrow *nrrw;
     meAnchor *aa;
     
-    nrrw = cbp->narrow;
+    nrrw = bp->narrow;
     while(nrrw != NULL)
     {
         if(!nrrw->expanded)
         {
-            aa = cbp->anchorList;
+            aa = bp->anchorList;
             while(aa != NULL)
             {
                 if((nrrw->name == aa->name) && (aa->line == lp))

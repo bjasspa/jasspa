@@ -741,6 +741,7 @@ typedef struct meNarrow {
 #define meNARROW_TYPE_OUT       0x00100000
 #define meNARROW_TYPE_TO_BOTTOM 0x00200000
 #define meNARROW_TYPE_TO_TOP    0x00300000
+#define meNARROW_TYPE_ALT       0x00400000          /* ipipe alternate screen, must be the greatest so it sorts first */
 #define meNARROW_TYPE_MASK      0x00f00000
 #define meNARROW_NUMBER_MASK    0x000fffff
 #define meNarrowNameGetMarkupArg(name) (((name) & meNARROW_TYPE_MASK) >> 20)
@@ -872,6 +873,9 @@ typedef struct  meBuffer {
 #define meFILEKEEP_EOL   0x02
 #define meFILEKEEP_NOEOL 0x04
 #define meFILEKEEP_RAW   0x08
+#define meFILEKEEP_HTTPHDR 0x10                 /* the load sets the :http-* variables, cleared as it starts */
+#define meFILEKEEP_COOKIESEND 0x20              /* the load sends the jar's cookies, likewise */
+#define meFILEKEEP_COOKIEUPDT 0x40              /* the load stores Set-Cookie in the jar, likewise */
 
 
 #define BIFBLOW    0x01                         /* Buffer is to be blown away (bclear)  */
@@ -1292,14 +1296,15 @@ typedef struct meFrame
 #define meBUFFER_IPIPE_WRAP   0x08
 #define meBUFFER_IPIPE_UTF8   0x10
 #define meBUFFER_IPIPE_COLOR  0x20
-#define meBUFFER_IPIPE_URL    0x40              /* created by ipipe-find-file, the stages follow */
-#define meBUFFER_IPIPE_CONN   0x100             /* connected, TCP and TLS */
-#define meBUFFER_IPIPE_SENT   0x200             /* request sent */
-#define meBUFFER_IPIPE_HEAD   0x400             /* response header read, HTTP status known */
-#define meBUFFER_IPIPE_BODY   0x800             /* first body byte read */
-#define meBUFFER_IPIPE_DONE   0x1000            /* complete */
-#define meBUFFER_IPIPE_FAIL   0x2000            /* failed */
-#define meBUFFER_IPIPE_STAGES 0x3f00
+#define meBUFFER_IPIPE_KEYPAD 0x40              /* the child selected application cursor keys (\E[?1h) */
+#define meBUFFER_IPIPE_URL    0x100             /* created by ipipe-find-file, the stages follow */
+#define meBUFFER_IPIPE_CONN   0x200             /* connected, TCP and TLS */
+#define meBUFFER_IPIPE_SENT   0x400             /* request sent */
+#define meBUFFER_IPIPE_HEAD   0x800             /* response header read, HTTP status known */
+#define meBUFFER_IPIPE_BODY   0x1000            /* first body byte read */
+#define meBUFFER_IPIPE_DONE   0x2000            /* complete */
+#define meBUFFER_IPIPE_FAIL   0x4000            /* failed */
+#define meBUFFER_IPIPE_STAGES 0x7e00
 
 /* The following is structure required for unix ipipes */
 
@@ -1370,6 +1375,14 @@ typedef struct meIPipe {
     meShort            strRow;
     meShort            strCol;
     meShort            curRow;
+    meShort            scrTop;    /* scrolling region (DECSTBM) rows, both 0 when it is the whole screen */
+    meShort            scrBot;
+    meShort            altRow;    /* main screen cursor row, column & lines below it, saved on entering the alternate screen */
+    meShort            altCol;
+    meShort            altBelow;
+    meUByte           *tabs;      /* tab stop bitmap, NULL for a stop every 8 columns */
+    meUInt             lastCh;    /* last graphic char written, repeated by REP (\E[%db) */
+    meUByte            charset;   /* DEC graphics in G0 (0x01), in G1 (0x02), G1 shifted in by SO (0x04) */
     meShort            flag;
     meUByte            ansiCc;    /* last emitted \CCX byte; 0 = none emitted */
     meUByte            ansiFg;    /* current fg colour, see meIPIPE_COL_* */
@@ -1619,7 +1632,10 @@ struct s_DragAndDrop
 #define meSOCKOPT_IGN_CRT_ERR   0x0100
 #define meSOCKOPT_REDIR_HALT    0x0200
 #define meSOCKOPT_ASYNC         0x0400          /* an ipipe-find-file load, messages only go to the console */
+#define meSOCKOPT_HDRVARS       0x0800          /* keep the response header in hdrBuf for the :http-* variables */
 #define meSOCKOPT_CLOSE         0x1000
+#define meSOCKOPT_COOKIE_SEND   0x2000          /* send the matching cookies in the /cookies registry jar */
+#define meSOCKOPT_COOKIE_UPDT   0x4000          /* store each Set-Cookie in the jar */
 
 #define meSOCKFLG_USE_SSL       0x0001
 #define meSOCKFLG_EXPLICIT_SSL  0x0002
@@ -1668,11 +1684,6 @@ typedef struct meSockHttpReq meSockHttpReq;
 #define ftpPOS_INTERMED  3
 
 typedef void (*meSockLogger)(meUByte type,meUByte *txt,void *data);
-
-typedef struct meCookie {
-    meUByte *value;
-    meInt buffLen;
-} meCookie;
 
 #endif
 
@@ -1756,6 +1767,11 @@ typedef struct meIo {
 
     meUShort   urlOpts;                 /* Option flags such as logging etc */
     meConnect *conn;
+    meUByte   *hdrBuf;                  /* with meSOCKOPT_HDRVARS the last response header, lowercase name\0value\0 pairs */
+    meInt      hdrLen;
+    meInt      hdrSize;
+    meInt      hdrStatus;
+    meUByte    hdrDone;                 /* the header in hdrBuf is complete */
     meUByte   *memBuf;                  /* a write to memory, memLen bytes of memSize, see ffWriteBufferMemory */
     meInt      memLen;
     meInt      memSize;

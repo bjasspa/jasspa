@@ -1,0 +1,179 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 2026 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.Id $Id: m2nar014.2,v 1.1 2026/12/04 00:00:00 jon Exp $
+.Im MicroEmacs
+.so me.tni
+.TH emacsEmulation 2
+.XI emacsEmulation - "GNU Emacs Emulation"
+.SH "GNU EMACS EMULATION"
+The default \*(mS key bindings are already close to those of GNU Emacs. The GNU Emacs emulation changes the keys where
+\*(mS differs, in particular where an Emacs key would do something unexpected in \*(mS. It is set with the
+\fBEmulation\fR option of
+.Ht user-setup 3
+and takes effect when \*(mS is restarted. The bindings are defined in \fCmeemacs.emf\fR.
+.SS "Editing"
+.IP "\fCC-k\fR"
+Kill to the end of the line only.
+.IP "\fCesc d\fR, \fCesc backspace\fR"
+Kill the next and previous word, including the white space.
+.IP "\fCesc z\fR"
+Zap to char, kill up to and including the next occurrence of a character.
+.IP "\fCesc k\fR, \fCesc C-k\fR"
+Kill to the end of the sentence, and kill the next bracketed expression (or word).
+.IP "\fCesc c\fR"
+Capitalize the word.
+.IP "\fCesc t\fR"
+Transpose the words around the cursor.
+.IP "\fCesc \e\fR, \fCesc space\fR"
+Delete the white space around the cursor, and replace it with a single space.
+.IP "\fCesc ;\fR"
+Comment the current line, in modes that support it.
+.IP "\fCesc %\fR"
+Query replace.
+.IP "\fCesc /\fR"
+Expand the word using the earlier words in the buffer (see
+.Ht expand-look-back 3 ).
+.IP "\fCS-delete\fR"
+Kill the region.
+.SS "Moving and Marking"
+.IP "\fCesc a\fR, \fCesc e\fR"
+Previous and next sentence. A sentence ends with '\fC.\fR', '\fC?\fR' or '\fC!\fR', followed by any closing
+brackets or quotes and then white space, or at a blank line.
+.IP "\fCesc {\fR, \fCesc }\fR, \fCC-up\fR, \fCC-down\fR"
+Previous and next paragraph.
+.IP "\fCA-left\fR, \fCA-right\fR"
+Previous and next word.
+.IP "\fCesc m\fR"
+Move to the first non-white character of the line.
+.IP "\fCesc .\fR"
+Go to the definition of the word at the cursor, using a tags file (see
+.Ht find-tag 2 ).
+.IP "\fCesc h\fR, \fCC-x h\fR"
+Mark the paragraph, and mark the whole buffer.
+.SS "Files, Buffers and Windows"
+.IP "\fCC-x s\fR"
+Save any modified buffers, asking about each one.
+.IP "\fCC-x i\fR"
+Insert a file.
+.IP "\fCC-x d\fR"
+Open a directory listing.
+.IP "\fCC-x left\fR, \fCC-x right\fR"
+Previous and next buffer.
+.IP "\fCC-x C-q\fR"
+Toggle the buffer's view (read only) mode.
+.IP "\fCC-z\fR, \fCC-x C-z\fR"
+Suspend \*(mS (terminal only).
+.IP "\fCesc =\fR"
+Count the words in the buffer and region.
+.SS "Prefix Keys"
+\*(mS prefixes are single keys, so the following Emacs prefixes read the next key and support only some of the Emacs
+keys:
+.IP "\fCC-x n\fR"
+\fCn\fR narrow to the region, \fCd\fR narrow to the current function, \fCp\fR narrow to the current page
+(between form-feed characters), \fCw\fR remove the narrows. The function is found using the buffer's collapse
+definition so \fCd\fR is only available in file types which support collapsing (see
+.Ht collapse-current 3 ).
+.IP "\fCC-x v\fR"
+Version control: \fCv\fR check out or in, \fC=\fR diff, \fCl\fR log, \fCu\fR revert, \fCi\fR add, \fCg\fR annotate,
+\fCd\fR status, \fC+\fR update and \fCP\fR push (see
+.Ht vcs 3 ).
+.IP "\fCC-x 8\fR"
+\fCreturn\fR inserts a character given its code, e.g. \fC20ac\fR for the Euro sign (see
+.Ht quote-char 2 ).
+.PP
+Other Emacs prefixes such as \fCC-x r\fR, \fCC-x 4\fR, \fCC-x 5\fR, \fCesc g\fR and \fCesc s\fR are not supported;
+\fCesc g\fR goes straight to a line.
+.SS "Function Keys"
+.IP "\fCf1\fR"
+Help.
+.IP "\fCf3\fR, \fCf4\fR"
+Start recording a keyboard macro; \fCf4\fR ends the recording, or plays the last macro back.
+.IP "\fCf10\fR, \fCesc `\fR"
+The menu bar.
+.SS "Help"
+.IP "\fCC-h f\fR, \fCC-h m\fR"
+Help on a command, and on the current buffer's mode. These are also standard \*(mS bindings.
+.IP "\fCC-h k\fR, \fCC-h c\fR, \fCC-h w\fR"
+Show the command a key runs, and show the key a command is on.
+.IP "\fCC-h v\fR, \fCC-h o\fR, \fCC-h i\fR"
+Describe a variable, show any help page, and read info pages.
+.SS "Commands Moved Off Their Keys"
+The \*(mS commands displaced by the bindings above can still be run with \fCesc x\fR, and some are on other keys:
+.IP "\fBcompile\fR"
+\fCesc C-c\fR.
+.IP "\fBfind-tag\fR"
+\fCesc .\fR and \fCesc C-t\fR.
+.IP "\fBmajor-mode-help\fR"
+\fCC-h m\fR.
+.IP "\fBscroll-up\fR"
+\fCpage-up\fR, and \fCC-z\fR in the GUI version.
+.IP "\fBset-mark\fR"
+\fCC-space\fR.
+.IP "\fBvcs-coci\fR"
+\fCC-x v v\fR.
+.PP
+The following are on the menus: \fBhunt-forward\fR (repeating \fCC-s\fR or \fCC-r\fR also finds the next or
+previous match), \fBfile-browser\fR, \fBdiff-changes\fR, \fBlist-commands\fR, \fBdescribe-word\fR,
+\fBexecute-file\fR, \fBipipe-shell-command\fR and \fBchange-window-depth\fR.
+.PP
+The following can only be run with \fCesc x\fR: \fBquick-exit\fR, \fBset-encryption-key\fR, \fBglobal-bind-key\fR,
+\fBglobal-unbind-key\fR, \fBglobal-mode\fR, \fBchange-file-name\fR, \fBset-variable\fR, \fBsearch-forward\fR and
+\fBbrowse\fR.
+.SS "New Commands"
+The emulation adds the following commands, the others it uses are standard \*(mS commands:
+.IP "\fBback-to-indentation\fR"
+Move to the first non-white character of the line.
+.IP "\fBbackward-sentence\fR, \fBforward-sentence\fR"
+Move to the start of the sentence, and to its end.
+.IP "\fBdelete-horizontal-space\fR, \fBjust-one-space\fR"
+Delete the white space around the cursor, and replace it with a single space.
+.IP "\fBdired\fR"
+Open a directory listing.
+.IP "\fBediff\fR"
+Compare two files (see
+.Ht gdiff 3 ).
+.IP "\fBemacs-prefix-C-x-n\fR, \fBemacs-prefix-C-x-v\fR, \fBemacs-prefix-C-x-8\fR"
+Read the next key of a prefix, see \fBPrefix Keys\fR above.
+.IP "\fBinsert-char\fR"
+Insert a character given its code.
+.IP "\fBkill-sentence\fR, \fBkill-sexp\fR"
+Kill to the end of the sentence, and kill the next bracketed expression (or word).
+.IP "\fBkill-word\fR, \fBnext-line\fR, \fBprevious-line\fR, \fBrevert-buffer\fR"
+The Emacs names of \fBforward-kill-word\fR, \fBforward-line\fR, \fBbackward-line\fR and \fBreread-file\fR.
+.IP "\fBkmacro-end-or-call-macro\fR"
+End the keyboard macro being recorded, otherwise play the last one back.
+.IP "\fBmark-paragraph\fR, \fBmark-whole-buffer\fR"
+Put the cursor at the start of the paragraph or buffer, and the mark at its end.
+.IP "\fBnarrow-to-region\fR, \fBnarrow-to-defun\fR, \fBnarrow-to-page\fR, \fBwiden\fR"
+Narrow to the region, the current function or the current page, and remove all the narrows (see
+.Ht narrow-buffer 2 ).
+.IP "\fBtranspose-words\fR"
+Swap the words around the cursor, leaving the cursor after them.
+.IP "\fBwhere-is\fR"
+Show the key a command is on.
+.IP "\fBzap-to-char\fR"
+Kill up to and including the next occurrence of a character.
+.SS "Differences"
+.BS
+There is no mark ring, \fCC-u C-space\fR does not return to an earlier mark.
+.BU
+\fCesc z\fR, \fCesc k\fR, \fCesc C-k\fR, \fCesc h\fR, \fCC-x h\fR, \fCC-x n d\fR and \fCC-x n p\fR move the mark.
+.BU
+The query replace answers differ from Emacs's, press \fC?\fR at the prompt for the list.
+.BU
+Some commands have different names in \*(mS, use \fCC-h k\fR on the key to find the \*(mS name.
+.BE 0
+.SH "SEE ALSO"
+.na
+.Ht user-setup 3 ,
+.Ht describe-bindings 2 ,
+.Ht command-apropos 2 .
+.br
+.Hl "CUA Emulation Quick Start" cuaEmulation 2 ,
+.Hl Compatibility Compatibility 2
+.ad
+.FH

@@ -1,0 +1,13 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    Minimal CUA emulation OSD main menu changes, see memcua.emf
+; Authors:     Steven Phillips
+;
+osd 2 10  ""  "\HUndo                C-z"        1 osd-undo      ; Undo the last command
+osd 2 90  ""  "\HPaste Region        C-v"        f yank
+osd 9 25  "i" "CUA \HQuick Start"                  f "help-item \"cuaEmulation\""

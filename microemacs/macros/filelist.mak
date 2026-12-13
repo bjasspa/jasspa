@@ -41,7 +41,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkblist.emf	hkbnf.emf	\
 	hkc.emf		hkcfml.emf	hkcfms.emf	hkcobol.emf	\
 	hkcpp.emf	hkcs.emf	hkcss.emf	hkcygwin.emf	\
-	hkc3.emf	hkdart.emf	\
+	hkc3.emf	hkd.emf		hkdart.emf	\
 	hkdiff.emf	hkdirlst.emf	hkdirtre.emf	\
 	hkdoc.emf	hkdot.emf	\
 	hkehf.emf	hkemf.emf	hkerf.emf	hkerlang.emf	\
@@ -80,7 +80,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	majormod.emf	matchit.emf	matrix.emf	mdtools.emf	\
 	mdview.emf	\
 	me.emf		mecua.emf	meemacs.emf	melogo.emf	\
-	meme3_8.emf	menedit.emf	mepinst.emf	meserver.emf	\
+	memcua.emf	menano.emf	menedit.emf	mepinst.emf	meserver.emf	\
 	meth.emf	metris.emf	misc.emf	mouse.emf	\
 	mouseosd.emf	mouserec.emf	msshift.emf	msyswin.emf	\
 	narrow.emf	newuser.emf	notes.emf	notesutl.emf	\
@@ -88,7 +88,8 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	openbsd.emf	openstep.emf	organiza.emf	organizd.emf	\
 	organize.emf	organizi.emf	organizl.emf	organizm.emf	\
 	organizt.emf	organizw.emf	osd.emf		osdcua.emf	\
-	osdhelp.emf	osdmisc.emf	osdnedit.emf	osf1.emf	\
+	osdemacs.emf	osdmcua.emf	osdhelp.emf	osdmisc.emf	\
+	osdnano.emf	osdnedit.emf	osf1.emf				\
 	pagefile.emf	password.emf	patience.emf	perltags.emf	\
 	phptags.emf	print.emf	printall.emf	printd.emf	\
 	printepc.emf	printers.emf	printf.emf	printstp.emf	\
@@ -120,7 +121,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 ETFS=	ada.etf		adoc.etf	asm.etf		asn1.etf	\
 	autoit.etf	awk.etf		bibtex.etf	bison.etf	\
 	c.etf		cfml.etf	cobol.etf	cpp.etf		\
-	cs.etf		c3.etf\
+	cs.etf		c3.etf		d.etf		\
 	dart.etf	doc.etf		dot.etf		\
 	emf.etf		erlang.etf	euphor.etf	\
 	f.etf		f90.etf		fusion.etf	haxe.etf	\
@@ -147,7 +148,7 @@ ETFS=	ada.etf		adoc.etf	asm.etf		asn1.etf	\
 EAFS=	ada.eaf		adoc.eaf	asp.eaf		autoit.eaf	\
 	awk.eaf		\
 	c.eaf		c3.eaf		cfml.eaf	cpp.eaf		\
-	cs.eaf		\
+	cs.eaf		d.eaf		\
 	dart.eaf	dot.eaf		emf.eaf		\
 	erlang.eaf	euphor.eaf	\
 	f.eaf		fusion.eaf	go.eaf		groovy.eaf	\

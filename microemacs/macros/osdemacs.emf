@@ -1,0 +1,42 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    GNU Emacs emulation OSD main menu changes, see meemacs.emf
+; Authors:     Steven Phillips
+;
+; File
+osd 1 160 ""  "File \HBrowser"                f file-browser
+; Edit
+osd 2 50  ""  "\HSet Mark            C-space" f set-mark
+osd 2 170 ""  "Insert \HFile...      C-x i"   f insert-file
+; Search
+osd 3 50  ""  "Find \HNext"                   f hunt-forward
+osd 3 60  ""  "Find \HPrevious"               f hunt-backward
+osd 3 70  ""  "\HReplace...           esc %"  2 osd-search
+osd 3 160 ""  "Goto \HTag...          esc ."  f osd-find-tag
+; View
+osd 4 70  ""  "Word \HCount            esc =" f count-words
+; Format
+osd 5 150 ""  "Capitali\Hze Word          esc c" f capitalize-word
+; Tools
+osd 6 80  ""  "Di\Hff Changes"                f diff-changes
+; Advanced
+osd 7 10  ""  "\HRecord Macro        f3"      f osd-record-macro
+osd 7 20  ""  "\HExecute Macro       f4"      f execute-kbd-macro
+osd 7 60  ""  "Execute \HFile..."             f execute-file
+osd 7 150 ""  "\HIpipe Command..."            f ipipe-shell-command
+; Window
+!iif &band $system 0x01  osd 8 30  ""  "S\Hhrink Window V" -1 change-window-depth
+; Help
+set-variable .osd-main.mmhelp-key "C-h m"
+osd 9 10  ""  "\HMajor Mode Help      C-h m"  f major-mode-help
+osd 9 25  "i" "\HEmacs Emulation"             f "help-item \"emacsEmulation\""
+osd 9 60  ""  "List \HCommands"               f list-commands
+osd 9 80  ""  "List \HVariables"              f list-variables
+osd 9 120 ""  "Describe Var\Hiable... C-h v"  f describe-variable
+osd 9 130 ""  "Describe \HWord..."            f describe-word
+osd 9 140 ""  "Help on C\Hommand...   C-h f"  f help-command

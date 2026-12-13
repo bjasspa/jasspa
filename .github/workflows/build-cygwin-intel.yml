@@ -134,8 +134,12 @@ jobs:
         cd .\microemacs
         $env:MEVER=$(.\windows100-intel32\mec -p @dev/ver.emf)
         mkdir -Path tfs\bin\cygwin3-intel64
-        Copy-Item -Path D:\cygwin\bin\cygssl-3.dll -Destination tfs\bin\cygwin3-intel64
-        Copy-Item -Path D:\cygwin\bin\cygcrypto-3.dll -Destination tfs\bin\cygwin3-intel64
+        ## wildcard: the DLL suffix carries the OpenSSL soname (cygssl-3.dll,
+        ## cygssl-4.dll after the OpenSSL 4 upgrade) and must stay in sync
+        ## with the _OPENSSLLNM name the makefile detects at build time
+        Copy-Item -Path D:\cygwin\bin\cygssl-*.dll -Destination tfs\bin\cygwin3-intel64
+        Copy-Item -Path D:\cygwin\bin\cygcrypto-*.dll -Destination tfs\bin\cygwin3-intel64
+        Get-ChildItem tfs\bin\cygwin3-intel64
         cd tfs
         Compress-Archive -Path bin -DestinationPath ..\..\downloads\Jasspa_MicroEmacs_${env:MEVER}_bin_cygwin_intel_openssl.zip
         cd ..

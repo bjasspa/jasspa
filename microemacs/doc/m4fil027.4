@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m4fil027.4,v 2.10 2023/02/21 01:23:52 jon Exp $
+.Id $Id: m4fil027.4,v 2.10 2026/12/12 19:45:13 jon Exp $
 .Im MicroEmacs macro;function;miscellaneous
 .so me.tni
 .TH &stat 4
@@ -38,6 +38,7 @@ File  location, which will be one of the following:
     H   File is a http URL link (see note).
     L   File is a local file (may be prefixed with 'file:').
     T   File is a tfs file (tfs://...).
+    W   File is a dict URL link (see note).
 .CE 0
 .IP 2
 File type, which will be one of the following:
@@ -47,6 +48,7 @@ File type, which will be one of the following:
     L   File is a symbolic link (UNIX).
     N   File is an untouchable system file.
     R   File is a regular file.
+    W   File is a dict URL link (no further information is known).
     X   File does not exist.
 .CE 0
 .IP
@@ -90,6 +92,7 @@ Returns the type of the file, where values returned are
     H   File is a http URL link (see note).
     F   File is an ftp URL file (see note).
     N   File is an untouchable system file.
+    W   File is a dict URL link (see note).
 .CE 0
 .IP \fBw\fR
 Returns a non-zero  value if the user has permission to write to the given file. Note that \fC0\fR is simply  returned

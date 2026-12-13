@@ -437,7 +437,6 @@ ffUrlGetType(meUByte *url)
 static meUByte *ffUrlFlagsVName[2]={(meUByte *)"http-flags",(meUByte *)"ftp-flags"};
 static meUByte *ffUrlFlagsVDef[2]={(meUByte *)"c",(meUByte *)"ci"};
 static meUByte *ffUrlConsoleBName[2]={(meUByte *)"*http-console*",(meUByte *)"*ftp-console*"};
-static meCookie ffUrlCookie;
 
 
 static void
@@ -908,14 +907,12 @@ ffHttpUrlSplit(meUByte *url, meUByte *urlBuff, meUShort flags, meUByte **hstp, m
     return (cc == '\0') ? NULL:fl;
 }
 
-/* Works out where a redirect from url (fl its path, hst its host) to loc goes. Returns the new url, loc or in urlBuff, or NULL
- * with the error reported. A cookie is only sent to the same host and a redirect to the url itself is only followed once,
- * after a post */
+/* Works out where a redirect from url (fl its path) to loc goes. Returns the new url, loc or in urlBuff, or NULL with the error
+ * reported. A redirect to the url itself is only followed once, after a post */
 static meUByte *
-ffHttpRedirect(meIo *io, meUInt rwflag, meUByte *url, meUByte *fl, meUByte *hst, meUByte *loc, meUByte *urlBuff, meCookie **cookie,
-               int posted)
+ffHttpRedirect(meIo *io, meUInt rwflag, meUByte *url, meUByte *fl, meUByte *loc, meUByte *urlBuff, int posted)
 {
-    meUByte *dd, cc, tt;
+    meUByte *dd, tt;
     meInt ii;
     
     io->redirect++;
@@ -929,8 +926,6 @@ ffHttpRedirect(meIo *io, meUInt rwflag, meUByte *url, meUByte *fl, meUByte *hst,
     tt = ffUrlGetType(loc);
     if(tt & meIOTYPE_HTTP)
     {
-        if((*cookie != NULL) && (((dd = meStrstr(loc,hst)) == NULL) || (((cc=dd[-1]) != '/') && (cc != '@'))))
-            *cookie = NULL;
         ii = 0;
         dd = loc;
     }
@@ -998,8 +993,92 @@ ffHttpUrlName(meUByte *url, meUByte *ups, meUByte *buff)
     return buff;
 }
 
+#if MEOPT_EXTENDED
+/* Copies a header value to dd as a macro string, control chars are dropped and in a Unicode build bytes which are not valid
+ * UTF-8 become raw bytes, so dd needs len*3+1 bytes */
+static void
+ffHttpHeaderValue(meUByte *dd, meUByte *ss, meInt len)
+{
+    meUByte cc;
+    int ll;
+    while(len > 0)
+    {
+        ll = 1;
+        if((cc = *ss) < 0x80)
+        {
+            if(((cc >= ' ') && (cc != 0x7f)) || (cc == '\t'))
+                *dd++ = cc;
+        }
+#if MEOPT_UNICODE
+        else if((ll = meUtf8SeqLen(ss,len)) > 0)
+        {
+            memcpy(dd,ss,ll);
+            dd += ll;
+        }
+        else
+        {
+            dd += meUtf8Encode(dd,meUNI_RAW_BASE+cc);
+            ll = 1;
+        }
+#else
+        else
+            *dd++ = cc;
+#endif
+        ss += ll;
+        len -= ll;
+    }
+    *dd = '\0';
+}
+
+/* Sets bp's :http-* variables from the complete header in io->hdrBuf, once for a load so bp has none unless inserted into, a
+ * repeated header's values joined by ", " except set-cookie's, joined by a newline as its dates hold commas. :http_status cannot be a header's.
+ * Frees the header */
+static void
+ffHttpHeaderVarsSet(meIo *io, meBuffer *bp)
+{
+    meUByte name[meSBUF_SIZE_MAX], *ss, *se, *vv, *val, *nv;
+    meVariable *vp;
+    meInt nl, vl, ol;
+    
+    if(io->hdrDone)
+    {
+        memcpy(name,"http-",5);
+        ss = io->hdrBuf;
+        se = ss + io->hdrLen;
+        while(ss < se)
+        {
+            nl = (meInt) meStrlen(ss);
+            vv = ss + nl + 1;
+            vl = (meInt) meStrlen(vv);
+            if((nl < meSBUF_SIZE_MAX-6) && ((val = meMalloc((vl*3)+1)) != NULL))
+            {
+                memcpy(name+5,ss,nl+1);
+                ffHttpHeaderValue(val,vv,vl);
+                if((vp = getUsrLclCmdVarP(name,bp->varList)) == NULL)
+                    SetUsrLclCmdVar(name,val,&(bp->varList));
+                else if((nv = meMalloc((ol = (meInt) meStrlen(vp->value)) + meStrlen(val) + 3)) != NULL)
+                {
+                    memcpy(nv,vp->value,ol);
+                    meStrcpy(nv+ol,(meStrcmp(ss,"set-cookie")) ? ", ":"\n");
+                    meStrcat(nv+ol,val);
+                    meFree(vp->value);
+                    vp->value = nv;
+                }
+                meFree(val);
+            }
+            ss = vv + vl + 1;
+        }
+        SetUsrLclCmdVar((meUByte *) "http_status",meItoa(io->hdrStatus),&(bp->varList));
+    }
+    meNullFree(io->hdrBuf);
+    io->hdrBuf = NULL;
+    io->hdrLen = io->hdrSize = 0;
+    io->hdrDone = 0;
+}
+#endif
+
 static int
-ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName,
+ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meUByte *hdr, meInt fdLen, meUByte *frmData, meUByte *postFName,
                meUByte *postForm, meBuffer *bp)
 {
     meUByte buff[meBUF_SOCK_SIZE_MAX], urlBuff[meBUF_SIZE_MAX], *hst, *prt, *usr, *psw, *ups, *fl, *dd;
@@ -1023,7 +1102,12 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
     if(ffUrlGetInfo(io,&hst,&prt,&usr,&psw) <= 0)
         return meFALSE;
     
-    if((ii=meSockHttpOpen(io,flags,hst,ii,usr,psw,fl,cookie,hdr,fdLen,frmData,postFName,postForm,buff)) < 0)
+    ii = meSockHttpOpen(io,flags,hst,ii,usr,psw,fl,hdr,fdLen,frmData,postFName,postForm,buff);
+#if MEOPT_EXTENDED
+    if((ii != 0) && (io->urlOpts & meSOCKOPT_HDRVARS))
+        ffHttpHeaderVarsSet(io,bp);
+#endif
+    if(ii < 0)
     {
         ii = meSockHttpResult(ii);
         meStrcpy(resultStr,meItoa(ii));
@@ -1036,9 +1120,16 @@ ffHttpFileOpen(meIo *io, meUInt rwflag, meUByte *url, meCookie *cookie, meUByte 
     {
         /* the body is not read so the connection is only reusable if there is none */
         meSockClose(io,(io->conn->urlLen != 0));
-        if((dd = ffHttpRedirect(io,rwflag,url,fl,hst,buff,urlBuff,&cookie,((fdLen != 0) || (postFName != NULL) || (postForm != NULL)))) == NULL)
+        if((dd = ffHttpRedirect(io,rwflag,url,fl,buff,urlBuff,((fdLen != 0) || (postFName != NULL) || (postForm != NULL)))) == NULL)
+        {
+#if MEOPT_EXTENDED
+            if(io->urlOpts & meSOCKOPT_HDRVARS)
+                ffHttpHeaderVarsSet(io,bp);
+#endif
             return meABORT;
-        return ffHttpFileOpen(io,rwflag,dd,cookie,hdr,0,NULL,NULL,NULL,bp);
+        }
+        io->hdrDone = 0;
+        return ffHttpFileOpen(io,rwflag,dd,hdr,0,NULL,NULL,NULL,bp);
     }
     meStrcpy(resultStr,meItoa(ii));
     io->length = io->conn->urlLen;
@@ -1190,29 +1281,42 @@ ffUrlFileOpen(meIo *io, meUInt rwflag, meUByte *url, meBuffer *bp)
     io->fp = meBadFile;
     io->length = -1;
     ffUrlFileSetupFlags(io,rwflag);
+    if((bp != NULL) && ((rwflag & (meRWFLAG_READ|meRWFLAG_INSERT)) == meRWFLAG_READ) &&
+       (bp->fileKeep & (meFILEKEEP_HTTPHDR|meFILEKEEP_COOKIESEND|meFILEKEEP_COOKIEUPDT)))
+    {
+        /* a find-file's bits, given when the buffer was made */
+        if(bp->fileKeep & meFILEKEEP_HTTPHDR)
+            rwflag |= meRWFLAG_HTTPHDR;
+        if(bp->fileKeep & meFILEKEEP_COOKIESEND)
+            rwflag |= meRWFLAG_COOKIESEND;
+        if(bp->fileKeep & meFILEKEEP_COOKIEUPDT)
+            rwflag |= meRWFLAG_COOKIEUPDT;
+        bp->fileKeep &= ~(meFILEKEEP_HTTPHDR|meFILEKEEP_COOKIESEND|meFILEKEEP_COOKIEUPDT);
+    }
+    if(ffUrlTypeIsHttp(io->type) && (rwflag & meRWFLAG_READ))
+    {
+#if MEOPT_EXTENDED
+        if((rwflag & meRWFLAG_HTTPHDR) && (bp != NULL))
+        {
+            /* a load which fails before a header must not see the last one */
+            io->urlOpts |= meSOCKOPT_HDRVARS;
+            io->hdrLen = 0;
+            io->hdrDone = 0;
+        }
+#endif
+        if(rwflag & meRWFLAG_COOKIESEND)
+            io->urlOpts |= meSOCKOPT_COOKIE_SEND;
+        if(rwflag & meRWFLAG_COOKIEUPDT)
+            io->urlOpts |= meSOCKOPT_COOKIE_UPDT;
+    }
     
     /* is it a http: or ftp: */
     if(!ffUrlTypeIsFtpDict(io->type))
     {
-        meCookie *cookie;
-        meVariable *vp;
-        meUByte *s1, *s2, *s3, *cv, *hdr;
+        meUByte *s1, *s2, *s3, *hdr;
         meInt s1l;
         ffHttpVars(&hdr,&s1l,&s1,&s2,&s3);
-        if(((vp = getUsrLclCmdVarP((meUByte *)"http-cookies",usrVarList)) == NULL) || ((cv=vp->value) == NULL))
-            cookie = NULL;
-        else
-        {
-            cookie = &ffUrlCookie;
-            if(ffUrlCookie.value != cv)
-            {
-                ffUrlCookie.value = cv;
-                ffUrlCookie.buffLen = (meInt) meStrlen(cv);
-            }
-        }
-        ii = ffHttpFileOpen(io,rwflag,url,cookie,hdr,s1l,s1,s2,s3,bp);
-        if((cookie != NULL) && (ffUrlCookie.value != cv))
-            vp->value = ffUrlCookie.value;
+        ii = ffHttpFileOpen(io,rwflag,url,hdr,s1l,s1,s2,s3,bp);
         if(s1 != NULL)
             free(s1);
         if(s2 != NULL)
@@ -1953,21 +2057,17 @@ ffDecideEncoding(meUByte *ss, int len, int *valid, int *invalid)
     return 0;
 }
 
-/* Converts a UTF-8 or legacy line read from the file to internal text. The choice between
- * UTF-8 and legacy is made at the first non-ASCII byte as everything before it reads the same
- * either way, using the rest of the line and the current block */
+/* Converts a UTF-8 or legacy line read from the file to internal text from ss, its first non-ASCII or NUL byte. The choice
+ * between UTF-8 and legacy is made at the first non-ASCII byte as everything before it reads the same either way, using the
+ * rest of the line and the current block */
 static meLine *
-ffDecodeLine(meIo *io, meLine *lp)
+ffDecodeLineRest(meIo *io, meLine *lp, meUByte *ss)
 {
-    meUByte *ss=lp->text, *se=ss+lp->length, *dd, cc=0;
+    meUByte *se=lp->text+lp->length, *dd, cc=*ss;
     meLine *nlp, *flp=NULL, *plp=NULL;
     meUInt uc;
     int ll, cl, utf8;
 
-    while((ss < se) && ((cc=*ss) != 0) && (cc < 0x80))
-        ss++;
-    if(ss == se)
-        return lp;
     if(io->encoding & meENCODING_DETECT)
     {
         /* decided at the first non-ASCII byte, a NUL before it does not count; UTF-8 only if the
@@ -2081,6 +2181,24 @@ ffDecodeLine(meIo *io, meLine *lp)
     meFree(lp);
     ffpending = flp->next;
     return flp;
+}
+
+/* A line all ASCII with no NUL, nearly every line, is returned as it is, checked 8 bytes at a time and inlined */
+static meLine *
+ffDecodeLine(meIo *io, meLine *lp)
+{
+    meUByte *ss=lp->text, *se=ss+lp->length;
+    meULong ww;
+    while((se - ss) >= 8)
+    {
+        memcpy(&ww,ss,8);
+        if(ffWordHigh(ww) || ffWordZero(ww))
+            break;
+        ss += 8;
+    }
+    while((ss < se) && (*ss != 0) && (*ss < 0x80))
+        ss++;
+    return (ss == se) ? lp:ffDecodeLineRest(io,lp,ss);
 }
 #endif
 
@@ -3287,7 +3405,6 @@ typedef struct meUrlLoad {
     meIPipe       *ipipe;
     meUByte       *url;
     meUByte       *hdr;
-    meCookie       cookie;
     meTime         flush;                       /* when the held data is decoded anyway, 0 if none */
     meInt          bodyLen;
     int            want;
@@ -3298,7 +3415,6 @@ typedef struct meUrlLoad {
     meUByte        busy;                        /* being stepped */
     meUByte        notify;                      /* running its macros */
     meUByte        kill;                        /* ipipe-kill while running its macros */
-    meUByte        useCookie;
     meUByte        posted;                      /* the first request had a body */
     meUByte        ctxDone;                     /* the major mode has been assessed */
 } meUrlLoad;
@@ -3350,8 +3466,7 @@ ffUrlIpipeRequest(meUrlLoad *ld, meInt fdLen, meUByte *frmData, meUByte *postFNa
             ffSUrlLogger(io,meSOCKOPT_LOG_ERROR,(meUByte *) "meSock Error: No password for the URL");
         return -1;
     }
-    return meSockHttpBegin(io,flags,hst,port,usr,psw,fl,(ld->useCookie) ? &ld->cookie:NULL,ld->hdr,fdLen,frmData,postFName,postForm,
-                           &ld->req);
+    return meSockHttpBegin(io,flags,hst,port,usr,psw,fl,ld->hdr,fdLen,frmData,postFName,postForm,&ld->req);
 }
 
 /* Ends the load with the HTTP status, or a failure's meSOCKRES_* code */
@@ -3396,8 +3511,6 @@ ffUrlIpipeHeader(meUrlLoad *ld)
     meUByte *fl, *dd;
     meIo *io=&ld->io;
     meBuffer *bp=ld->ipipe->bp;
-    meCookie *cp;
-    meVariable *vp;
     struct meTimeval tp;
     int status;
     
@@ -3406,29 +3519,32 @@ ffUrlIpipeHeader(meUrlLoad *ld)
     {
         /* the body is not read so the connection is only reusable if there is none */
         meSockClose(io,(io->conn->urlLen != 0));
-        cp = (ld->useCookie) ? &ld->cookie:NULL;
         meStrcpy(nbuff,resultStr);
-        dd = ffHttpRedirect(io,meRWFLAG_SILENT,ld->url,fl,hst,loc,rdBuff,&cp,ld->posted);
+        dd = ffHttpRedirect(io,meRWFLAG_SILENT,ld->url,fl,loc,rdBuff,ld->posted);
         meStrcpy(resultStr,nbuff);
         if(dd == NULL)
         {
+#if MEOPT_EXTENDED
+            if(io->urlOpts & meSOCKOPT_HDRVARS)
+                ffHttpHeaderVarsSet(io,bp);
+#endif
             ffUrlIpipeEnd(ld,meSOCKRES_REDIRECT,1);
             return 0;
         }
-        if(cp == NULL)
-            ld->useCookie = 0;
+        io->hdrDone = 0;
         meStrrep(&ld->url,dd);
         bp->ipipeFlags &= ~meBUFFER_IPIPE_STAGES;
         return ffUrlIpipeRequest(ld,0,NULL,NULL,NULL);
     }
     ld->status = status;
+#if MEOPT_EXTENDED
+    if(io->urlOpts & meSOCKOPT_HDRVARS)
+        ffHttpHeaderVarsSet(io,bp);
+#endif
     io->length = io->conn->urlLen;
     meSockHttpEnd(ld->req);
     ld->req = NULL;
     bp->ipipeFlags |= meBUFFER_IPIPE_CONN|meBUFFER_IPIPE_SENT|meBUFFER_IPIPE_HEAD;
-    if(ld->useCookie && ((vp = getUsrLclCmdVarP((meUByte *)"http-cookies",usrVarList)) != NULL) && (vp->value != NULL) &&
-       (ld->cookie.value != NULL) && meStrcmp(vp->value,ld->cookie.value))
-        meStrrep(&vp->value,ld->cookie.value);
     dd = ffHttpUrlName(ld->url,ups,loc);
     if(fnamecmp(dd,bp->fileName))
         resetBufferNames(bp,dd);
@@ -3621,6 +3737,10 @@ ffUrlIpipeStep(meUrlLoad *ld, int how)
             {
                 if(ret != -1)
                     ret = meSockHttpResult(ret);
+#if MEOPT_EXTENDED
+                if(io->urlOpts & meSOCKOPT_HDRVARS)
+                    ffHttpHeaderVarsSet(io,bp);
+#endif
                 ffUrlIpipeEnd(ld,ret,1);
                 break;
             }
@@ -3666,7 +3786,6 @@ ffUrlIpipeStart(meIPipe *ipipe, meUByte *url)
 {
     meUrlLoad *ld;
     meIo *io;
-    meVariable *vp;
     meUByte *s1, *s2, *s3;
     meInt s1l;
     
@@ -3686,15 +3805,18 @@ ffUrlIpipeStart(meIPipe *ipipe, meUByte *url)
     io->type = ffUrlGetType(url);
     ffUrlFileSetupFlags(io,meRWFLAG_READ);
     io->urlOpts &= ~(meSOCKOPT_SHOW_STATUS|meSOCKOPT_SHOW_CONSOLE|meSOCKOPT_SHOW_PROGRESS);
+#if MEOPT_EXTENDED
+    if(ipipe->bp->fileKeep & meFILEKEEP_HTTPHDR)
+        io->urlOpts |= meSOCKOPT_HDRVARS;
+#endif
+    if(ipipe->bp->fileKeep & meFILEKEEP_COOKIESEND)
+        io->urlOpts |= meSOCKOPT_COOKIE_SEND;
+    if(ipipe->bp->fileKeep & meFILEKEEP_COOKIEUPDT)
+        io->urlOpts |= meSOCKOPT_COOKIE_UPDT;
+    ipipe->bp->fileKeep &= ~(meFILEKEEP_HTTPHDR|meFILEKEEP_COOKIESEND|meFILEKEEP_COOKIEUPDT);
     ffHttpVars(&ld->hdr,&s1l,&s1,&s2,&s3);
     if(ld->hdr != NULL)
         ld->hdr = meStrdup(ld->hdr);
-    if(((vp = getUsrLclCmdVarP((meUByte *)"http-cookies",usrVarList)) != NULL) && (vp->value != NULL) &&
-       ((ld->cookie.value = meStrdup(vp->value)) != NULL))
-    {
-        ld->useCookie = 1;
-        ld->cookie.buffLen = (meInt) meStrlen(ld->cookie.value);
-    }
     ld->posted = ((s1l != 0) || (s2 != NULL) || (s3 != NULL));
     ld->state = meURLST_REQUEST;
     ld->want = ffUrlIpipeRequest(ld,s1l,s1,s2,s3);
@@ -3770,9 +3892,9 @@ ffUrlIpipeFree(meIPipe *ipipe, int cancel)
         ffCloseSockets(&ld->io,1);
     }
     meNullFree(ld->io.conn);
+    meNullFree(ld->io.hdrBuf);
     meNullFree(ld->url);
     meNullFree(ld->hdr);
-    meNullFree(ld->cookie.value);
     meFree(ld);
 }
 
@@ -3823,9 +3945,10 @@ ffUrlIpipeNextDue(meUInt pass, fd_set *rfds, fd_set *wfds, int timer, meTime now
         }
         else
         {
-            if((ld->state == meURLST_REQUEST) && ((dl = meSockHttpDeadline(ld->req)) != 0) && (now >= dl))
+            /* the timer can go off up to TIMER_MIN early, a time due within it is due or the timer is set again at once */
+            if((ld->state == meURLST_REQUEST) && ((dl = meSockHttpDeadline(ld->req)) != 0) && (now+TIMER_MIN >= dl))
                 how = (meSockReady(&ld->io,ld->want)) ? meURL_READY:meURL_TIMEOUT;
-            else if((ld->flush != 0) && (now >= ld->flush))
+            else if((ld->flush != 0) && (now+TIMER_MIN >= ld->flush))
                 how = meURL_FLUSH;
         }
         if(how >= 0)
@@ -4230,9 +4353,42 @@ ffWriteFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
     {
 #ifdef _WIN32
         meUInt fa = meFileGetAttributes(fname);
-        if(fa == INVALID_FILE_ATTRIBUTES)
+#endif
+        if((flags & (meRWFLAG_BACKUP|meRWFLAG_DELETE)) == meRWFLAG_DELETE)
+        {
+            /* if backing up as well the file is already effectively deleted */
+#ifdef _WIN32
+            if(fa & (FILE_ATTRIBUTE_READONLY|FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM))
+                meFileSetAttributes(fname,FILE_ATTRIBUTE_NORMAL);
+            if(fa & FILE_ATTRIBUTE_DIRECTORY)
 #else
-        if(meTestExist(fname))
+            if(!meTestDir(fname))
+#endif
+            {
+                io->type |= meIOTYPE_DIR;
+#ifdef _WIN32
+                ii = (RemoveDirectory((const char *)fname) == 0);
+#else
+                ii = rmdir((char *) fname);
+#ifdef _UNIX
+                if(ii && (errno == ENOTDIR))
+                    /* this happens when its a symbolic link */
+                    ii = meUnlink(fname);
+#endif
+#endif
+            }
+            else
+                ii = meUnlink(fname);
+            if(ii)
+            {
+                mlwrite(MWCLEXEC|MWABORT,(meUByte *)"[Failed to delete file \"%s\"]",fname);
+                return -5;
+            }
+        }
+#ifdef _WIN32
+        else if(fa == INVALID_FILE_ATTRIBUTES)
+#else
+        else if(meTestExist(fname))
 #endif
             io->flags |= meIOFLAG_NEWFILE;
         else if(flags & meRWFLAG_BACKUP)
@@ -4345,37 +4501,6 @@ ffWriteFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
             }
             else
                 mlwrite(MWABORT|MWPAUSE,(meUByte *)"[Unable to backup file %s]",fname);
-        }
-        else if(flags & meRWFLAG_DELETE)
-        {
-            /* if backing up as well the file is already effectively deleted */
-#ifdef _WIN32
-            if(fa & (FILE_ATTRIBUTE_READONLY|FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM))
-                meFileSetAttributes(fname,FILE_ATTRIBUTE_NORMAL);
-            if(fa & FILE_ATTRIBUTE_DIRECTORY)
-#else
-            if(!meTestDir(fname))
-#endif
-            {
-                io->type |= meIOTYPE_DIR;
-#ifdef _WIN32
-                ii = (RemoveDirectory((const char *)fname) == 0);
-#else
-                ii = rmdir((char *) fname);
-#ifdef _UNIX
-                if(ii && (errno == ENOTDIR))
-                    /* this happens when its a symbolic link */
-                    ii = meUnlink(fname);
-#endif
-#endif
-            }
-            else
-                ii = meUnlink(fname);
-            if(ii)
-            {
-                mlwrite(MWCLEXEC|MWABORT,(meUByte *)"[Failed to delete file \"%s\"]",fname);
-                return -5;
-            }
         }
         if(!(flags & meRWFLAG_WRITE))
         {
@@ -4893,7 +5018,8 @@ ffFileOp(meUByte *sfname, meUByte *dfname, meUInt dFlags, meInt fileMode)
 #endif
         int presTimeStamp;
         
-        if((rr=ffReadFileOpen(&meior,sfname,meRWFLAG_READ|(dFlags & (meRWFLAG_NODIRLIST|meRWFLAG_SILENT)),NULL)) <= 0)
+        if((rr=ffReadFileOpen(&meior,sfname,meRWFLAG_READ|(dFlags & (meRWFLAG_NODIRLIST|meRWFLAG_SILENT|meRWFLAG_COOKIESEND|meRWFLAG_COOKIEUPDT)),
+                               NULL)) <= 0)
             return rr;
         if((rr=ffWriteFileOpen(&meiow,dfname,meRWFLAG_WRITE|(dFlags & (meRWFLAG_BACKUP|meRWFLAG_SILENT)),NULL)) <= 0)
         {
