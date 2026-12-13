@@ -323,10 +323,11 @@ another command is asking something or building a request. A reply cut short by 
 model's output limit or by a content filter is noted after it. A request that
 gets no connection, or a rate limit or server error, before any of the reply
 has arrived is sent again after \fB%ai-retry-wait\fR seconds, twice as long each
-time, or as long as the server asks with a \fCRetry-After\fR header when the
-reply streams through \fCcurl\fR, up to \fB%ai-retries\fR times;
+time, or as long as the server's error asks, as OpenAI's
+\fCPlease try again in 1.5s\fR does, up to \fB%ai-retries\fR times;
 \fCC-c C-k\fR stops the wait. It is not sent again when the account is out of
-credit or the server asks for a wait of over two minutes. When the key comes
+credit, the server asks for a wait of over two minutes, or the request itself was
+refused, as when the server's certificate or the request's address is bad. When the key comes
 from \fB%ai-api-key-command\fR and the server refuses it, as when it has run
 out, the command is run again for a new key and the request sent again, once.
 .PP
@@ -745,9 +746,9 @@ can be changed for the chat; the part is sent in place of \fB%ai-system-prompt\f
 .B ai-set-profile
 switches between servers. A profile \fIname\fR listed in \fB%ai-profiles\fR is
 given by the variables \fB%ai-profile-\fIname\fB-\fIsetting\fR for any of the
-settings \fCbase-url\fR, \fCapi-key\fR, \fCapi-key-command\fR, \fCtransport\fR,
-\fCcurl-args\fR, \fCtimeout\fR, \fCapi\fR, \fCextra-json\fR, \fCtools\fR,
-\fCsystem-prompt\fR, \fCmodel\fR and \fCeffort\fR; a setting
+settings \fCbase-url\fR, \fCapi-key\fR, \fCapi-key-command\fR, \fCtimeout\fR,
+\fCapi\fR, \fCextra-json\fR, \fCtools\fR, \fCsystem-prompt\fR, \fCmodel\fR and
+\fCeffort\fR; a setting
 a profile does not give is that of the \fCdefault\fR profile, the plain
 variables. The model and effort last chosen with each profile, and the profile
 itself, are kept in the registry.
@@ -799,17 +800,12 @@ More members for the request's JSON object, such as
 The profiles
 .B ai-set-profile
 offers, as a list such as \fC|local|work|\fR, see above.
-.IP \fB%ai-transport\fR
-\fCcurl\fR to stream the reply through \fCcurl\fR, \fChttp\fR to use the built in
-HTTP client, or empty (the default) to use \fCcurl\fR when it is found on the
-path. \fB%ai-curl\fR gives the \fCcurl\fR program, \fCcurl\fR by default, and
-\fB%ai-curl-args\fR more options for it, such as a proxy.
 .IP \fB%ai-timeout\fR
 The seconds a reply may go without sending anything before it is given up, 600
-by default. The built in client's limit is \fB%sock-recv-timeout\fR, which is set
-to this when the built in client is first used for a request unless already set,
-and only takes effect when no URL has been loaded yet; it is not changed when
-\fCcurl\fR is used.
+by default; a reply that had started is noted as stopped, one that had not is
+sent again as above. The wait for the reply to start is also limited by
+\fB%sock-recv-timeout\fR, which is set to this when the first request is sent
+unless it is already set, and only takes effect when no URL has been loaded yet.
 .IP "\fB%ai-retries\fR, \fB%ai-retry-wait\fR"
 How many times a request that failed for a reason that may pass is sent again,
 2 by default, and the seconds waited before the first time, 5 by default, unless
@@ -963,27 +959,33 @@ The lines of a collapsed part of a buffer are not in the buffer itself, so the
 saved file is sent instead, or nothing when the buffer also has unsaved changes,
 and an edit to them fails until the part is opened.
 .PP
-With \fCcurl\fR the reply streams into the chat as it is written and editing can
-carry on meanwhile. A cursor left at the end of the reply follows it down to the
+The request is sent by the editor's own HTTP client, see
+.Ht ipipe-find-file 2 ,
+and the reply streams into the chat as it is written while editing carries on.
+A cursor left at the end of the reply follows it down to the
 new \fC## You\fR, and text typed there is moved under it, ready to be sent next.
 A cursor moved anywhere else stays there with its view while the reply comes in
-and when it ends, so earlier parts can be read. The API key is passed in a
-header file readable only by the user, which is deleted as soon as the reply
-starts. The built in HTTP client waits for the whole reply, during which the
-editor does not respond; it keeps the key in memory, removing flag \fCd\fR from
-\fB%http-flags\fR for the request so the key is not logged in
-\fC*http-console*\fR. HTTPS through the built in client needs a version of
-\*(mS built with OpenSSL.
+and when it ends, so earlier parts can be read. The request is posted from a
+buffer and the API key is only given in \fB%http-header\fR as the request starts,
+so neither is written to a file; flag \fCd\fR is removed from \fB%http-flags\fR for
+the request so the key is not logged in \fC*http-console*\fR, and
+\fB%http-cookies\fR is not sent. HTTPS needs a version of \*(mS built with
+OpenSSL, and a proxy cannot be used. Without
+.Ht ipipe-find-file 2
+no request can be sent, and where ipipes are not supported, see
+.Ht $system 5 ,
+the editor waits for the whole reply.
 .PP
 A reply line cannot grow past the 65000 character line limit, so a longer one is
 broken. A request is built as UTF-8, which needs a version of \*(mS with Unicode
 support for characters outside ASCII.
 .SH "SEE ALSO"
 .na
-.Ht ipipe-shell-command 2 ,
+.Ht ipipe-find-file 2 ,
 .Ht pipe-shell-command 2 ,
 .Ht collapse-current 3 ,
 .Ht %sock-recv-timeout 5 ,
+.Ht %http-flags 5 ,
 .Ht %http-header 5 ,
 .Ht %http-post-file 5 ,
 .Ht json-format 3 .

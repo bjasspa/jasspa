@@ -10,9 +10,9 @@
 ;
 ; The conversation is the text of the *ai-chat* buffer, split into sections by
 ; "## You", "## AI", "## System" and "## Tool" lines, so it may be edited, saved and
-; reloaded. Requests use the chat completions or the responses API, and stream
-; through curl when it is found, otherwise they use the built-in HTTP client which
-; waits for the whole reply. Questions may attach files, buffers and the output of
+; reloaded. Requests use the chat completions or the responses API through the
+; editor's own HTTP client, see ipipe-find-file, and the reply streams in while
+; editing goes on. Questions may attach files, buffers and the output of
 ; commands; replies may change files with edit blocks or diffs, reviewed one at a
 ; time or as one diff, and with %ai-tools may ask to read and search the project.
 ; Chats are saved in %ai-chat-dir.
@@ -22,11 +22,8 @@
 !iif &not &exi %ai-effort         set-variable %ai-effort &reg "/history/ai-chat/effort" ""
 !iif &not &exi %ai-efforts        set-variable %ai-efforts "|none|minimal|low|medium|high|xhigh|"
 !iif &not &exi %ai-api-key        set-variable %ai-api-key ""
-!iif &not &exi %ai-transport      set-variable %ai-transport ""
-!iif &not &exi %ai-curl           set-variable %ai-curl "curl"
-!iif &not &exi %ai-curl-args      set-variable %ai-curl-args ""
-; the seconds a reply may go without sending anything, the built-in client takes its limit from
-; %sock-recv-timeout when its first URL is loaded, see ai-http-timeout
+; the seconds a reply may go without sending anything, the wait for its header is
+; %sock-recv-timeout, see ai-http-timeout
 !iif &not &exi %ai-timeout        set-variable %ai-timeout 600
 !iif &not &exi %ai-retries        set-variable %ai-retries 2
 !iif &not &exi %ai-retry-wait     set-variable %ai-retry-wait 5
@@ -712,50 +709,62 @@ define-macro ai-chat-keys
   set-variable #l1 :ai-dhook
   !force ai-chat-save
   !iif &lfind .ai-send.busy-chats #l0  ai-abandon #l0
-  !force 0 delete-buffer &spr "*ai-stream:%s*" #l0
-  !force 0 delete-buffer &spr "*ai-response:%s*" #l0
   !iif &seq .ai-send.ctx #l0  set-variable .ai-send.ctx ""
-  ; a review of this chat's edits and a command's output shown from it
-  !if &exi ":*ai-diff*:"
-    !if &seq &ind ":*ai-diff*:ai-diff-chat" #l0
-      !force 0 delete-buffer "*ai-diff*"
-      !force 0 delete-buffer "*ai-diff-edits*"
-    !endif
-  !endif
-  !iif &seq .ai-attach.chat #l0  !force 0 delete-buffer "*ai-attachment*"
-  ; the other chats, which do not include this one once its name is changed
-  set-variable $buffer-names "^\\*ai-chat\\(:.*\\)?\\*$"
-  set-variable #l2 0
-  !while &not &seq &set #l3 $buffer-names ""
-    !iif &not &seq #l3 #l0  set-variable #l2 &add #l2 1
-  !done
-  !if &not #l2
-    !force 0 delete-buffer "*ai-models*"
-    !force 0 delete-buffer "*ai-chats*"
-    !force 0 delete-buffer "*ai-request*"
-  !endif
+  ; the other buffers go once the hook is over: as the editor exits it runs each buffer's delete
+  ; hook in turn, and one taken from under it would crash it, while callbacks are not run then
+  !iif &not &lfind .ai-chat.killed #l0  set-variable .ai-chat.killed &spr "%s%s|" .ai-chat.killed #l0
+  1 create-callback ai-chat-cleanup
   !iif &seq .ai-chat.current #l0  set-variable .ai-chat.current "*ai-chat*"
   !iif &len #l1  !force execute-named-command #l1
 !emacro
 
-; end the request of chat @1, which is being killed, its reply has nowhere to go. Killing the
-; pipe's buffer stops curl, and its last call is not run
+; remove the buffers of the chats in .ai-chat.killed, as a callback once their delete hooks are
+; over: the pipe, JSON and tool calls of their requests, a review of their edits, a command's
+; output shown from them, and once no chat is left the lists of models and chats and the preview
+0 define-macro ai-chat-cleanup
+  set-variable #l9 .ai-chat.killed
+  set-variable .ai-chat.killed "|"
+  set-variable #l8 0
+  !while &not &seq &set #l0 &lget #l9 &inc #l8 1 ""
+    ; a chat of the same name may have been made since
+    !iif &exi &spr ":%s:" #l0  !continue
+    !force 0 delete-buffer &spr "*ai-stream:%s*" #l0
+    !force 0 delete-buffer &spr "*ai-body:%s*" #l0
+    set-variable #l6 #l0
+    str-to-regex #l6
+    set-variable $buffer-names &spr "\\*ai-tc:%s\\(:[0-9]+\\)?\\*" #l6
+    set-variable #l2 "|"
+    !while &not &seq &set #l3 $buffer-names ""
+      set-variable #l2 &spr "%s%s|" #l2 #l3
+    !done
+    set-variable #l4 0
+    !while &not &seq &set #l3 &lget #l2 &inc #l4 1 ""
+      !force 0 delete-buffer #l3
+    !done
+    !if &exi ":*ai-diff*:"
+      !if &seq &ind ":*ai-diff*:ai-diff-chat" #l0
+        !force 0 delete-buffer "*ai-diff*"
+        !force 0 delete-buffer "*ai-diff-edits*"
+      !endif
+    !endif
+    !iif &seq .ai-attach.chat #l0  !force 0 delete-buffer "*ai-attachment*"
+  !done
+  set-variable $buffer-names "^\\*ai-chat\\(:.*\\)?\\*$"
+  !if &seq $buffer-names ""
+    !force 0 delete-buffer "*ai-models*"
+    !force 0 delete-buffer "*ai-chats*"
+    !force 0 delete-buffer "*ai-request*"
+  !endif
+!emacro
+
+; end the request of chat @1, which is being killed, its reply has nowhere to go: the load's calls
+; are not taken from now on, and ai-chat-cleanup removes its buffers, which stops it
 0 define-macro ai-abandon
   set-variable #l0 @1
   ai-ctx-load #l0
-  !if &exi &spr ":%s:" .ai-send.pipe
-    set-variable &ind &spr ":%s:ai-abandon" .ai-send.pipe 1
-    !force 0 delete-buffer .ai-send.pipe
-  !endif
-  !force 0 delete-buffer .ai-send.resp
-  ai-request-clear
-  !force 0 delete-buffer .ai-send.tcb
-  set-variable #l1 0
-  !while &les #l1 .ai-send.tc-n
-    ai-tc-buffer #l1
-    !force 0 delete-buffer #l9
-    set-variable #l1 &add #l1 1
-  !done
+  !iif &exi &spr ":%s:" .ai-send.pipe  set-variable &ind &spr ":%s:ai-abandon" .ai-send.pipe 1
+  set-variable .ai-send.req-key ""
+  set-variable .ai-send.retry-at 0
   set-variable .ai-send.busy 0
   ai-busy-set #l0 0
   set-variable .ai-send.ctx ""
@@ -763,14 +772,10 @@ define-macro ai-chat-keys
   ml-write "[AI: the chat was killed, its request is stopped]"
 !emacro
 
-; remove the request's files, which hold the chat and the key, and forget its key
+; remove the request's buffer, which holds the chat, and forget its key. Nothing of it is written
+; to a file
 0 define-macro ai-request-clear
-  !iif &len .ai-send.req-file  !force 0x20 file-op .ai-send.req-file
-  !iif &len .ai-send.hdr-file  !force 0x20 file-op .ai-send.hdr-file
-  !iif &len .ai-send.rsp-file  !force 0x20 file-op .ai-send.rsp-file
-  set-variable .ai-send.req-file ""
-  set-variable .ai-send.hdr-file ""
-  set-variable .ai-send.rsp-file ""
+  !force 0 delete-buffer .ai-send.body
   set-variable .ai-send.req-key ""
   set-variable .ai-send.retry-at 0
 !emacro
@@ -809,9 +814,9 @@ define-macro ai-chat-keys
     !endif
   !done
   set-variable .ai-send.target #l0
-  ; the buffers of its request: the pipe, the built-in client's reply and the tool calls
+  ; the buffers of its request: the JSON posted, the reply it loads and the tool calls
+  set-variable .ai-send.body &spr "*ai-body:%s*" #l0
   set-variable .ai-send.pipe &spr "*ai-stream:%s*" #l0
-  set-variable .ai-send.resp &spr "*ai-response:%s*" #l0
   set-variable .ai-send.tcb &spr "*ai-tc:%s*" #l0
 !emacro
 
@@ -2271,9 +2276,10 @@ define-macro ai-chat
   insert-string "\""
 !emacro
 
-; build the request for the chat in the current buffer in a temporary file .ai-send.req-file, streamed
-; when @1 is 1, and when @2 is 1 asking the model to go on with its last reply. When @3 is 1 the
-; request is written to *ai-req* as text to read, as ai-preview shows it, and not to a file
+; build the request for the chat in the current buffer in its buffer .ai-send.body, which is posted
+; as it is, streamed when @1 is 1, and when @2 is 1 asking the model to go on with its last reply.
+; .ai-send.req-size is its size in characters. When @3 is 1 the request is written to *ai-req* as
+; text to read, as ai-preview shows it
 0 define-macro ai-build-request
   set-variable #l1 @1
   !force set-variable #l2 @2
@@ -2388,11 +2394,13 @@ define-macro ai-chat
     !return
   !endif
   insert-string "]}\n"
-  set-variable .ai-send.req-file &cat $temp-name ".json"
-  ; it holds the chat and its attachments
-  !iif &not &seq $platform "windows"  set-variable $buffer-fmod 384
-  0 write-buffer .ai-send.req-file
-  0 delete-buffer $buffer-bname
+  ; it is kept to be posted, by ai-http-run, and sent again when the request is tried again. It
+  ; holds the chat and its attachments, so it is never written to a file
+  !force 0 delete-buffer .ai-send.body
+  set-variable $buffer-bname .ai-send.body
+  !force set-variable $buffer-encoding "utf8"
+  2 count-words
+  set-variable .ai-send.req-size &lget $result 3
   !force 0 delete-buffer "*ai-req-st*"
   !force 0 delete-buffer "*ai-req-tc*"
   !force 0 delete-buffer "*ai-att*"
@@ -2611,10 +2619,11 @@ define-macro ai-chat
     beginning-of-buffer
     !force search-buffer "me" "[^ \t\r\n]"
     !if $status
+      ; such as a proxy's error page
       beginning-of-line
-      set-variable #l1 &trb @wl
+      set-variable #l1 &lef &trb @wl 300
+      !iif &gre #l2 0  set-variable #l1 &spr "HTTP %d, %s" #l2 #l1
     !endif
-    !iif &gre #l2 0  set-variable #l1 &spr "HTTP %d, %s" #l2 #l1
     ai-target-insert &spr "[AI error: %s]" #l1
   !endif
   find-buffer #l0
@@ -2945,18 +2954,28 @@ define-macro ai-chat
   ai-target-mark
 !emacro
 
-; show how each request is going in its chat's mode line, once a second while one runs
+; show how each request is going in its chat's mode line, once a second while one runs, and stop
+; those from which nothing has come for %ai-timeout seconds
 0 define-macro ai-tick
   ; the stored state of each chat with a request running is read, that loaded is stored first
   ai-ctx-store
   ai-now
   set-variable #l8 #l9
   set-variable #l0 $buffer-bname
+  set-variable #l5 "|"
   set-variable #l6 0
   !while &not &seq &set #l7 &lget .ai-send.busy-chats &inc #l6 1 ""
     !iif &not &exi &spr ":%s:" #l7  !continue
     set-variable #l1 &sub #l8 &ind &spr ":%s:ai-rq-t0" #l7
     set-variable #l3 &ind &spr ":%s:ai-rq-retry-at" #l7
+    !if &not #l3
+      ; the client waits for as long as the reply takes once it has started
+      set-variable #l4 &ind &spr ":%s:ai-rq-t-data" #l7
+      set-variable #l9 &ind &spr ":%s:ai-rq-req-timeout" #l7
+      !if &and &gre #l4 0 &gre #l9 0
+        !iif &gre &sub #l8 #l4 #l9  set-variable #l5 &spr "%s%s|" #l5 #l7
+      !endif
+    !endif
     !if #l3
       set-variable #l2 &spr "trying again in %ds" &sub #l3 #l8
     !elif &ind &spr ":%s:ai-rq-got" #l7
@@ -2973,7 +2992,36 @@ define-macro ai-chat
     !iif &exi :ai-chat  ai-chat-mode-line #l2
     find-buffer #l0
   !done
+  ; stopped once the list is read, as each ends its request
+  set-variable #l6 0
+  !while &not &seq &set #l7 &lget #l5 &inc #l6 1 ""
+    !iif &exi &spr ":%s:" #l7  ai-timeout-stop #l7
+  !done
   !iif &gre &len .ai-send.busy-chats 1  1000 create-callback ai-tick
+!emacro
+
+; stop the request of chat @1, from which nothing has come for its %ai-timeout seconds, run from
+; ai-tick. The load's last call, made as it is stopped, ends the request, see ai-stream-pipe
+0 define-macro ai-timeout-stop
+  set-variable #l0 @1
+  set-variable #l9 $buffer-bname
+  ai-cb-save
+  ai-ctx-load #l0
+  set-variable #l8 .ai-send.pipe
+  !if &exi &spr ":%s:" #l8
+    find-buffer #l8
+    !if &bmod "pipe"
+      set-variable .ai-send.stopped &spr "the server sent nothing for %ds" .ai-send.req-timeout
+      !force ipipe-kill
+    !else
+      ; not loading, which C-c C-k resets, so it is not stopped every second
+      set-variable .ai-send.t-data 0
+    !endif
+    find-buffer #l9
+  !else
+    set-variable .ai-send.t-data 0
+  !endif
+  ai-cb-restore
 !emacro
 
 ; put the chat's mode line back
@@ -3265,12 +3313,12 @@ define-macro ai-chat
   set-variable $result 1
 !emacro
 
-; set #p6 to how a request that failed with HTTP status @1, 0 for no connection, with its reply in
-; the current buffer, is tried again: -1 not at all, when the account is out of credit or the server
-; asks for a wait of over 2 minutes, else the seconds it asks to wait, 0 when it does not say.
-; curl writes the reply's headers to .ai-send.rsp-file
+; set #p6 to how a request that failed, with its reply in the current buffer, is tried again: -1
+; not at all, when the account is out of credit or the server asks for a wait of over 2 minutes,
+; else the seconds it asks to wait, 0 when it does not say. The client does not give the reply's
+; headers, so the wait comes from the error's text, as OpenAI's "Please try again in 1.5s" or
+; Gemini's "retryDelay": "30s"
 0 define-macro ai-retry-how
-  set-variable #l1 @1
   set-variable #p6 0
   ; waiting does not give more credit
   beginning-of-buffer
@@ -3279,26 +3327,67 @@ define-macro ai-chat
     set-variable #p6 -1
     !return
   !endif
-  !iif &not &len .ai-send.rsp-file  !return
-  set-variable #l0 $buffer-bname
-  set-variable #l2 0
-  ai-temp-buffer "*ai-rsp*"
-  !force insert-file .ai-send.rsp-file
+  ; the wait in whole seconds, -1 while none is found
+  set-variable #l2 -1
   beginning-of-buffer
-  !force search-buffer "me" "^[Rr][Ee][Tt][Rr][Yy]-[Aa][Ff][Tt][Ee][Rr]-[Mm][Ss]:[ \t]*\\([0-9]+\\)"
+  !force search-buffer "me" "[Tt]ry again in \\([0-9.]+\\)ms"
   !if $status
-    set-variable #l2 &div &add @s1 999 1000
-  !else
-    beginning-of-buffer
-    !force search-buffer "me" "^[Rr][Ee][Tt][Rr][Yy]-[Aa][Ff][Tt][Ee][Rr]:[ \t]*\\([0-9]+\\)"
-    !iif $status  set-variable #l2 @s1
+    set-variable #l1 @s1
+    ai-ceil #l1
+    set-variable #l2 &div &add #l9 999 1000
   !endif
-  0 delete-buffer "*ai-rsp*"
-  find-buffer #l0
+  !if &les #l2 0
+    beginning-of-buffer
+    !force search-buffer "me" "[Tt]ry again in [0-9]+h"
+    !iif $status  set-variable #l2 3600
+  !endif
+  !if &les #l2 0
+    beginning-of-buffer
+    !force search-buffer "me" "[Tt]ry again in \\([0-9]+\\)m\\([0-9.]*\\)"
+    !if $status
+      set-variable #l1 @s1
+      set-variable #l3 @s2
+      !if &gre #l1 1
+        set-variable #l2 3600
+      !else
+        ai-ceil #l3
+        set-variable #l2 &add &mul #l1 60 #l9
+      !endif
+    !endif
+  !endif
+  !if &les #l2 0
+    beginning-of-buffer
+    !force search-buffer "me" "[Tt]ry again in \\([0-9.]+\\)s"
+    !if $status
+      set-variable #l1 @s1
+      ai-ceil #l1
+      set-variable #l2 #l9
+    !endif
+  !endif
+  !if &les #l2 0
+    beginning-of-buffer
+    !force search-buffer "me" "\"retryDelay\"[ \t\r\n]*:[ \t\r\n]*\"\\([0-9.]+\\)s\""
+    !if $status
+      set-variable #l1 @s1
+      ai-ceil #l1
+      set-variable #l2 #l9
+    !endif
+  !endif
   !if &gre #l2 120
     set-variable #p6 -1
   !elif &gre #l2 0
     set-variable #p6 #l2
+  !endif
+!emacro
+
+; set #p9 to number @1, which may have a decimal point, rounded up to a whole number
+0 define-macro ai-ceil
+  set-variable #l1 @1
+  set-variable #l2 &sin "." #l1
+  !if #l2
+    set-variable #p9 &add &lef #l1 &sub #l2 1 &con &xse &rig #l1 #l2 "[0-9]*[1-9][0-9]*" 1 0
+  !else
+    set-variable #p9 &add #l1 0
   !endif
 !emacro
 
@@ -3342,37 +3431,56 @@ define-macro ai-chat
     !endif
     set-variable .ai-send.req-key #l9
   !endif
-  !if &seq .ai-send.req-how "curl"
-    !force ai-curl-run
-  !else
-    !force ai-http-start
-  !endif
+  !force ai-http-run
   !if &not $status
     ai-target-insert "[AI error: the request macro failed]"
     ai-finish
   !endif
 !emacro
 
-; $result is 1 when the reply in the current buffer, from the built in client, failed for a
-; reason that may pass: no reply, a rate limit or a server error
+; $result is 1 when a request that failed with HTTP status @1, or the client's error @1, may
+; work when sent again: no connection or no reply, a rate limit, a server error, or nothing sent
+; for %ai-timeout seconds (-1009 with .ai-send.stopped saying so). Not a bad address, a
+; certificate refused or a redirect, which a POST cannot follow
 0 define-macro ai-http-retryable
-  beginning-of-buffer
-  set-variable $result 1
-  !force search-buffer "me" "[^ \t\r\n]"
-  !iif &not $status  !return
-  ; waiting does not give more credit
-  beginning-of-buffer
-  !force search-buffer "me" "insufficient_quota\\|billing_hard_limit"
-  !if $status
-    set-variable $result 0
-    !return
+  set-variable #l1 @1
+  set-variable $result 0
+  !if &gre #l1 0
+    !iif &or &equ #l1 429 &not &les #l1 500  set-variable $result 1
+  !elif &equ #l1 -1009
+    !iif &len .ai-send.stopped  set-variable $result 1
+  !elif &not &lfind "|-1|-5|-7|-9|" #l1
+    set-variable $result 1
   !endif
-  beginning-of-buffer
-  !force search-buffer "me" "rate.limit\\|server_error\\|overloaded\\|temporarily unavailable\\|\"code\"[ \t\r\n]*:[ \t\r\n]*5[0-9][0-9]"
-  set-variable $result $status
 !emacro
 
-; the reply of the built in client in the current buffer
+; set #p9 to what went wrong for a request to URL @2 that failed with HTTP status @1, or with the
+; client's error @1, see find-file
+0 define-macro ai-http-why
+  set-variable #l1 @1
+  set-variable #l2 @2
+  !if &gre #l1 0
+    set-variable #p9 &spr "HTTP %d" #l1
+    !return
+  !elif &equ #l1 -1009
+    set-variable #p9 "the request was stopped"
+    !return
+  !endif
+  ; the server is named by its scheme, host and port
+  !iif &xse #l2 "\\([a-z]+://[^/]*\\).*"  set-variable #l2 @s1
+  set-variable #l3 ""
+  !iif &or &les #l1 -10 &not &les #l1 0  set-variable #l1 -11
+  !iif &not &les #l1 -10  set-variable #l3 &lget "|the request could not be made|the server %s was not found|no connection to %s|the secure connection to %s failed|the certificate of %s was refused, see %%http-flags|the request could not be sent|the request could not be read|no reply from %s|the server redirected the request|the connection was lost|" &sub 0 #l1
+  !if &seq #l3 ""
+    set-variable #l3 "the request failed"
+  !elif &sin "%s" #l3
+    set-variable #l3 &spr #l3 #l2
+  !endif
+  set-variable #p9 &spr "%s (error %d)" #l3 @1
+!emacro
+
+; the reply in the current buffer when it was not streamed, a single JSON object, as from a server
+; that does not stream
 0 define-macro ai-http-parse
   !if .ai-send.req-resp
     ; the responses API's thinking summaries, text and function calls, in order
@@ -3428,66 +3536,47 @@ define-macro ai-chat
   !iif $status  ai-usage-parse 1
 !emacro
 
-; when the requests use the built-in client and %sock-recv-timeout is not set, set it to
-; %ai-timeout. It is the limit of every URL the editor loads, and only taken when the first is,
-; so it is left alone for curl
+; set %sock-recv-timeout, the wait for a reply's header, to %ai-timeout unless it is set. It is the
+; limit of every URL the editor loads, and only taken when the first is
 0 define-macro ai-http-timeout
-  !iif &exi %sock-recv-timeout  !return
-  set-variable #l1 %ai-transport
-  !iif &seq #l1 ""  set-variable #l1 &con &seq &which %ai-curl "ERROR" "http" "curl"
-  !iif &seq #l1 "http"  set-variable %sock-recv-timeout %ai-timeout
+  !iif &not &exi %sock-recv-timeout  set-variable %sock-recv-timeout %ai-timeout
 !emacro
 
-; the built-in HTTP client, waits for the whole reply
-0 define-macro ai-http-start
-  set-variable #l0 $buffer-bname
+; set the HTTP variables for a request with key @1 posting buffer @2, or a GET when @2 is "",
+; keeping the user's own in #p1 to #p6 for ai-http-vars-restore. The key is only in %http-header,
+; flag d of %http-flags would log it in *http-console*, and the user's cookies are not sent
+0 define-macro ai-http-vars-set
+  set-variable #l1 @1
+  set-variable #l2 @2
   ai-http-timeout
-  set-variable #l1 &exi %http-header
-  !iif #l1  set-variable #l2 %http-header
-  set-variable #l3 &exi %http-flags
-  !iif #l3  set-variable #l4 %http-flags
-  set-variable %http-header ":POST:Content-Type: application/json"
-  !iif &len .ai-send.req-key  set-variable %http-header &spr "%s\r\nAuthorization: Bearer %s" %http-header .ai-send.req-key
-  ; flag d would log the key to *http-console*
-  !iif #l3  set-variable %http-flags &rep #l4 "d" ""
-  set-variable %http-post-file .ai-send.req-file
-  ai-temp-buffer .ai-send.resp
-  ml-write &spr "[AI: waiting for %s%s...]" .ai-send.model .ai-send.req-note
-  !force insert-file .ai-send.req-url
-  !force unset-variable %http-post-file
-  !if #l1
-    set-variable %http-header #l2
+  set-variable #p1 &exi %http-header
+  !iif #p1  set-variable #p2 %http-header
+  set-variable #p3 &exi %http-flags
+  !iif #p3  set-variable #p4 %http-flags
+  set-variable #p5 &exi %http-cookies
+  !iif #p5  set-variable #p6 %http-cookies
+  ; the headers follow the method, separated by CR LF, an empty one would end them
+  set-variable #l3 &con &len #l1 &cat "Authorization: Bearer " #l1 ""
+  !if &len #l2
+    set-variable %http-header &cat ":POST:Content-Type: application/json" &con &len #l3 &cat "\r\n" #l3 ""
+    set-variable %http-post-file &cat "*" #l2
   !else
-    unset-variable %http-header
+    set-variable %http-header &cat ":GET:" #l3
   !endif
-  !iif #l3  set-variable %http-flags #l4
-  ai-http-parse
-  !if &not &or .ai-send.got .ai-send.tc-n
-    ai-http-empty
-    !if $result
-      set-variable .ai-send.empty 1
-    !else
-      ; the built-in client does not give the HTTP status, a refused key is told by its message
-      beginning-of-buffer
-      !force search-buffer "me" "invalid_api_key\\|[Ii]ncorrect API key\\|[Uu]nauthori[sz]ed\\|[Ii]nvalid authentication\\|[Ee]xpired"
-      !if $status
-        ai-key-refresh
-        !if $result
-          find-buffer #l0
-          !return
-        !endif
-      !endif
-      ai-http-retryable
-      !if &and $result &les .ai-send.attempt %ai-retries
-        ai-retry-later "the server did not reply"
-        find-buffer #l0
-        !return
-      !endif
-      ai-reply-error "no reply from the server" 0
-    !endif
+  !iif #p3  set-variable %http-flags &rep #p4 "d" ""
+  !iif #p5  unset-variable %http-cookies
+!emacro
+
+; put back the HTTP variables kept by ai-http-vars-set in #p1 to #p6
+0 define-macro ai-http-vars-restore
+  !force unset-variable %http-post-file
+  !if #p1
+    set-variable %http-header #p2
+  !else
+    !force unset-variable %http-header
   !endif
-  ai-finish
-  find-buffer #l0
+  !iif #p3  set-variable %http-flags #p4
+  !iif #p5  set-variable %http-cookies #p6
 !emacro
 
 ; $result is 1 when the reply in the current buffer is one with no text, such as when the model's
@@ -3502,14 +3591,6 @@ define-macro ai-chat
   set-variable $result $status
 !emacro
 
-; note why curl ended the reply early, its message in the current buffer, else exit code @1
-0 define-macro ai-curl-stopped
-  set-variable .ai-send.stopped &spr "curl exit code %d" @1
-  end-of-buffer
-  !force search-buffer "bme" "\\(curl: ([0-9]+) .*[^ \t\r\n]\\)"
-  !iif $status  set-variable .ai-send.stopped @s1
-!emacro
-
 ; the error message in a streamed event, from the point at its JSON string, is put in the reply
 0 define-macro ai-reply-failed
   !iif .ai-send.got  ai-target-insert "\n\n"
@@ -3519,125 +3600,169 @@ define-macro ai-chat
   set-variable .ai-send.failed 1
 !emacro
 
-; curl, the reply streams in as server-sent events through ai-stream-ipipe
-0 define-macro ai-curl-run
+; send the request loaded, posting its buffer .ai-send.body to its own server, .ai-send.req-url,
+; as the settings in use may have changed for another chat. The reply loads in the background
+; into the pipe buffer .ai-send.pipe as server-sent events, taken as they come by ai-stream-ipipe
+0 define-macro ai-http-run
   set-variable #l0 $buffer-bname
-  set-variable .ai-send.hdr-file &cat $temp-name ".hdr"
-  ai-temp-buffer "*ai-hdr*"
-  insert-string "Content-Type: application/json\n"
-  !iif &len .ai-send.req-key  insert-string &spr "Authorization: Bearer %s\n" .ai-send.req-key
-  !iif &not &seq $platform "windows"  set-variable $buffer-fmod 384
-  0 write-buffer .ai-send.hdr-file
-  ; write-buffer renames the buffer after the file
-  0 delete-buffer $buffer-bname
-  ; the HTTP status is written after the reply so a busy server can be tried again
-  ; the reply's headers, for the wait a busy server asks for, in a file only the user may read
-  !if &not &len .ai-send.rsp-file
-    set-variable .ai-send.rsp-file &cat $temp-name ".rsp"
-    ai-temp-buffer "*ai-rsp*"
-    insert-string "\n"
-    !iif &not &seq $platform "windows"  set-variable $buffer-fmod 384
-    !force 0 write-buffer .ai-send.rsp-file
-    0 delete-buffer $buffer-bname
-    find-buffer #l0
-  !endif
-  ; the request's own server and curl, the settings in use may have changed for another chat
-  set-variable #l1 &spr "%s -sS -N --connect-timeout 30 --speed-limit 1 --speed-time %d %s --write-out \"\\nai-http-status:%%{http_code}\\n\" -D \"%s\" -H \"@%s\" --data-binary \"@%s\" \"%s\" 2>&1" .ai-send.req-curl .ai-send.req-timeout .ai-send.req-curl-args .ai-send.rsp-file .ai-send.hdr-file .ai-send.req-file .ai-send.req-url
-  set-variable .ai-send.sline 1
-  !force 0 delete-buffer .ai-send.pipe
-  !force 0x20c2 ipipe-shell-command #l1 .ai-send.pipe ai-stream-ipipe
-  set-variable #l2 $status
-  ; the request's files, removed by the pipe if its chat goes, see ai-stream-ipipe
-  !if &exi &spr ":%s:" .ai-send.pipe
-    set-variable &ind &spr ":%s:ai-files" .ai-send.pipe &spr "|%s|%s|%s|" .ai-send.hdr-file .ai-send.req-file .ai-send.rsp-file
-  !endif
-  find-buffer #l0
-  !if #l2
-    ml-write &spr "[AI: asking %s%s... C-c C-k to cancel]" .ai-send.model .ai-send.req-note
-  !else
-    ai-target-insert &spr "[AI error: failed to run %s]" .ai-send.req-curl
+  !if &not &exi ipipe-find-file
+    ai-target-insert "[AI error: this version of MicroEmacs has no ipipe-find-file, which the requests need]"
     ai-finish
+    !return
   !endif
+  set-variable .ai-send.sline 1
+  set-variable .ai-send.stopped ""
+  ai-now
+  set-variable .ai-send.t-data #l9
+  !force 0 delete-buffer .ai-send.pipe
+  ; #l1 to #l6 keep the user's HTTP variables
+  ai-http-vars-set .ai-send.req-key .ai-send.body
+  ; the URL's own buffer is shown and made current, $result is only set when its load has ended
+  ; before the command returns
+  set-variable $result "none"
+  !force 0x91 ipipe-find-file .ai-send.req-url ai-stream-ipipe
+  set-variable #l7 $result
+  ai-http-vars-restore
+  set-variable #l8 0
+  !if &exi :ai-stream-new
+    ai-stream-take
+    !if &exi :ai-stream-end
+      ; it failed at once, its last call was made before it was the request's
+      set-variable #l7 :ai-stream-end
+      set-variable #l8 1
+    !endif
+  !elif &and &not &seq $buffer-bname #l0 &not &seq #l7 "none"
+    ; without ipipes, see $system, the command loads it as find-file does and the callback is not
+    ; run, so the editor waits for the whole reply
+    ai-stream-take
+    set-variable #l8 1
+  !else
+    ; nothing was loaded, a buffer already had the URL
+    set-variable #l6 &con &seq $buffer-bname #l0 "" $buffer-bname
+    find-buffer #l0
+    !if &len #l6
+      ai-target-insert &spr "[AI error: %s is open in buffer %s, kill it to send]" .ai-send.req-url #l6
+    !else
+      ai-target-insert &spr "[AI error: the request to %s could not be started]" .ai-send.req-url
+    !endif
+    ai-finish
+    !return
+  !endif
+  !iif #l8  ai-stream-pipe #l7 0
+  find-buffer #l0
+  !iif &not #l8  ml-write &spr "[AI: asking %s%s... C-c C-k to cancel]" .ai-send.model .ai-send.req-note
+!emacro
+
+; make the current buffer, the load of the URL ai-http-run has just started, the pipe of the
+; request loaded
+0 define-macro ai-stream-take
+  ; another request to the same URL would be switched to it rather than loaded
+  set-variable $buffer-fname ""
+  set-variable $buffer-bname .ai-send.pipe
+  set-variable :ai-stream-chat .ai-send.target
+  set-variable :ai-stream-name .ai-send.pipe
+  1 buffer-mode "hide"
+  -1 buffer-mode "view"
+  -1 buffer-mode "undo"
+  -1 buffer-mode "autosv"
+  -1 buffer-mode "backup"
+  -1 buffer-mode "time"
+  ; the text is UTF-8, which would be guessed from its first non-ASCII character, and that may come
+  ; cut in two
+  !force set-variable $buffer-encoding "utf8"
 !emacro
 
 0 define-macro ai-stream-event
   set-variable #l0 &lef @wl 14
   !iif &not &seq &lef #l0 5 "data:"  !return
   !iif &xse #l0 "data:[ \t]*\\[DONE\\].*"  !return
+  ; the searches keep to the event, its line or -@1 lines
+  set-variable #l8 @1
   !if .ai-send.req-resp
-    ai-stream-event-r
+    ai-stream-event-r #l8
     !return
   !endif
+  set-variable #l9 $window-line
   ; an error during the reply
-  !force -1 search-buffer "me" "\"error\"[ \t]*:[ \t]*{"
+  !force #l8 search-buffer "me" "\"error\"[ \t]*:[ \t]*{"
   !if $status
-    !force -1 search-buffer "me" "\"message\"[ \t]*:[ \t]*\""
+    !force #l8 search-buffer "me" "\"message\"[ \t]*:[ \t]*\""
     !iif $status  ai-reply-failed
     !return
   !endif
-  beginning-of-line
+  set-variable $window-line #l9
   ; the usage comes in an event of its own at the end, when asked for
-  !force -1 search-buffer "me" "\"usage\"[ \t]*:[ \t]*{"
-  !iif $status  ai-usage-parse -1
-  beginning-of-line
-  !force -1 search-buffer "me" "\"finish_reason\"[ \t]*:[ \t]*\"\\([a-z_]+\\)\""
+  !force #l8 search-buffer "me" "\"usage\"[ \t]*:[ \t]*{"
+  !iif $status  ai-usage-parse #l8
+  set-variable $window-line #l9
+  !force #l8 search-buffer "me" "\"finish_reason\"[ \t]*:[ \t]*\"\\([a-z_]+\\)\""
   !iif $status  set-variable .ai-send.finish-reason @s1
-  beginning-of-line
-  !force -1 search-buffer "me" "\"delta\"[ \t]*:[ \t]*{"
+  set-variable $window-line #l9
+  !force #l8 search-buffer "me" "\"delta\"[ \t]*:[ \t]*{"
   !iif &not $status  !return
-  set-variable #l1 $window-col
-  !force -1 search-buffer "me" "\"reasoning\\(_content\\)?\"[ \t]*:[ \t]*\""
+  set-variable #l1 $window-line
+  set-variable #l2 $window-col
+  !force #l8 search-buffer "me" "\"reasoning\\(_content\\)?\"[ \t]*:[ \t]*\""
   !iif $status  ai-reply-reasoning
-  set-variable $window-col #l1
-  !force -1 search-buffer "me" "\"content\"[ \t]*:[ \t]*\""
+  set-variable $window-line #l1
+  set-variable $window-col #l2
+  !force #l8 search-buffer "me" "\"content\"[ \t]*:[ \t]*\""
   !iif $status  ai-reply-text
-  set-variable $window-col #l1
-  !force -1 search-buffer "me" "\"tool_calls\"[ \t]*:[ \t]*\\["
+  set-variable $window-line #l1
+  set-variable $window-col #l2
+  !force #l8 search-buffer "me" "\"tool_calls\"[ \t]*:[ \t]*\\["
   !iif $status  ai-tc-array 1
 !emacro
 
-; an event of the responses API
+; an event of the responses API, its searches keep to the event, its line or -@1 lines
 0 define-macro ai-stream-event-r
-  !force -1 search-buffer "me" "\"type\"[ \t]*:[ \t]*\"\\([a-z_.]+\\)\""
+  set-variable #l8 @1
+  !force #l8 search-buffer "me" "\"type\"[ \t]*:[ \t]*\"\\([a-z_.]+\\)\""
   !iif &not $status  !return
   set-variable #l1 @s1
   !if &seq #l1 "response.output_text.delta"
-    !force -1 search-buffer "me" "\"delta\"[ \t]*:[ \t]*\""
+    !force #l8 search-buffer "me" "\"delta\"[ \t]*:[ \t]*\""
     !iif $status  ai-reply-text
   !elif &or &seq #l1 "response.reasoning_summary_text.delta" &seq #l1 "response.reasoning_text.delta"
-    !force -1 search-buffer "me" "\"delta\"[ \t]*:[ \t]*\""
+    !force #l8 search-buffer "me" "\"delta\"[ \t]*:[ \t]*\""
     !iif $status  ai-reply-reasoning
   !elif &seq #l1 "response.reasoning_summary_part.added"
     ; summary parts are paragraphs
     !iif &equ .ai-send.think 1  ai-target-insert "\n\n"
   !elif &seq #l1 "response.output_item.done"
-    !force -1 search-buffer "me" "\"item\"[ \t]*:[ \t]*{"
+    !force #l8 search-buffer "me" "\"item\"[ \t]*:[ \t]*{"
     !iif &not $status  !return
-    set-variable #l2 $window-col
-    !force -1 search-buffer "me" "\"type\"[ \t]*:[ \t]*\"function_call\""
+    set-variable #l2 $window-line
+    set-variable #l3 $window-col
+    !force #l8 search-buffer "me" "\"type\"[ \t]*:[ \t]*\"function_call\""
     !iif &not $status  !return
-    set-variable $window-col #l2
-    ai-resp-call -1
+    set-variable $window-line #l2
+    set-variable $window-col #l3
+    ai-resp-call #l8
   !elif &lfind "|response.completed|response.incomplete|response.failed|" #l1
-    set-variable #l2 $window-col
-    !force -1 search-buffer "me" "\"usage\"[ \t]*:[ \t]*{"
-    !iif $status  ai-usage-parse -1
-    set-variable $window-col #l2
-    !force -1 search-buffer "me" "\"incomplete_details\"[ \t]*:[ \t]*{[^}\n]*\"reason\"[ \t]*:[ \t]*\"\\([a-z_]+\\)\""
+    set-variable #l2 $window-line
+    set-variable #l3 $window-col
+    !force #l8 search-buffer "me" "\"usage\"[ \t]*:[ \t]*{"
+    !iif $status  ai-usage-parse #l8
+    set-variable $window-line #l2
+    set-variable $window-col #l3
+    !force #l8 search-buffer "me" "\"incomplete_details\"[ \t]*:[ \t]*{[^}\n]*\"reason\"[ \t]*:[ \t]*\"\\([a-z_]+\\)\""
     !iif $status  set-variable .ai-send.finish-reason &con &seq @s1 "content_filter" "content_filter" "length"
-    set-variable $window-col #l2
+    set-variable $window-line #l2
+    set-variable $window-col #l3
     !if &seq #l1 "response.failed"
-      !force -1 search-buffer "me" "\"message\"[ \t]*:[ \t]*\""
+      !force #l8 search-buffer "me" "\"message\"[ \t]*:[ \t]*\""
       !iif $status  ai-reply-failed
     !endif
   !elif &seq #l1 "error"
-    !force -1 search-buffer "me" "\"message\"[ \t]*:[ \t]*\""
+    !force #l8 search-buffer "me" "\"message\"[ \t]*:[ \t]*\""
     !iif $status  ai-reply-failed
   !endif
 !emacro
 
-; process each complete event, a blank line ends an event and lines over 2046
-; characters arrive wrapped so are joined back first
+; process each complete event, a blank line ends an event and its lines are joined, as a line
+; longer than the editor's line limit is broken. When @1 is 0 the reply has ended, so the last
+; event is complete without its blank line
 0 define-macro ai-stream-parse
   set-variable $window-line .ai-send.sline
   !repeat
@@ -3651,44 +3776,95 @@ define-macro ai-chat
     !until &sin @wc "\n"
     !iif &and @1 &seq @wc ""  !break
     set-variable #l2 $window-line
-    ; an event's name, id or retry time, or a comment, is a line of its own before its data
     set-variable $window-line #l1
+    ; text that is not an event, such as the reply of a server that does not stream, is left whole
+    ; for ai-http-parse
+    !if &not &or &seq @wc ":" &xse @wl "\\(data\\|event\\|id\\|retry\\):.*"
+      set-variable .ai-send.sline #l2
+      set-variable $window-line #l2
+      !continue
+    !endif
+    ; an event's name, id or retry time, or a comment, is a line of its own before its data
     !while &and &les &add #l1 1 #l2 &or &seq @wc ":" &xse @wl "\\(event\\|id\\|retry\\):.*"
       set-mark
       forward-line
       -1 kill-region
       set-variable #l2 &sub #l2 1
     !done
+    ; a line longer than a line may be is broken on load, flag 16 marking the break, and an event
+    ; that cannot be one line is taken by ai-stream-split
     set-variable $window-line #l1
-    !while &les &add #l1 1 #l2
+    set-variable #l3 0
+    set-variable #l4 0
+    !while &les $window-line #l2
+      !iif &band $line-flags 16  set-variable #l3 1
       end-of-line
-      forward-delete-char
-      set-variable #l2 &sub #l2 1
+      set-variable #l4 &add #l4 $window-col
+      forward-line
     !done
-    beginning-of-line
-    ai-stream-event
-    set-variable .ai-send.sline &add #l1 1
+    !if &or #l3 &gre #l4 65000
+      ai-stream-split #l1 #l2
+    !else
+      set-variable $window-line #l1
+      !while &les &add #l1 1 #l2
+        end-of-line
+        forward-delete-char
+        set-variable #l2 &sub #l2 1
+      !done
+      beginning-of-line
+      ai-stream-event -1
+    !endif
+    set-variable .ai-send.sline #l2
     set-variable $window-line .ai-send.sline
   !until &seq @wc ""
 !emacro
 
-; the pipe of a chat's request, *ai-stream:CHAT*, as a callback, with the state of its request loaded
+; take the event on lines @1 to @2 (exclusive) of the current buffer, which is too long for one
+; line, in a buffer of its own so its searches may run over its lines and no further
+0 define-macro ai-stream-split
+  set-variable #l0 $buffer-bname
+  set-variable $window-line @1
+  set-mark
+  set-variable $window-line @2
+  set-variable #l5 $system
+  set-variable $system &bor #l5 0x800000
+  copy-region
+  ai-temp-buffer "*ai-event*"
+  !force yank
+  -1 yank
+  set-variable $system #l5
+  beginning-of-buffer
+  !force ai-stream-event -1000000
+  find-buffer #l0
+  !force 0 delete-buffer "*ai-event*"
+!emacro
+
+; the pipe of a chat's request, *ai-stream:CHAT*, as a callback, with the state of its request
+; loaded. $result is the HTTP status once the header is in, and at the end, @# 0, the status or
+; the client's error. The calls made while ipipe-find-file starts the load, before ai-stream-take
+; makes it the request's, are left to ai-http-run
 0 define-macro ai-stream-ipipe
   set-variable #l9 $result
   set-variable #l8 @#
+  !if &not &exi :ai-stream-chat
+    set-variable :ai-stream-new 1
+    !iif &not #l8  set-variable :ai-stream-end #l9
+    !return
+  !endif
   !iif &exi :ai-abandon  !return
-  set-variable #l0 &mid $buffer-bname 11 &sub &len $buffer-bname 12
+  ; the reply's header names the buffer after the URL again
+  !if &not &seq $buffer-bname :ai-stream-name
+    !force set-variable $buffer-bname :ai-stream-name
+    set-variable $buffer-fname ""
+  !endif
+  set-variable #l0 :ai-stream-chat
   ai-cb-save
   !if &not &exi &spr ":%s:" #l0
-    ; the chat has gone, as when renamed, its output has nowhere to go, and its files, the key's
-    ; among them, are removed
+    ; the chat has gone, as when renamed, its reply has nowhere to go so the load is stopped, its
+    ; last call is not taken, and the request's buffer is removed
     set-variable :ai-abandon 1
-    !if &exi :ai-files
-      set-variable #l8 0
-      !while &not &seq &set #l9 &lget :ai-files &inc #l8 1 ""
-        !force 0x20 file-op #l9
-      !done
-    !endif
+    !iif &bmod "pipe"  !force ipipe-kill
+    !force 0 delete-buffer &spr "*ai-body:%s*" #l0
     ai-busy-set #l0 0
     !iif &seq .ai-send.ctx #l0  set-variable .ai-send.ctx ""
     !iif &seq #l1 #l0  set-variable #l1 ""
@@ -3736,66 +3912,61 @@ define-macro ai-chat
   !endif
 !emacro
 
-; the output of the pipe in the current buffer, curl's exit code @1 and @2 0 when it has ended
+; the reply in the current buffer, the pipe of the request loaded: its events are taken as they
+; come, and when it has ended, @2 0, @1 is its HTTP status or the client's error
 0 define-macro ai-stream-pipe
-  set-variable #l9 @1
+  ; each call brings something, for %ai-timeout, see ai-tick
+  ai-now
+  set-variable .ai-send.t-data #l9
+  set-variable #l7 @1
   set-variable #l8 @2
-  ; any output means curl has read the key, the pipe is called before that too
-  !if &and &len .ai-send.hdr-file &gre $window-eline 1
-    !force 0x20 file-op .ai-send.hdr-file
-    set-variable .ai-send.hdr-file ""
-  !endif
-  !if &not #l8
-    ; the HTTP status curl writes at the end, which is not an event
-    set-variable #l7 0
-    end-of-buffer
-    ; it may follow a reply with no newline at its end
-    !force search-buffer "bme" "ai-http-status:\\([0-9]+\\)"
-    !if $status
-      set-variable #l7 @s1
-      set-mark
-      end-of-line
-      -1 kill-region
-    !endif
-  !endif
   !force ai-stream-parse #l8
-  !if &not #l8
-    !if .ai-send.cancel
-    !elif &or .ai-send.got .ai-send.tc-n
-      ; a reply the connection cut off
-      !iif #l9  ai-curl-stopped #l9
-    !elif .ai-send.failed
-    !elif &and &not &les #l7 200 &les #l7 300
-      ; the server replied, but with no text or not to the end
-      !if #l9
-        ai-curl-stopped #l9
+  !iif #l8  !return
+  !if .ai-send.cancel
+  !elif &or .ai-send.got .ai-send.tc-n
+    ; a reply the connection cut off, or which stopped coming, its tool calls are not run
+    !if &and &les #l7 0 &not &len .ai-send.stopped
+      ai-http-why #l7 .ai-send.req-url
+      set-variable .ai-send.stopped #l9
+    !endif
+  !elif .ai-send.failed
+  !elif &and &not &les #l7 200 &les #l7 300
+    ; the server replied but not with text: a reply that was not streamed, or one with no text
+    beginning-of-buffer
+    !force search-buffer "me" "^data:"
+    !iif &not $status  ai-http-parse
+    !if &not &or .ai-send.got .ai-send.tc-n
+      ai-http-empty
+      !if $result
+        set-variable .ai-send.empty 1
       !else
-        ai-http-empty
-        !if $result
-          set-variable .ai-send.empty 1
-        !else
-          ai-reply-error "the server sent no reply" 0
-        !endif
+        ai-reply-error "the server sent no reply" 0
       !endif
-    !elif &and &equ #l7 401 &not .ai-send.key-retried
-      ; a key from %ai-api-key-command may have run out
-      ai-key-refresh
-      !iif $result  !return
-      ai-reply-error &spr "curl exit code %s" #l9 #l7
-    !elif &and &or &equ #l7 0 &or &equ #l7 429 &not &les #l7 500 &les .ai-send.attempt %ai-retries
-      ; no connection, a rate limit or a server error may pass, waiting as long as the server
-      ; asks, unless the account is out of credit
-      ai-retry-how #l7
+    !endif
+  !elif &and &equ #l7 401 &not .ai-send.key-retried
+    ; a key from %ai-api-key-command may have run out
+    ai-key-refresh
+    !iif $result  !return
+    ai-reply-error "the key was refused (HTTP 401)" 401
+  !else
+    ; why: the status, the client's error, or nothing sent for %ai-timeout seconds
+    ai-http-why #l7 .ai-send.req-url
+    !iif &len .ai-send.stopped  set-variable #l9 .ai-send.stopped
+    ai-http-retryable #l7
+    set-variable #l5 $result
+    set-variable .ai-send.stopped ""
+    ; no connection or no reply, a rate limit or a server error may pass, waiting as long as the
+    ; server asks, unless the account is out of credit
+    !if &and #l5 &les .ai-send.attempt %ai-retries
+      ai-retry-how
       !if &not &les #l6 0
-        ai-retry-later &con #l7 &spr "HTTP %d" #l7 "no connection" #l6
+        ai-retry-later #l9 #l6
         !return
       !endif
-      ai-reply-error &spr "curl exit code %s" #l9 #l7
-    !else
-      ai-reply-error &spr "curl exit code %s" #l9 #l7
     !endif
-    ai-finish
+    ai-reply-error #l9 &con &gre #l7 0 #l7 0
   !endif
+  ai-finish
 !emacro
 
 ; send the chat in the current buffer, the last part of which is the question or tool results.
@@ -3834,25 +4005,21 @@ define-macro ai-chat
     ml-write "[AI Error: set %ai-api-key or the OPENAI_API_KEY environment variable]"
     !abort
   !endif
-  set-variable #l2 %ai-transport
-  !iif &seq #l2 ""  set-variable #l2 &con &seq &which %ai-curl "ERROR" "http" "curl"
   set-variable .ai-send.target $buffer-bname
   ; a key from a command may be run again when it is refused
   set-variable .ai-send.req-keycmd &con &seq %ai-api-key "" %ai-api-key-command ""
-  ai-build-request &seq #l2 "curl" #l7
-  ; the request keeps its own server, curl and profile, the settings in use may change for another
-  ; chat before it is done
+  ai-build-request 1 #l7
+  ; the request keeps its own server and profile, the settings in use may change for another chat
+  ; before it is done
   set-variable .ai-send.req-path &con .ai-send.req-resp "/responses" "/chat/completions"
   set-variable .ai-send.req-url &cat %ai-base-url .ai-send.req-path
-  set-variable .ai-send.req-curl %ai-curl
-  set-variable .ai-send.req-curl-args %ai-curl-args
   set-variable .ai-send.req-timeout %ai-timeout
   ; the role line keeps the model, effort and profile, which ai-chat-open takes back
   set-variable .ai-send.reply-info &cat .ai-send.model &con &len .ai-send.effort &spr ", %s effort" .ai-send.effort ""
   !iif &not &seq .ai-set-profile.current "default"  set-variable .ai-send.reply-info &spr "%s, profile %s" .ai-send.reply-info .ai-set-profile.current
   set-variable .ai-send.req-note &con &len .ai-send.effort &spr ", %s effort" .ai-send.effort ""
   ; the size of a request with attachments, or a large one, is shown and a very large one asked about
-  set-variable #l4 &stat "s" .ai-send.req-file
+  set-variable #l4 .ai-send.req-size
   set-variable #l5 &div #l4 4
   set-variable #l5 &con &les #l5 1000 #l5 &spr "%dK" &div &add #l5 500 1000
   !if .ai-send.req-atts
@@ -3862,7 +4029,7 @@ define-macro ai-chat
   !endif
   !iif &len .ai-send.req-warn  set-variable .ai-send.req-note &spr "%s, %s" .ai-send.req-note .ai-send.req-warn
   !if &gre #l4 %ai-request-max
-    ; C-g is taken as no, the request's file is removed either way
+    ; C-g is taken as no, the request's buffer is removed either way
     !force set-variable #l6 @mc1 &spr "The request is about %s tokens, send it (y/n)? " #l5 "yYnN"
     !iif &not $status  set-variable #l6 "n"
     !if &not &iseq #l6 "y"
@@ -3909,7 +4076,6 @@ define-macro ai-chat
   set-variable .ai-send.key-retried 0
   set-variable .ai-send.key-refresh 0
   set-variable .ai-send.req-key #l1
-  set-variable .ai-send.req-how #l2
   !force 0 delete-buffer .ai-send.tcb
   ai-temp-buffer .ai-send.tcb
   find-buffer .ai-send.target
@@ -3917,14 +4083,9 @@ define-macro ai-chat
   ai-now
   set-variable .ai-send.t0 #l9
   1000 create-callback ai-tick
-  !if &seq #l2 "curl"
-    !force ai-curl-run
-    set-variable #l3 $status
-  !else
-    !force ai-http-start
-    set-variable #l3 $status
-  !endif
-  ; never leave a failed request busy with its files behind
+  !force ai-http-run
+  set-variable #l3 $status
+  ; never leave a failed request busy with its buffer behind
   !if &and &not #l3 .ai-send.busy
     ai-target-insert "[AI error: the request macro failed]"
     ai-finish
@@ -3997,10 +4158,8 @@ define-macro ai-preview
   !endif
   set-variable #l0 $buffer-bname
   ai-chat-settings-use #l0
-  set-variable #l1 %ai-transport
-  !iif &seq #l1 ""  set-variable #l1 &con &seq &which %ai-curl "ERROR" "http" "curl"
   0xc0 set-position "\xad"
-  !force ai-build-request &seq #l1 "curl" 0 1
+  !force ai-build-request 1 0 1
   set-variable #l2 $status
   0xc0 goto-position "\xad"
   !if &not #l2
@@ -4022,7 +4181,7 @@ define-macro ai-preview
   set-variable #l7 &con &len %ai-model %ai-model "not set"
   !iif &len %ai-effort  set-variable #l7 &spr "%s, %s effort" #l7 %ai-effort
   insert-string &spr "Model %s, profile %s\n" #l7 .ai-set-profile.current
-  insert-string &spr "To %s%s, %s\n" %ai-base-url &con #l6 "/responses" "/chat/completions" &con &seq #l1 "curl" "streamed with curl" "by the built-in client, not streamed"
+  insert-string &spr "To %s%s\n" %ai-base-url &con #l6 "/responses" "/chat/completions"
   insert-string &spr "About %s tokens, %d characters%s\n" #l5 #l4 &con #l2 &spr ", %d attachment%s" #l2 &con &equ #l2 1 "" "s" ""
   !iif %ai-tools  insert-string &spr "The tools read_file, search_files and list_files, up to %d rounds\n" %ai-tool-rounds
   !iif &len &trb %ai-extra-json  insert-string &spr "Extra JSON %s\n" &trb %ai-extra-json
@@ -8335,26 +8494,31 @@ define-macro ai-cancel
     !return
   !endif
   set-variable .ai-set-model.models-url ""
+  set-variable .ai-set-model.list-error ""
   ai-get-key
-  set-variable #l1 &exi %http-header
-  !iif #l1  set-variable #l2 %http-header
-  !if &len #l9
-    set-variable %http-header &spr ":GET:Authorization: Bearer %s" #l9
-  !else
-    set-variable %http-header ":GET:"
-  !endif
-  set-variable #l3 &exi %http-flags
-  !iif #l3  set-variable #l4 %http-flags
-  !iif #l3  set-variable %http-flags &rep #l4 "d" ""
-  ai-http-timeout
+  set-variable #l7 #l9
   ai-temp-buffer "*ai-response*"
+  ; #l1 to #l6 keep the user's HTTP variables
+  ai-http-vars-set #l7 ""
+  set-variable $result "none"
   !force insert-file &cat %ai-base-url "/models"
-  !if #l1
-    set-variable %http-header #l2
-  !else
-    unset-variable %http-header
+  set-variable #l7 $result
+  ai-http-vars-restore
+  ; why there is no list, which ai-set-model shows
+  !if &seq #l7 "none"
+  !elif &les #l7 0
+    ai-http-why #l7 %ai-base-url
+    set-variable .ai-set-model.list-error #l9
+  !elif &not &equ #l7 200
+    beginning-of-buffer
+    !force search-buffer "me" "\"message\"[ \t\r\n]*:[ \t\r\n]*\"\\([^\"\n]*\\)"
+    !if $status
+      set-variable #l8 @s1
+      set-variable .ai-set-model.list-error &spr "HTTP %d, %s" #l7 &lef #l8 60
+    !else
+      set-variable .ai-set-model.list-error &spr "HTTP %d" #l7
+    !endif
   !endif
-  !iif #l3  set-variable %http-flags #l4
   ai-temp-buffer "*ai-models*"
   find-buffer "*ai-response*"
   beginning-of-buffer
@@ -8404,7 +8568,8 @@ define-macro ai-set-model
     !if #l9
       !force set-variable #l1 @ml1a "AI model" %ai-model "*ai-models*"
     !else
-      !force set-variable #l1 @ml10 "AI model" %ai-model
+      ; the name is typed, the prompt says why the server gave no list
+      !force set-variable #l1 @ml10 &con &len .ai-set-model.list-error &spr "AI model (no list, %s)" .ai-set-model.list-error "AI model" %ai-model
     !endif
     !iif &not $status  !abort
   !endif
@@ -8472,8 +8637,8 @@ set-variable .ai-chat.lang-cblock "|c|cpp|cs|java|js|ts|go|rust|css|kotlin|swift
 !iif &not &exi .ai-chat.code-seen  set-variable .ai-chat.code-seen "|"
 !iif &not &exi .ai-chat.code-hil  set-variable .ai-chat.code-hil "|"
 ; the variables of a request's state, held for each chat, and their values for a new one
-set-variable .ai-send.ctx-vars "|busy|target|got|cancel|failed|empty|stopped|finish-reason|usage-got|usage-in|usage-out|usage-cached|usage-reasoning|think|tc-n|attempt|retry-at|req-key|req-keycmd|req-how|req-path|req-url|req-curl|req-curl-args|req-timeout|req-file|hdr-file|rsp-file|req-note|req-resp|model|effort|reply-info|t0|sline|cont|fence0|key-retried|key-refresh|tool-round|review-next|insert-next|insert-src|"
-set-variable .ai-send.ctx-defaults "|0||0|0|0|0|||0|0|0|0|0|0|0|0|0||||||||600|||||0||||0|1|0||0|0|0|0|0||"
+set-variable .ai-send.ctx-vars "|busy|target|got|cancel|failed|empty|stopped|finish-reason|usage-got|usage-in|usage-out|usage-cached|usage-reasoning|think|tc-n|attempt|retry-at|req-key|req-keycmd|req-path|req-url|req-timeout|req-note|req-resp|model|effort|reply-info|t0|t-data|sline|cont|fence0|key-retried|key-refresh|tool-round|review-next|insert-next|insert-src|"
+set-variable .ai-send.ctx-defaults "|0||0|0|0|0|||0|0|0|0|0|0|0|0|0|||||600||0||||0|0|1|0||0|0|0|0|0||"
 set-variable .ai-send.ctx ""
 set-variable .ai-send.busy-chats "|"
 set-variable .ai-send.lock 0
@@ -8482,8 +8647,8 @@ set-variable .ai-apply-edits.review-chats "|"
 set-variable .ai-review-edits.away 0
 set-variable .ai-insert-block.insert-chats "|"
 set-variable .ai-send.bell-chats "|"
+set-variable .ai-send.body ""
 set-variable .ai-send.pipe ""
-set-variable .ai-send.resp ""
 set-variable .ai-send.tcb ""
 set-variable .ai-send.tool-chat ""
 set-variable .ai-send.busy 0
@@ -8505,21 +8670,17 @@ set-variable .ai-send.attempt 0
 set-variable .ai-send.retry-at 0
 set-variable .ai-send.req-key ""
 set-variable .ai-send.req-keycmd ""
-set-variable .ai-send.req-how ""
 set-variable .ai-send.req-path ""
 set-variable .ai-send.req-url ""
-set-variable .ai-send.req-curl ""
-set-variable .ai-send.req-curl-args ""
 set-variable .ai-send.req-timeout 600
-set-variable .ai-send.req-file ""
-set-variable .ai-send.hdr-file ""
-set-variable .ai-send.rsp-file ""
+set-variable .ai-send.req-size 0
 set-variable .ai-send.req-note ""
 set-variable .ai-send.req-resp 0
 set-variable .ai-send.model ""
 set-variable .ai-send.effort ""
 set-variable .ai-send.reply-info ""
 set-variable .ai-send.t0 0
+set-variable .ai-send.t-data 0
 set-variable .ai-send.sline 1
 set-variable .ai-send.cont 0
 set-variable .ai-send.fence0 ""
@@ -8540,6 +8701,7 @@ set-variable .ai-apply-edits.undo-new 0
 set-variable .ai-apply-edits.edit-n 0
 set-variable .ai-chat.key-list 0
 !iif &not &exi .ai-chat.current  set-variable .ai-chat.current "*ai-chat*"
+!iif &not &exi .ai-chat.killed  set-variable .ai-chat.killed "|"
 set-variable .ai-insert-block.insert-next 0
 set-variable .ai-send.once-model ""
 set-variable .ai-send.once-effort ""
@@ -8552,13 +8714,12 @@ set-variable .ai-apply-edits.decide ""
 set-variable .ai-apply-edits.reject-this 0
 set-variable .ai-attach.into "*ai-req*"
 !iif &not &exi .ai-set-model.models-url     set-variable .ai-set-model.models-url ""
-set-variable .ai-set-profile.settings "|base-url|api-key|api-key-command|transport|curl-args|timeout|api|extra-json|tools|system-prompt|"
+set-variable .ai-set-model.list-error ""
+set-variable .ai-set-profile.settings "|base-url|api-key|api-key-command|timeout|api|extra-json|tools|system-prompt|"
 ; the default profile, the settings as they were given before this file was loaded
 !iif &not &exi .ai-set-profile.default-base-url  set-variable .ai-set-profile.default-base-url %ai-base-url
 !iif &not &exi .ai-set-profile.default-api-key   set-variable .ai-set-profile.default-api-key %ai-api-key
 !iif &not &exi .ai-set-profile.default-api-key-command  set-variable .ai-set-profile.default-api-key-command %ai-api-key-command
-!iif &not &exi .ai-set-profile.default-transport  set-variable .ai-set-profile.default-transport %ai-transport
-!iif &not &exi .ai-set-profile.default-curl-args  set-variable .ai-set-profile.default-curl-args %ai-curl-args
 !iif &not &exi .ai-set-profile.default-timeout   set-variable .ai-set-profile.default-timeout %ai-timeout
 !iif &not &exi .ai-set-profile.default-system-prompt  set-variable .ai-set-profile.default-system-prompt %ai-system-prompt
 !iif &not &exi .ai-set-profile.default-api       set-variable .ai-set-profile.default-api %ai-api
