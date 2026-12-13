@@ -36,6 +36,9 @@
 !iif &not &exi %ai-reasoning      set-variable %ai-reasoning 0
 ; ring the bell when a reply is in: never (0), when the chat is not the current buffer (1), always (2)
 !iif &not &exi %ai-bell           set-variable %ai-bell 0
+; the key the chat keys start with in place of C-c, empty for C-c or, under an emulation in which
+; C-c is not a prefix key, a key the emulation leaves free, see ai-chat-key-setup
+!iif &not &exi %ai-key-prefix     set-variable %ai-key-prefix ""
 !iif &not &exi %ai-model-skip     set-variable %ai-model-skip "embed\\|tts\\|whisper\\|dall-e\\|image\\|moderation\\|transcri\\|realtime\\|audio\\|davinci\\|babbage\\|sora"
 !iif &not &exi %ai-system-prompt  set-variable %ai-system-prompt "You are a programming assistant inside the MicroEmacs text editor. Be concise. Put code in fenced Markdown blocks tagged with the language. When asked to change code that is not in an attached file, reply with the complete replacement in a single block."
 !iif &not &exi %ai-actions        set-variable %ai-actions "|explain|review|fix|document|tests|simplify|"
@@ -283,8 +286,9 @@ define-macro ai-set-profile
   set-alpha-mark "\xa4"
 !emacro
 
-; the keys of a chat buffer, bound by ai-chat-buffer and listed at the top of a chat by
-; ai-chat-key-list, each with the text that says what it does
+; the keys of a chat buffer, bound by ai-chat-setup and listed at the top of a chat by
+; ai-chat-key-list, each with the text that says what it does. They are written with C-c as their
+; prefix, see ai-chat-key-setup for how they are bound under an emulation without it
 0 define-macro ai-chat-key-table
   ai-chat-key "C-c C-c" ai-send "send"
   ai-chat-key "C-c C-k" ai-cancel "cancel"
@@ -314,36 +318,185 @@ define-macro ai-set-profile
   ai-chat-key "C-c C-f" ai-next-block "next block"
   ai-chat-key "C-c C-b" ai-prev-block "previous block"
   ai-chat-key "C-c tab" ai-fold "fold part"
+  ai-chat-key "C-c C-h" md-view "rendered view"
   ai-chat-key "C-c ?" ai-chat-keys "these keys"
 !emacro
 
-; bind key @1 to @2 in the current buffer, or with .ai-chat.key-list add it to the list in *ai-keys*
+; the key of the *ai-diff* buffer that is a chat key, see ai-keys-bind
+0 define-macro ai-diff-key-table
+  ai-chat-key "C-c C-c" ai-diff-apply "apply"
+!emacro
+
+; bind key @1, written with C-c as its prefix, to @2 in the current buffer as ai-keys-bind sets
+; up, or with .ai-chat.key-list add it to the list in *ai-keys*. A command this version of the
+; editor does not have is left out
 0 define-macro ai-chat-key
   set-variable #l1 @1
   set-variable #l2 @2
   set-variable #l3 @3
+  ; &exi of a register tests the register, not the command it names
+  !iif &not &exi &cat "" #l2  !return
   !if &not .ai-chat.key-list
-    buffer-bind-key #l2 #l1
+    !if .ai-chat-key.direct
+      !force buffer-bind-key #l2 &cat .ai-chat-key.prefix &rig #l1 3
+    !elif &len .ai-chat-key.prefix
+      ; the key after the prefix, for ai-chat-prefix, and the emulation's own key for it
+      set-variable :ai-keys &spr "%s%s|%s|" :ai-keys &rig #l1 4 #l2
+      !iif &set #l4 &lfind .ai-chat-key.from #l1  !force buffer-bind-key #l2 &lget .ai-chat-key.to #l4
+    !endif
     !return
   !endif
   set-variable #l0 $buffer-bname
+  ai-keys-text #l1
+  set-variable #l1 $result
   find-buffer "*ai-keys*"
-  set-variable #l4 &cat &cat #l1 &lef .ai-chat.spaces &sub 8 &len #l1 #l3
-  !if &equ .ai-chat.key-list 3
-    insert-string &cat #l4 "\n"
+  set-variable #l5 &sub .ai-chat.key-w &len #l1
+  !iif &les #l5 1  set-variable #l5 1
+  set-variable #l4 &cat &cat #l1 &lef .ai-chat.spaces #l5 #l3
+  ; a row is ended as the next one starts, as a newline at the end of the last would leave an
+  ; empty line before the end of the comment; ai-chat-key-list removes the spaces at line ends
+  !if &gre .ai-chat.key-list .ai-chat.key-cols
+    insert-string "\n"
     set-variable .ai-chat.key-list 1
-  !else
-    insert-string &cat #l4 &lef .ai-chat.spaces &sub 25 &len #l4
-    set-variable .ai-chat.key-list &add .ai-chat.key-list 1
   !endif
+  set-variable #l5 &sub &add .ai-chat.key-w 17 &len #l4
+  !iif &les #l5 1  set-variable #l5 1
+  insert-string &cat #l4 &lef .ai-chat.spaces #l5
+  set-variable .ai-chat.key-list &add .ai-chat.key-list 1
   find-buffer #l0
 !emacro
 
-; the comment at the top of a chat, listing its keys three to a line
+; how the chat keys, written with C-c as their prefix, are bound. .ai-chat-key.prefix is the key
+; they start with in its place: %ai-key-prefix, or by default C-c when it is a prefix key. Under an
+; emulation in which it is not, the default is C-a after the prefix of the emulation's keys for a
+; mode's C-c keys, C-k C-a under CUA and C-b C-a under NEdit, else esc c when esc is a prefix, as
+; under nano, all keys those emulations leave free. .ai-chat-key.direct is 1 when the key is a
+; prefix key, so each chat key is bound with it, else 0 when it is bound to ai-chat-prefix, which
+; reads the key after it. Then the emulation's own keys for a mode's C-c keys, as CUA's C-k C-c
+; for C-c C-c, are bound as well, those in .ai-chat-key.from as .ai-chat-key.to. An empty prefix
+; binds none
+0 define-macro ai-chat-key-setup
+  set-variable #l1 %ai-key-prefix
+  !if &seq #l1 ""
+    set-variable #l1 "C-c"
+    ai-key-is-prefix #l1
+    !if $result
+    !elif &exi .buffer-bind-key.map-to
+      set-variable #l2 &lget .buffer-bind-key.map-to 1
+      set-variable #l3 &sin " " #l2
+      set-variable #l1 ""
+      !iif #l3  set-variable #l1 &cat &lef #l2 &sub #l3 1 " C-a"
+    !else
+      ai-key-is-prefix "esc"
+      set-variable #l1 &con $result "esc c" ""
+    !endif
+  !endif
+  set-variable .ai-chat-key.prefix #l1
+  ai-key-is-prefix #l1
+  set-variable .ai-chat-key.direct $result
+  set-variable .ai-chat-key.from "|"
+  set-variable .ai-chat-key.to "|"
+  !if &and &not .ai-chat-key.direct &exi .buffer-bind-key.map-from
+    set-variable .ai-chat-key.from .buffer-bind-key.map-from
+    set-variable .ai-chat-key.to .buffer-bind-key.map-to
+  !endif
+!emacro
+
+; $result is 1 when key @1 is a prefix key, one bound to prefix as C-c is by default
+0 define-macro ai-key-is-prefix
+  set-variable #l1 @1
+  set-variable #l2 0
+  set-variable $result 0
+  !while &les &inc #l2 1 17
+    !if &seq &kbind #l2 prefix #l1
+      set-variable $result 1
+      !return
+    !endif
+  !done
+!emacro
+
+; bind the chat keys given by the ai-chat-key calls of macro @1 in the current buffer, see
+; ai-chat-key-setup
+0 define-macro ai-keys-bind
+  set-variable #l1 @1
+  ai-chat-key-setup
+  set-variable :ai-key-prefix .ai-chat-key.prefix
+  set-variable :ai-keys "|"
+  set-variable .ai-chat.key-list 0
+  execute-named-command #l1
+  !iif .ai-chat-key.direct  !return
+  !if &seq .ai-chat-key.prefix ""
+    ml-write "[AI: C-c is not a prefix key here, set %ai-key-prefix for the chat keys]"
+    !return
+  !endif
+  !force buffer-bind-key ai-chat-prefix .ai-chat-key.prefix
+  !if &not $status
+    ml-write &spr "[AI: %%ai-key-prefix %s cannot be bound]" .ai-chat-key.prefix
+    !return
+  !endif
+  ; an unbound Alt key runs the key after prefix 1, see $system, which reaches esc X only when esc
+  ; is prefix 1 and under nano it is not, so for a prefix esc X, Alt and X is bound as well
+  !iif &xse .ai-chat-key.prefix "esc \\(.\\)"  !force buffer-bind-key ai-chat-prefix &cat "A-" @s1
+!emacro
+
+; the chat keys under a prefix that is not a prefix key, see ai-chat-key-setup: read the key after
+; it and run the command the current buffer has for it, passing on an argument
+0 define-macro ai-chat-prefix
+  ml-write &cat :ai-key-prefix " -"
+  set-variable #l0 @cgk
+  ; as after a prefix key, a letter's case is ignored
+  !iif &equ &len #l0 1  set-variable #l0 &slo #l0
+  ; keys are the odd items of the list
+  set-variable #l1 &lfind :ai-keys #l0
+  !if &or &not #l1 &not &band #l1 1
+    ml-write ""
+    !iif &or &seq #l0 "C-g" &seq &cbind #l0 "abort-command"  !abort
+    ml-write &spr "[AI: %s %s is not bound here]" :ai-key-prefix #l0
+    !abort
+  !endif
+  ml-write ""
+  set-variable #l1 &lget :ai-keys &add #l1 1
+  !if @?
+    @# execute-named-command #l1
+  !else
+    execute-named-command #l1
+  !endif
+!emacro
+
+; set $result to text @1 with the chat keys it names, written with C-c as their prefix, as they are
+; bound, see ai-chat-key-setup
+0 define-macro ai-keys-text
+  set-variable #l1 @1
+  !iif &not &exi .ai-chat-key.prefix  ai-chat-key-setup
+  !if &and &len .ai-chat-key.prefix &not &seq .ai-chat-key.prefix "C-c"
+    ; the emulation's own keys first, as numbered marks the prefix is not put in
+    set-variable #l2 0
+    !while &not &seq &set #l3 &lget .ai-chat-key.from &inc #l2 1 ""
+      set-variable #l1 &rep #l1 #l3 &spr "\x01%d\x02" #l2
+    !done
+    ; then the keys after the prefix that are C- keys, as the C-c of C-c C-c is not a prefix
+    set-variable #l1 &rep #l1 "C-c C-" "\x03"
+    set-variable #l1 &rep #l1 "C-c " &cat .ai-chat-key.prefix " "
+    set-variable #l1 &rep #l1 "\x03" &cat .ai-chat-key.prefix " C-"
+    !while &gre &dec #l2 1 0
+      set-variable #l1 &rep #l1 &spr "\x01%d\x02" #l2 &lget .ai-chat-key.to #l2
+    !done
+  !endif
+  set-variable $result #l1
+!emacro
+
+; the comment at the top of a chat, listing its keys three to a line, or two when they are long
 0 define-macro ai-chat-key-list
   set-variable #l0 $buffer-bname
   ai-temp-buffer "*ai-keys*"
-  insert-string "<!-- AI chat: write under the last \"## You\" line, then C-c C-c to send.\n"
+  ai-chat-key-setup
+  ; the width of a key and its text, its longest key being the prefix, a space and a key such as
+  ; C-c or tab
+  set-variable .ai-chat.key-w &add &len .ai-chat-key.prefix 5
+  !iif &les .ai-chat.key-w 8  set-variable .ai-chat.key-w 8
+  set-variable .ai-chat.key-cols &con &gre &mul 3 &add .ai-chat.key-w 17 80 2 3
+  ai-keys-text "C-c C-c"
+  insert-string &spr "<!-- AI chat: write under the last \"## You\" line, then %s to send.\n" $result
   find-buffer #l0
   set-variable .ai-chat.key-list 1
   ai-chat-key-table
@@ -399,7 +552,9 @@ define-macro ai-chat-keys
   beginning-of-buffer
   ; the mark is only for going back, not a region to show
   -1 show-region
-  ml-write "[AI: the keys are listed at the top of the chat, C-x C-x goes back]"
+  ; the key going back, which an emulation may not have
+  set-variable #l1 &kbind "" exchange-point-and-mark
+  ml-write &cat "[AI: the keys are listed at the top of the chat" &con &len #l1 &spr ", %s goes back]" #l1 ", the mark is where you were]"
 !emacro
 
 0 define-macro ai-chat-init
@@ -692,8 +847,7 @@ define-macro ai-chat-keys
       ai-code-scan-all
     !endif
     set-variable :ai-chat 1
-    set-variable .ai-chat.key-list 0
-    ai-chat-key-table
+    ai-keys-bind ai-chat-key-table
     set-variable :ai-ml $buffer-mode-line
     ai-chat-settings-keep $buffer-bname
     ; clean up when the chat is killed, after any delete hook the buffer had
@@ -2604,27 +2758,46 @@ define-macro ai-chat
 !emacro
 
 ; put the error from the reply in the current buffer, or its first line, into the chat. @1 is the
-; text to give when there is neither and @2 the HTTP status when it is known, else 0
+; text to give when there is neither and @2 the HTTP status when it is known, else 0. An HTML
+; page, as a proxy's, is given by its title, and the server's id for the request is added
 0 define-macro ai-reply-error
   set-variable #l0 $buffer-bname
   set-variable #l1 @1
   set-variable #l2 @2
+  ai-request-id
+  set-variable #l3 #l9
   beginning-of-buffer
   !force search-buffer "me" "\"message\"[ \t\r\n]*:[ \t\r\n]*\""
   !if $status
     ai-target-insert "[AI error: "
     ai-json-string .ai-send.target
-    ai-target-insert "]"
+    ai-target-insert &cat #l3 "]"
   !else
-    beginning-of-buffer
-    !force search-buffer "me" "[^ \t\r\n]"
-    !if $status
-      ; such as a proxy's error page
-      beginning-of-line
-      set-variable #l1 &lef &trb @wl 300
-      !iif &gre #l2 0  set-variable #l1 &spr "HTTP %d, %s" #l2 #l1
+    ; #l5 is 1 when the text is from the reply
+    set-variable #l5 0
+    !if &exi :http-content-type
+      !if &isin "html" :http-content-type
+        beginning-of-buffer
+        !force search-buffer "me" "<[Tt][Ii][Tt][Ll][Ee][^>\n]*>[ \t\r\n]*\\([^<\n]*[^< \t\r\n]\\)"
+        !if $status
+          set-variable #l1 &lef @s1 300
+        !else
+          set-variable #l1 "the server sent an HTML page"
+        !endif
+        set-variable #l5 1
+      !endif
     !endif
-    ai-target-insert &spr "[AI error: %s]" #l1
+    !if &not #l5
+      beginning-of-buffer
+      !force search-buffer "me" "[^ \t\r\n]"
+      !if $status
+        beginning-of-line
+        set-variable #l1 &lef &trb @wl 300
+        set-variable #l5 1
+      !endif
+    !endif
+    !iif &and #l5 &gre #l2 0  set-variable #l1 &spr "HTTP %d, %s" #l2 #l1
+    ai-target-insert &spr "[AI error: %s%s]" #l1 #l3
   !endif
   find-buffer #l0
 !emacro
@@ -3272,7 +3445,8 @@ define-macro ai-chat
   ; which chat, when there is more than one
   ai-chat-names
   set-variable #l6 &con &gre &len #l9 1 &spr " in %s" .ai-send.target ""
-  ml-write &spr "[AI: %s%s, trying again in %ds%s (%d of %d), C-c C-k cancels]" #l1 #l6 #l2 &con &gre #l5 0 " as the server asks" "" .ai-send.attempt %ai-retries
+  ai-keys-text &spr "[AI: %s%s, trying again in %ds%s (%d of %d), C-c C-k cancels]" #l1 #l6 #l2 &con &gre #l5 0 " as the server asks" "" .ai-send.attempt %ai-retries
+  ml-write $result
 !emacro
 
 ; set the timer for the next request waiting to be sent again, the soonest of the chats', see
@@ -3315,9 +3489,9 @@ define-macro ai-chat
 
 ; set #p6 to how a request that failed, with its reply in the current buffer, is tried again: -1
 ; not at all, when the account is out of credit or the server asks for a wait of over 2 minutes,
-; else the seconds it asks to wait, 0 when it does not say. The client does not give the reply's
-; headers, so the wait comes from the error's text, as OpenAI's "Please try again in 1.5s" or
-; Gemini's "retryDelay": "30s"
+; else the seconds it asks to wait, 0 when it does not say: in the reply's Retry-After-Ms header or
+; its Retry-After in seconds, which OpenAI's and Anthropic's own clients read, else in the error's
+; text, as OpenAI's "Please try again in 1.5s" or Gemini's "retryDelay": "30s"
 0 define-macro ai-retry-how
   set-variable #p6 0
   ; waiting does not give more credit
@@ -3329,12 +3503,23 @@ define-macro ai-chat
   !endif
   ; the wait in whole seconds, -1 while none is found
   set-variable #l2 -1
-  beginning-of-buffer
-  !force search-buffer "me" "[Tt]ry again in \\([0-9.]+\\)ms"
-  !if $status
-    set-variable #l1 @s1
-    ai-ceil #l1
-    set-variable #l2 &div &add #l9 999 1000
+  !if &exi :http-retry-after-ms
+    ai-retry-header :http-retry-after-ms
+    !iif &not &les #l9 0  set-variable #l2 &div &add #l9 999 1000
+  !endif
+  !if &and &les #l2 0 &exi :http-retry-after
+    ; a date rather than seconds is left to the text
+    ai-retry-header :http-retry-after
+    set-variable #l2 #l9
+  !endif
+  !if &les #l2 0
+    beginning-of-buffer
+    !force search-buffer "me" "[Tt]ry again in \\([0-9.]+\\)ms"
+    !if $status
+      set-variable #l1 @s1
+      ai-ceil #l1
+      set-variable #l2 &div &add #l9 999 1000
+    !endif
   !endif
   !if &les #l2 0
     beginning-of-buffer
@@ -3391,6 +3576,20 @@ define-macro ai-chat
   !endif
 !emacro
 
+; set #p9 to the number of header value @1 rounded up, or -1 when it is not a number, as a date.
+; One too long for the editor's numbers is taken as a very long wait
+0 define-macro ai-retry-header
+  set-variable #l1 &trb @1
+  set-variable #p9 -1
+  !iif &not &xse #l1 "\\([0-9]+\\)\\(\\.[0-9]*\\)?"  !return
+  !if &gre &len @s1 9
+    set-variable #p9 999999999
+  !else
+    ai-ceil #l1
+    set-variable #p9 #l9
+  !endif
+!emacro
+
 ; send again the requests whose wait is over, as a callback
 0 define-macro ai-retry-send
   ai-cb-save
@@ -3441,12 +3640,18 @@ define-macro ai-chat
 ; $result is 1 when a request that failed with HTTP status @1, or the client's error @1, may
 ; work when sent again: no connection or no reply, a rate limit, a server error, or nothing sent
 ; for %ai-timeout seconds (-1009 with .ai-send.stopped saying so). Not a bad address, a
-; certificate refused or a redirect, which a POST cannot follow
+; certificate refused or a redirect, which a POST cannot follow. A server may say in an
+; X-Should-Retry header of the reply in the current buffer, which OpenAI's and Anthropic's own
+; clients follow
 0 define-macro ai-http-retryable
   set-variable #l1 @1
   set-variable $result 0
   !if &gre #l1 0
-    !iif &or &equ #l1 429 &not &les #l1 500  set-variable $result 1
+    !if &exi :http-x-should-retry
+      set-variable $result &iseq :http-x-should-retry "true"
+    !else
+      !iif &or &equ #l1 429 &not &les #l1 500  set-variable $result 1
+    !endif
   !elif &equ #l1 -1009
     !iif &len .ai-send.stopped  set-variable $result 1
   !elif &not &lfind "|-1|-5|-7|-9|" #l1
@@ -3543,8 +3748,9 @@ define-macro ai-chat
 !emacro
 
 ; set the HTTP variables for a request with key @1 posting buffer @2, or a GET when @2 is "",
-; keeping the user's own in #p1 to #p6 for ai-http-vars-restore. The key is only in %http-header,
-; flag d of %http-flags would log it in *http-console*, and the user's cookies are not sent
+; keeping the user's own in #p1 to #p4 for ai-http-vars-restore. The key is only in %http-header,
+; flag d of %http-flags would log it in *http-console*. No cookie is sent or kept, as the loads
+; are not given the cookie jar's bits
 0 define-macro ai-http-vars-set
   set-variable #l1 @1
   set-variable #l2 @2
@@ -3553,8 +3759,6 @@ define-macro ai-chat
   !iif #p1  set-variable #p2 %http-header
   set-variable #p3 &exi %http-flags
   !iif #p3  set-variable #p4 %http-flags
-  set-variable #p5 &exi %http-cookies
-  !iif #p5  set-variable #p6 %http-cookies
   ; the headers follow the method, separated by CR LF, an empty one would end them
   set-variable #l3 &con &len #l1 &cat "Authorization: Bearer " #l1 ""
   !if &len #l2
@@ -3564,10 +3768,9 @@ define-macro ai-chat
     set-variable %http-header &cat ":GET:" #l3
   !endif
   !iif #p3  set-variable %http-flags &rep #p4 "d" ""
-  !iif #p5  unset-variable %http-cookies
 !emacro
 
-; put back the HTTP variables kept by ai-http-vars-set in #p1 to #p6
+; put back the HTTP variables kept by ai-http-vars-set in #p1 to #p4
 0 define-macro ai-http-vars-restore
   !force unset-variable %http-post-file
   !if #p1
@@ -3576,7 +3779,6 @@ define-macro ai-chat
     !force unset-variable %http-header
   !endif
   !iif #p3  set-variable %http-flags #p4
-  !iif #p5  set-variable %http-cookies #p6
 !emacro
 
 ; $result is 1 when the reply in the current buffer is one with no text, such as when the model's
@@ -3593,11 +3795,24 @@ define-macro ai-chat
 
 ; the error message in a streamed event, from the point at its JSON string, is put in the reply
 0 define-macro ai-reply-failed
+  ai-request-id
+  set-variable #l1 #l9
   !iif .ai-send.got  ai-target-insert "\n\n"
   ai-target-insert "[AI error: "
   ai-json-string .ai-send.target
-  ai-target-insert "]"
+  ai-target-insert &cat #l1 "]"
   set-variable .ai-send.failed 1
+!emacro
+
+; set #p9 to ", request ID" with the id the server gave the request whose reply is in the current
+; buffer, which its support asks for, or to "" when it gave none
+0 define-macro ai-request-id
+  set-variable #p9 ""
+  !if &exi :http-x-request-id
+    set-variable #p9 &spr ", request %s" &lef :http-x-request-id 100
+  !elif &exi :http-request-id
+    set-variable #p9 &spr ", request %s" &lef :http-request-id 100
+  !endif
 !emacro
 
 ; send the request loaded, posting its buffer .ai-send.body to its own server, .ai-send.req-url,
@@ -3615,12 +3830,13 @@ define-macro ai-chat
   ai-now
   set-variable .ai-send.t-data #l9
   !force 0 delete-buffer .ai-send.pipe
-  ; #l1 to #l6 keep the user's HTTP variables
+  ; #l1 to #l4 keep the user's HTTP variables
   ai-http-vars-set .ai-send.req-key .ai-send.body
   ; the URL's own buffer is shown and made current, $result is only set when its load has ended
-  ; before the command returns
+  ; before the command returns. The reply's header is kept in its :http- variables (0x400), for
+  ; how long a server asks a retry to wait, what it sent and its id for the request
   set-variable $result "none"
-  !force 0x91 ipipe-find-file .ai-send.req-url ai-stream-ipipe
+  !force 0x491 ipipe-find-file .ai-send.req-url ai-stream-ipipe
   set-variable #l7 $result
   ai-http-vars-restore
   set-variable #l8 0
@@ -3650,7 +3866,10 @@ define-macro ai-chat
   !endif
   !iif #l8  ai-stream-pipe #l7 0
   find-buffer #l0
-  !iif &not #l8  ml-write &spr "[AI: asking %s%s... C-c C-k to cancel]" .ai-send.model .ai-send.req-note
+  !if &not #l8
+    ai-keys-text &spr "[AI: asking %s%s... C-c C-k to cancel]" .ai-send.model .ai-send.req-note
+    ml-write $result
+  !endif
 !emacro
 
 ; make the current buffer, the load of the URL ai-http-run has just started, the pipe of the
@@ -3931,10 +4150,16 @@ define-macro ai-chat
     !endif
   !elif .ai-send.failed
   !elif &and &not &les #l7 200 &les #l7 300
-    ; the server replied but not with text: a reply that was not streamed, or one with no text
-    beginning-of-buffer
-    !force search-buffer "me" "^data:"
-    !iif &not $status  ai-http-parse
+    ; the server replied but not with text: a reply that was not streamed, a JSON object rather
+    ; than events, which its Content-Type says, or one with no text
+    !if &exi :http-content-type
+      set-variable #l5 &not &isin "event-stream" :http-content-type
+    !else
+      beginning-of-buffer
+      !force search-buffer "me" "^data:"
+      set-variable #l5 &not $status
+    !endif
+    !iif #l5  ai-http-parse
     !if &not &or .ai-send.got .ai-send.tc-n
       ai-http-empty
       !if $result
@@ -4177,7 +4402,8 @@ define-macro ai-preview
   set-variable #l5 &div #l4 4
   set-variable #l5 &con &les #l5 1000 #l5 &spr "%dK" &div &add #l5 500 1000
   beginning-of-buffer
-  insert-string "<!-- What C-c C-c would send now, nothing has been sent -->\n"
+  ai-keys-text "<!-- What C-c C-c would send now, nothing has been sent -->\n"
+  insert-string $result
   set-variable #l7 &con &len %ai-model %ai-model "not set"
   !iif &len %ai-effort  set-variable #l7 &spr "%s, %s effort" #l7 %ai-effort
   insert-string &spr "Model %s, profile %s\n" #l7 .ai-set-profile.current
@@ -5267,7 +5493,8 @@ define-macro ai-review-edits
   set-variable .ai-review-edits.n #l9
   !force 0 delete-buffer "*ai-diff*"
   find-buffer "*ai-diff*"
-  insert-string "AI edits: y keeps a change, n rejects it and u undecides it, a keeps the rest and r rejects\nthe rest, tab moves on, C-c C-c applies those decided and q quits. Lines are as they are now.\n\n"
+  ai-keys-text "AI edits: y keeps a change, n rejects it and u undecides it, a keeps the rest and r rejects\nthe rest, tab moves on, C-c C-c applies those decided and q quits. Lines are as they are now.\n\n"
+  insert-string $result
   find-buffer .ai-apply-edits.chat
   set-variable .ai-review-edits.i 0
   !while &les .ai-review-edits.i .ai-review-edits.n
@@ -5302,7 +5529,7 @@ define-macro ai-review-edits
   buffer-bind-key ai-diff-reject-rest "r"
   buffer-bind-key ai-diff-next "tab"
   buffer-bind-key ai-diff-prev "S-tab"
-  buffer-bind-key ai-diff-apply "C-c C-c"
+  ai-keys-bind ai-diff-key-table
   buffer-bind-key ai-diff-quit "q"
   -1 buffer-mode "edit"
   !if .ai-review-edits.away
@@ -5314,7 +5541,8 @@ define-macro ai-review-edits
   !iif &not $status  1 popup-window "*ai-diff*"
   beginning-of-buffer
   ai-diff-next
-  ml-write &spr "[AI: %d edit%s to review, y keeps, n rejects, C-c C-c applies]" .ai-review-edits.n &con &equ .ai-review-edits.n 1 "" "s"
+  ai-keys-text &spr "[AI: %d edit%s to review, y keeps, n rejects, C-c C-c applies]" .ai-review-edits.n &con &equ .ai-review-edits.n 1 "" "s"
+  ml-write $result
 !emacro
 
 ; move to the next change in *ai-diff*
@@ -6366,7 +6594,8 @@ define-macro ai-review-edits
   set-variable #l1 &rig &rep .ai-apply-edits.bufs "|" " " 1
   set-variable #l1 &con .ai-apply-edits.kept &spr " to %s, %s" &trr #l1 &con &len #l3 "saved" "not saved" ""
   set-variable #l2 &con .ai-apply-edits.bad &spr ", %d failed" .ai-apply-edits.bad ""
-  set-variable .ai-apply-edits.msg &spr "[AI: %d of %d edits applied%s%s%s]" .ai-apply-edits.kept .ai-apply-edits.total #l1 #l2 &con .ai-apply-edits.kept &con &len #l3 ", C-c u undoes them" ", C-c s saves and C-c u undoes them" ""
+  ai-keys-text &spr "[AI: %d of %d edits applied%s%s%s]" .ai-apply-edits.kept .ai-apply-edits.total #l1 #l2 &con .ai-apply-edits.kept &con &len #l3 ", C-c u undoes them" ", C-c s saves and C-c u undoes them" ""
+  set-variable .ai-apply-edits.msg $result
   ml-write .ai-apply-edits.msg
 !emacro
 
@@ -6567,7 +6796,8 @@ define-macro ai-undo-edits
   set-variable #l8 &con #l3 &spr ", %d changed since so left" #l3 ""
   !iif #l6  set-variable #l8 &spr "%s, %d read only so left" #l8 #l6
   !iif #l7  set-variable #l8 &spr "%s, %d failed" #l8 #l7
-  ml-write &spr "[AI: %d edit%s undone%s%s]" #l2 &con &equ #l2 1 "" "s" #l8 &con #l2 ", C-c s saves the files" ""
+  ai-keys-text &spr "[AI: %d edit%s undone%s%s]" #l2 &con &equ #l2 1 "" "s" #l8 &con #l2 ", C-c s saves the files" ""
+  ml-write $result
 !emacro
 
 ; set #p3 to the first line of the one place in buffer @1 holding exactly the @2 lines of
@@ -6715,7 +6945,8 @@ define-macro ai-edit
     ai-att-scan
     !force 0 delete-buffer "*ai-att*"
     !if &not #l8
-      ml-write "[AI: attach the code to change first, C-c f]"
+      ai-keys-text "[AI: attach the code to change first, C-c f]"
+      ml-write $result
       !abort
     !endif
   !else
@@ -6984,7 +7215,8 @@ define-macro ai-chat-open
   set-variable #l5 .ai-chat.map-last
   !iif #l5  set-variable $window-line #l5
   !if &gre #l9 0
-    set-variable #l3 &spr ", %d of its tool calls %s no result, C-c C-c reviews them" #l9 &con &equ #l9 1 "has" "have"
+    ai-keys-text &spr ", %d of its tool calls %s no result, C-c C-c reviews them" #l9 &con &equ #l9 1 "has" "have"
+    set-variable #l3 $result
   !elif &not &and #l5 &xse @wl .ai-chat.you-re
     ai-chat-close-fence
     ai-chat-separate
@@ -7133,7 +7365,8 @@ define-macro ai-chat-open
   set-variable #l2 &rig #l1 &rsin "/" #l1
   ai-saved-buffer #l1
   !if &len #l8
-    ml-write &spr "[AI: %s is the chat in %s, C-c n there starts another]" #l2 #l8
+    ai-keys-text &spr "[AI: %s is the chat in %s, C-c n there starts another]" #l2 #l8
+    ml-write $result
     !abort
   !endif
   !force set-variable #l3 @mc1 &spr "Delete the chat %s (y/n)? " #l2 "yYnN"
@@ -7293,7 +7526,8 @@ define-macro ai-retry
     !endif
   !done
   !if &not &and #l1 &and #l2 #l6
-    ml-write "[AI: no question with a reply to ask again, C-c C-c sends a new one]"
+    ai-keys-text "[AI: no question with a reply to ask again, C-c C-c sends a new one]"
+    ml-write $result
     !abort
   !endif
   ; a question written since would be lost
@@ -7301,7 +7535,8 @@ define-macro ai-retry
   !if &and &xse @wl .ai-chat.you-re &gre .ai-chat.map-last #l2
     ai-part-has-text .ai-chat.map-last &add $window-eline 1
     !if $result
-      ml-write "[AI: the last question has not been sent, C-c C-c sends it]"
+      ai-keys-text "[AI: the last question has not been sent, C-c C-c sends it]"
+      ml-write $result
       !abort
     !endif
   !endif
@@ -7429,7 +7664,8 @@ define-macro ai-continue
     !if &xse @wl .ai-chat.you-re
       ai-part-has-text #l5 &add $window-eline 1
       !if $result
-        ml-write "[AI: the last question has text, C-c C-c sends it]"
+        ai-keys-text "[AI: the last question has text, C-c C-c sends it]"
+        ml-write $result
         !abort
       !endif
       set-variable #l5 #l4
@@ -7456,7 +7692,8 @@ define-macro ai-continue
     !endif
   !done
   !if &not &gre $window-line #l5
-    ml-write "[AI: the reply has no text to go on with, C-c g asks again]"
+    ai-keys-text "[AI: the reply has no text to go on with, C-c g asks again]"
+    ml-write $result
     !abort
   !endif
   set-variable #l7 $window-line
@@ -7695,8 +7932,13 @@ define-macro ai-paste
   !iif &len #l2  ai-code-lang #l2
   !if #l6
     ml-write &spr "[AI: pasted as a %s code block, in one colour as it leaves a comment or string open]" #l2
+  !elif &len #l2
+    ml-write &spr "[AI: pasted as a %s code block]" #l2
   !else
-    ml-write &con &len #l2 &spr "[AI: pasted as a %s code block]" #l2 "[AI: pasted as a code block, C-u C-c y asks for its language]"
+    ; the key for an argument, which some emulations do not have
+    set-variable #l7 &kbind "" universal-argument
+    ai-keys-text &con &len #l7 &spr "[AI: pasted as a code block, %s C-c y asks for its language]" #l7 "[AI: pasted as a code block, C-c y with an argument asks for its language]"
+    ml-write $result
   !endif
 !emacro
 
@@ -8231,7 +8473,8 @@ define-macro ai-fold
   !if &gre .ai-send.tool-round %ai-tool-rounds
     ai-chat-separate
     insert-string "## You\n\n"
-    set-variable .ai-send.tool-msg &spr "[AI: stopped after %d rounds of tool calls, C-c C-c goes on]" %ai-tool-rounds
+    ai-keys-text &spr "[AI: stopped after %d rounds of tool calls, C-c C-c goes on]" %ai-tool-rounds
+    set-variable .ai-send.tool-msg $result
     !return
   !endif
   !force ai-start
@@ -8271,7 +8514,8 @@ define-macro ai-fold
   !if &or &not &gre #l1 #l3 &not &les #l1 #l2
     set-variable #l4 "[AI: the reply has no code block, nothing was put in]"
   !elif &not &exi &spr ":%s:" #l7
-    set-variable #l4 &spr "[AI: %s has gone, C-c i in the chat copies the message]" #l7
+    ai-keys-text &spr "[AI: %s has gone, C-c i in the chat copies the message]" #l7
+    set-variable #l4 $result
   !else
     set-variable $window-line #l1
     set-mark
@@ -8498,7 +8742,7 @@ define-macro ai-cancel
   ai-get-key
   set-variable #l7 #l9
   ai-temp-buffer "*ai-response*"
-  ; #l1 to #l6 keep the user's HTTP variables
+  ; #l1 to #l4 keep the user's HTTP variables
   ai-http-vars-set #l7 ""
   set-variable $result "none"
   !force insert-file &cat %ai-base-url "/models"

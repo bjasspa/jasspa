@@ -266,7 +266,10 @@ comment after one, such as the model that wrote a reply, drawn as a comment.
 Some of the chat is the editor's and is not sent back as the model's words: a
 note such as \fC[AI: cancelled]\fR or \fC[AI error: ...]\fR, a reply's thinking
 block, and the status lines written after edit blocks, which are instead
-reported at the start of the next question.
+reported at the start of the next question. An error note gives the server's
+message, or the title of an error page such as a proxy's, followed by the id the
+server gave the request when it gave one, which its support may ask for, for
+example \fC[AI error: Rate limit reached, request req_123]\fR.
 .PP
 Files are given to the model by attaching them to a question. An attachment is
 a single line in a \fC## You\fR part, so the chat stays short:
@@ -323,11 +326,14 @@ another command is asking something or building a request. A reply cut short by 
 model's output limit or by a content filter is noted after it. A request that
 gets no connection, or a rate limit or server error, before any of the reply
 has arrived is sent again after \fB%ai-retry-wait\fR seconds, twice as long each
-time, or as long as the server's error asks, as OpenAI's
+time, or as long as the server asks, in the reply's \fCRetry-After-Ms\fR header or
+its \fCRetry-After\fR in seconds, else in its error, as OpenAI's
 \fCPlease try again in 1.5s\fR does, up to \fB%ai-retries\fR times;
 \fCC-c C-k\fR stops the wait. It is not sent again when the account is out of
 credit, the server asks for a wait of over two minutes, or the request itself was
-refused, as when the server's certificate or the request's address is bad. When the key comes
+refused, as when the server's certificate or the request's address is bad. A
+reply's \fCX-Should-Retry\fR header, which OpenAI's and Anthropic's own clients
+follow, decides whether it is sent again. When the key comes
 from \fB%ai-api-key-command\fR and the server refuses it, as when it has run
 out, the command is run again for a new key and the request sent again, once.
 .PP
@@ -405,9 +411,21 @@ chat:
 .B ai-prev-block
 .IP "\fC\*cc tab\fR"
 .B ai-fold
+.IP "\fC\*cc \*ch\fR"
+.BR md-view ,
+which shows the chat as rendered Markdown, its tables drawn
 .IP "\fC\*cc ?\fR"
 .B ai-chat-keys
 .LP
+Under an emulation in which \fC\*cc\fR is not a prefix key the keys start with
+\fB%ai-key-prefix\fR in its place, see below, by default \fC\*ck \*ca\fR under
+CUA, \fC\*cb \*ca\fR under NEdit and \fCesc c\fR under nano, followed by the key
+that follows \fC\*cc\fR above, so \fC\*ck \*ca g\fR is
+.B ai-retry
+under CUA. The emulation's own key for a mode's \fC\*cc \*cc\fR, \fC\*ck \*cc\fR
+under CUA, sends as well. The list at the top of a chat and the messages give the
+keys as they are bound.
+.PP
 .B ai-ask
 prompts for a one line question, adds it to the chat and sends it, leaving the
 cursor where it was while the reply appears in the chat window.
@@ -814,6 +832,14 @@ the server asks for another wait.
 When to ring the bell, or show \fC[BELL]\fR when \fB$quiet\fR is set, as a
 reply comes in: \fC0\fR (the default) never, \fC1\fR when the chat is not the
 current buffer and \fC2\fR always.
+.IP \fB%ai-key-prefix\fR
+The key the chat's keys start with in place of \fC\*cc\fR, empty by default for
+\fC\*cc\fR, or under an emulation in which it is not a prefix key a key that the
+emulation leaves free, see above. Another prefix key, such as \fC\*ck\fR under
+CUA, gives keys such as \fC\*ck g\fR, which in a chat take the place of the
+emulation's own keys of that prefix; any other key, such as \fCf9\fR, is followed
+by the key after \fC\*cc\fR, read when it is pressed. A change applies to chats
+opened after it.
 .IP \fB%ai-usage\fR
 When 1 (the default) a streamed reply asks for the tokens it used, which a few
 servers may not take.
@@ -928,6 +954,8 @@ global-bind-key ai-fix-error      "C-c w"
 global-bind-key ai-cancel         "C-c C-k"
 .CE 0
 .Me $ehf-scheme
+Under an emulation in which \fC\*cc\fR is not a prefix key, such as CUA, these
+need other keys.
 .SH NOTES
 These are macros defined in \fCaichat.emf\fR.
 .PP
@@ -968,8 +996,11 @@ A cursor moved anywhere else stays there with its view while the reply comes in
 and when it ends, so earlier parts can be read. The request is posted from a
 buffer and the API key is only given in \fB%http-header\fR as the request starts,
 so neither is written to a file; flag \fCd\fR is removed from \fB%http-flags\fR for
-the request so the key is not logged in \fC*http-console*\fR, and
-\fB%http-cookies\fR is not sent. HTTPS needs a version of \*(mS built with
+the request so the key is not logged in \fC*http-console*\fR, and the cookie jar
+is not used, so no cookie is sent or kept. The reply's header is kept in the
+\fC:http-\fR variables of its buffer, see
+.Ht find-file 2 ,
+for the waits and errors above. HTTPS needs a version of \*(mS built with
 OpenSSL, and a proxy cannot be used. Without
 .Ht ipipe-find-file 2
 no request can be sent, and where ipipes are not supported, see
