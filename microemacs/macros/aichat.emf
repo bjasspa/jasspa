@@ -14,68 +14,76 @@
 ; editor's own HTTP client, see ipipe-find-file, and the reply streams in while
 ; editing goes on. Questions may attach files, buffers and the output of
 ; commands; replies may change files with edit blocks or diffs, reviewed one at a
-; time or as one diff, and with %ai-tools may ask to read and search the project.
-; Chats are saved in %ai-chat-dir.
+; time or as one diff, and with .ai-chat.tools may ask to read and search the
+; project. Chats are saved in .ai-chat.chat-dir.
 ;
-!iif &not &exi %ai-base-url       set-variable %ai-base-url "https://api.openai.com/v1"
-!iif &not &exi %ai-model          set-variable %ai-model &reg "/history/ai-chat/model" ""
-!iif &not &exi %ai-effort         set-variable %ai-effort &reg "/history/ai-chat/effort" ""
-!iif &not &exi %ai-efforts        set-variable %ai-efforts "|none|minimal|low|medium|high|xhigh|"
-!iif &not &exi %ai-api-key        set-variable %ai-api-key ""
+; The settings below are variables of the command ai-chat, such as .ai-chat.model.
+; me.emf declares ai-chat with define-macro-file, so a start-up file may set them
+; before this file is loaded, and only those not set are given the values below;
+; 0 list-variables lists them. A command's variables can only be set once it
+; exists, so ai-chat is declared here when this file is run without me.emf
+;
+!iif &not &exi ai-chat  define-macro-file aichat ai-chat
+!iif &not &exi .ai-chat.base-url       set-variable .ai-chat.base-url "https://api.openai.com/v1"
+!iif &not &exi .ai-chat.model          set-variable .ai-chat.model &reg "/history/ai-chat/model" ""
+!iif &not &exi .ai-chat.effort         set-variable .ai-chat.effort &reg "/history/ai-chat/effort" ""
+!iif &not &exi .ai-chat.efforts        set-variable .ai-chat.efforts "|none|minimal|low|medium|high|xhigh|"
+!iif &not &exi .ai-chat.api-key        set-variable .ai-chat.api-key ""
 ; the seconds a reply may go without sending anything, the wait for its header is
 ; %sock-recv-timeout, see ai-http-timeout
-!iif &not &exi %ai-timeout        set-variable %ai-timeout 600
-!iif &not &exi %ai-retries        set-variable %ai-retries 2
-!iif &not &exi %ai-retry-wait     set-variable %ai-retry-wait 5
-!iif &not &exi %ai-api            set-variable %ai-api "chat"
-!iif &not &exi %ai-extra-json     set-variable %ai-extra-json ""
-!iif &not &exi %ai-tools          set-variable %ai-tools 0
-!iif &not &exi %ai-tool-rounds    set-variable %ai-tool-rounds 10
-!iif &not &exi %ai-wrap           set-variable %ai-wrap 1
-!iif &not &exi %ai-usage          set-variable %ai-usage 1
-!iif &not &exi %ai-reasoning      set-variable %ai-reasoning 0
+!iif &not &exi .ai-chat.timeout        set-variable .ai-chat.timeout 600
+!iif &not &exi .ai-chat.retries        set-variable .ai-chat.retries 2
+!iif &not &exi .ai-chat.retry-wait     set-variable .ai-chat.retry-wait 5
+!iif &not &exi .ai-chat.api            set-variable .ai-chat.api "chat"
+!iif &not &exi .ai-chat.extra-json     set-variable .ai-chat.extra-json ""
+!iif &not &exi .ai-chat.tools          set-variable .ai-chat.tools 0
+!iif &not &exi .ai-chat.tool-rounds    set-variable .ai-chat.tool-rounds 10
+!iif &not &exi .ai-chat.wrap           set-variable .ai-chat.wrap 1
+!iif &not &exi .ai-chat.usage          set-variable .ai-chat.usage 1
+!iif &not &exi .ai-chat.reasoning      set-variable .ai-chat.reasoning 0
 ; ring the bell when a reply is in: never (0), when the chat is not the current buffer (1), always (2)
-!iif &not &exi %ai-bell           set-variable %ai-bell 0
+!iif &not &exi .ai-chat.bell           set-variable .ai-chat.bell 0
 ; the key the chat keys start with in place of C-c, empty for C-c or, under an emulation in which
 ; C-c is not a prefix key, a key the emulation leaves free, see ai-chat-key-setup
-!iif &not &exi %ai-key-prefix     set-variable %ai-key-prefix ""
-!iif &not &exi %ai-model-skip     set-variable %ai-model-skip "embed\\|tts\\|whisper\\|dall-e\\|image\\|moderation\\|transcri\\|realtime\\|audio\\|davinci\\|babbage\\|sora"
-!iif &not &exi %ai-system-prompt  set-variable %ai-system-prompt "You are a programming assistant inside the MicroEmacs text editor. Be concise. Put code in fenced Markdown blocks tagged with the language. When asked to change code that is not in an attached file, reply with the complete replacement in a single block."
-!iif &not &exi %ai-actions        set-variable %ai-actions "|explain|review|fix|document|tests|simplify|"
-!iif &not &exi %ai-action-explain   set-variable %ai-action-explain "Explain what this code does."
-!iif &not &exi %ai-action-review    set-variable %ai-action-review "Review this code for bugs, edge cases and readability. List the problems, most serious first."
-!iif &not &exi %ai-action-fix       set-variable %ai-action-fix "Find and fix the bugs in this code. Reply with the complete corrected code in one block, then list the changes."
-!iif &not &exi %ai-action-document  set-variable %ai-action-document "Add documentation comments to this code in the usual style of the language. Reply with the complete code in one block."
-!iif &not &exi %ai-action-tests     set-variable %ai-action-tests "Write unit tests for this code."
-!iif &not &exi %ai-action-simplify  set-variable %ai-action-simplify "Simplify this code without changing its behaviour. Reply with the complete code in one block."
-!iif &not &exi %ai-attach-max     set-variable %ai-attach-max 200000
+!iif &not &exi .ai-chat.key-prefix     set-variable .ai-chat.key-prefix ""
+!iif &not &exi .ai-chat.model-skip     set-variable .ai-chat.model-skip "embed\\|tts\\|whisper\\|dall-e\\|image\\|moderation\\|transcri\\|realtime\\|audio\\|davinci\\|babbage\\|sora"
+!iif &not &exi .ai-chat.system-prompt  set-variable .ai-chat.system-prompt "You are a programming assistant inside the MicroEmacs text editor. Be concise. Put code in fenced Markdown blocks tagged with the language. When asked to change code that is not in an attached file, reply with the complete replacement in a single block."
+!iif &not &exi .ai-chat.actions        set-variable .ai-chat.actions "|explain|review|fix|document|tests|simplify|"
+!iif &not &exi .ai-chat.action-explain   set-variable .ai-chat.action-explain "Explain what this code does."
+!iif &not &exi .ai-chat.action-review    set-variable .ai-chat.action-review "Review this code for bugs, edge cases and readability. List the problems, most serious first."
+!iif &not &exi .ai-chat.action-fix       set-variable .ai-chat.action-fix "Find and fix the bugs in this code. Reply with the complete corrected code in one block, then list the changes."
+!iif &not &exi .ai-chat.action-document  set-variable .ai-chat.action-document "Add documentation comments to this code in the usual style of the language. Reply with the complete code in one block."
+!iif &not &exi .ai-chat.action-tests     set-variable .ai-chat.action-tests "Write unit tests for this code."
+!iif &not &exi .ai-chat.action-simplify  set-variable .ai-chat.action-simplify "Simplify this code without changing its behaviour. Reply with the complete code in one block."
+!iif &not &exi .ai-chat.attach-max     set-variable .ai-chat.attach-max 200000
 ; the size of request, in characters, that is asked about before it is sent
-!iif &not &exi %ai-request-max    set-variable %ai-request-max %ai-attach-max
-!iif &not &exi %ai-chat-save      set-variable %ai-chat-save 1
-!iif &not &exi %ai-chat-dir       set-variable %ai-chat-dir &cat $user-path "aichat/"
-!iif &not &exi %ai-attach-lines   set-variable %ai-attach-lines 30
-!iif &not &exi %ai-attach-cmd-lines  set-variable %ai-attach-cmd-lines 2000
-!iif &not &exi %ai-edit-review    set-variable %ai-edit-review 1
+!iif &not &exi .ai-chat.request-max    set-variable .ai-chat.request-max .ai-chat.attach-max
+!iif &not &exi .ai-chat.chat-save      set-variable .ai-chat.chat-save 1
+!iif &not &exi .ai-chat.chat-dir       set-variable .ai-chat.chat-dir &cat $user-path "aichat/"
+!iif &not &exi .ai-chat.attach-lines   set-variable .ai-chat.attach-lines 30
+!iif &not &exi .ai-chat.attach-cmd-lines  set-variable .ai-chat.attach-cmd-lines 2000
+!iif &not &exi .ai-chat.edit-review    set-variable .ai-chat.edit-review 1
 ; after edits are kept the files are left unsaved (0), saved after asking (1) or saved (2)
-!iif &not &exi %ai-edit-save      set-variable %ai-edit-save 0
-!iif &not &exi %ai-edit-lenient   set-variable %ai-edit-lenient 1
-!iif &not &exi %ai-edit-actions   set-variable %ai-edit-actions "|message|"
-!iif &not &exi %ai-edit-action-message  set-variable %ai-edit-action-message "Rewrite the message quoted above, which comes from the attached code, as follows: %s. It may be a format string, so keep its % formats matching the arguments, and change every place it is used."
-!iif &not &exi %ai-edit-prompt    set-variable %ai-edit-prompt "To change an attached file reply with edit blocks rather than the whole file, unless asked for the complete code. An edit block is a fenced block whose info string is edit followed by the file's name from its attachment, holding one or more changes:\n```edit src/main.c\n<<<<<<< SEARCH\nlines copied exactly from the file\n=======\nthe lines that replace them\n>>>>>>> REPLACE\n```\nCopy the SEARCH lines exactly, indentation included, using just enough lines to match one place in the file. Give each place that changes its own SEARCH and REPLACE, in the order they come in the file. An empty SEARCH creates a new file. When the lines hold a code fence, as Markdown does, fence the edit block with more backticks than any line in it has. Explain the changes briefly outside the blocks."
-!iif &not &exi %ai-commit-prompt  set-variable %ai-commit-prompt "Write a git commit message for the staged changes in the diff above: a summary line of at most 72 characters, a blank line, then a short body saying what changed and why, wrapped at 72 columns. Reply with only the message in a single text code block."
-!iif &not &exi %ai-continue-prompt  set-variable %ai-continue-prompt "Your last reply was cut off. Continue it from exactly where it stopped, even in the middle of a word or a line, without repeating any of it and without an introduction."
-!iif &not &exi %ai-fix-prompt     set-variable %ai-fix-prompt "Fix the cause of this error in the attached code, replying with edit blocks."
-!iif &not &exi %ai-redo-prompt    set-variable %ai-redo-prompt "Some of the edits in your last reply failed, as listed above. Give edit blocks again for just those changes, copying the SEARCH lines exactly from the files as they are now."
-!iif &not &exi %ai-api-key-command  set-variable %ai-api-key-command ""
-!iif &not &exi %ai-profiles       set-variable %ai-profiles "|"
+!iif &not &exi .ai-chat.edit-save      set-variable .ai-chat.edit-save 0
+!iif &not &exi .ai-chat.edit-lenient   set-variable .ai-chat.edit-lenient 1
+!iif &not &exi .ai-chat.edit-actions   set-variable .ai-chat.edit-actions "|message|"
+!iif &not &exi .ai-chat.edit-action-message  set-variable .ai-chat.edit-action-message "Rewrite the message quoted above, which comes from the attached code, as follows: %s. It may be a format string, so keep its % formats matching the arguments, and change every place it is used."
+!iif &not &exi .ai-chat.edit-prompt    set-variable .ai-chat.edit-prompt "To change an attached file reply with edit blocks rather than the whole file, unless asked for the complete code. An edit block is a fenced block whose info string is edit followed by the file's name from its attachment, holding one or more changes:\n```edit src/main.c\n<<<<<<< SEARCH\nlines copied exactly from the file\n=======\nthe lines that replace them\n>>>>>>> REPLACE\n```\nCopy the SEARCH lines exactly, indentation included, using just enough lines to match one place in the file. Give each place that changes its own SEARCH and REPLACE, in the order they come in the file. An empty SEARCH creates a new file. When the lines hold a code fence, as Markdown does, fence the edit block with more backticks than any line in it has. Explain the changes briefly outside the blocks."
+!iif &not &exi .ai-chat.commit-prompt  set-variable .ai-chat.commit-prompt "Write a git commit message for the staged changes in the diff above: a summary line of at most 72 characters, a blank line, then a short body saying what changed and why, wrapped at 72 columns. Reply with only the message in a single text code block."
+!iif &not &exi .ai-chat.continue-prompt  set-variable .ai-chat.continue-prompt "Your last reply was cut off. Continue it from exactly where it stopped, even in the middle of a word or a line, without repeating any of it and without an introduction."
+!iif &not &exi .ai-chat.fix-prompt     set-variable .ai-chat.fix-prompt "Fix the cause of this error in the attached code, replying with edit blocks."
+!iif &not &exi .ai-chat.redo-prompt    set-variable .ai-chat.redo-prompt "Some of the edits in your last reply failed, as listed above. Give edit blocks again for just those changes, copying the SEARCH lines exactly from the files as they are now."
+!iif &not &exi .ai-chat.api-key-command  set-variable .ai-chat.api-key-command ""
+!iif &not &exi .ai-chat.profiles       set-variable .ai-chat.profiles "|"
 
-; set #p9 to the API key: %ai-api-key, else the first line written by %ai-api-key-command, run
-; once until the command or profile changes, else the OPENAI_API_KEY environment variable
+; set #p9 to the API key: .ai-chat.api-key, else the first line written by
+; .ai-chat.api-key-command, run once until the command or profile changes, else the OPENAI_API_KEY
+; environment variable
 0 define-macro ai-get-key
-  set-variable #p9 %ai-api-key
+  set-variable #p9 .ai-chat.api-key
   !iif &not &seq #p9 ""  !return
-  !if &len %ai-api-key-command
-    ai-key-run %ai-api-key-command
+  !if &len .ai-chat.api-key-command
+    ai-key-run .ai-chat.api-key-command
     set-variable #p9 #l9
     !return
   !endif
@@ -103,10 +111,10 @@
   set-variable #p9 .ai-send.key-cache
 !emacro
 
-; Profiles: a profile is a server and how it is used, given by %ai-profile-NAME-SETTING for each
-; setting in .ai-set-profile.settings. A setting a profile does not give has its value from when this
-; file was loaded, which is the default profile. The model and effort last chosen are kept for
-; each profile
+; Profiles: a profile is a server and how it is used, given by .ai-chat.profile-NAME-SETTING for
+; each setting in .ai-set-profile.settings. A setting a profile does not give has its value from
+; when this file was loaded, which is the default profile. The model and effort last chosen are
+; kept for each profile. A name cannot have a dot in it, as a command variable's name cannot
 
 ; set #p9 to where setting @1 (model or effort) of the current profile is kept in the registry
 0 define-macro ai-profile-reg
@@ -126,17 +134,24 @@
   !endif
 !emacro
 
-; set the %ai- variables from the profile .ai-set-profile.current
+; $result is 1 when profile @1 can be used: default, or one in .ai-chat.profiles whose name has no
+; dot, as its settings could not be found
+0 define-macro ai-profile-given
+  set-variable #l1 @1
+  set-variable $result &or &seq #l1 "default" &and &lfind .ai-chat.profiles #l1 &not &sin "." #l1
+!emacro
+
+; set the .ai-chat settings from the profile .ai-set-profile.current
 0 define-macro ai-profile-apply
   set-variable #l1 .ai-set-profile.current
   set-variable #l2 0
   !while &not &seq &set #l3 &lget .ai-set-profile.settings &inc #l2 1 ""
-    set-variable #l4 &spr "%%ai-profile-%s-%s" #l1 #l3
+    set-variable #l4 &spr ".ai-chat.profile-%s-%s" #l1 #l3
     ; &exi of a register tests the register, not the variable it names
     !if &and &not &seq #l1 "default" &exi &cat "" #l4
-      set-variable &ind &spr "%%ai-%s" #l3 &ind #l4
+      set-variable &ind &spr ".ai-chat.%s" #l3 &ind #l4
     !else
-      set-variable &ind &spr "%%ai-%s" #l3 &ind &spr ".ai-set-profile.default-%s" #l3
+      set-variable &ind &spr ".ai-chat.%s" #l3 &ind &spr ".ai-set-profile.default-%s" #l3
     !endif
   !done
   ; the model and effort last used with it, else its own
@@ -144,16 +159,16 @@
   set-variable #l5 &reg #l9 ""
   !if &seq #l5 ""
     set-variable #l5 &con &seq #l1 "default" .ai-set-profile.default-model ""
-    !iif &exi &spr "%%ai-profile-%s-model" #l1  set-variable #l5 &ind &spr "%%ai-profile-%s-model" #l1
+    !iif &exi &spr ".ai-chat.profile-%s-model" #l1  set-variable #l5 &ind &spr ".ai-chat.profile-%s-model" #l1
   !endif
-  set-variable %ai-model #l5
+  set-variable .ai-chat.model #l5
   ai-profile-reg "effort"
   set-variable #l5 &reg #l9 "\x01"
   !if &seq #l5 "\x01"
     set-variable #l5 &con &seq #l1 "default" .ai-set-profile.default-effort ""
-    !iif &exi &spr "%%ai-profile-%s-effort" #l1  set-variable #l5 &ind &spr "%%ai-profile-%s-effort" #l1
+    !iif &exi &spr ".ai-chat.profile-%s-effort" #l1  set-variable #l5 &ind &spr ".ai-chat.profile-%s-effort" #l1
   !endif
-  set-variable %ai-effort #l5
+  set-variable .ai-chat.effort #l5
   set-variable .ai-send.key-cmd ""
 !emacro
 
@@ -164,10 +179,10 @@
   !if &seq .ai-set-profile.current "default"
     set-variable #l2 0
     !while &not &seq &set #l3 &lget .ai-set-profile.settings &inc #l2 1 ""
-      set-variable &ind &spr ".ai-set-profile.default-%s" #l3 &ind &spr "%%ai-%s" #l3
+      set-variable &ind &spr ".ai-set-profile.default-%s" #l3 &ind &spr ".ai-chat.%s" #l3
     !done
-    set-variable .ai-set-profile.default-model %ai-model
-    set-variable .ai-set-profile.default-effort %ai-effort
+    set-variable .ai-set-profile.default-model .ai-chat.model
+    set-variable .ai-set-profile.default-effort .ai-chat.effort
   !endif
   set-variable .ai-set-profile.current #l1
   ai-profile-apply
@@ -195,10 +210,11 @@
     set-variable #l4 &con &exi :ai-profile :ai-profile "default"
     ; a profile no longer given is left
     !if &not &seq #l4 .ai-set-profile.current
-      !iif &or &seq #l4 "default" &lfind %ai-profiles #l4  ai-use-profile #l4
+      ai-profile-given #l4
+      !iif $result  ai-use-profile #l4
     !endif
-    set-variable %ai-model #l2
-    set-variable %ai-effort #l3
+    set-variable .ai-chat.model #l2
+    set-variable .ai-chat.effort #l3
   !else
     ai-chat-settings-keep #l1
   !endif
@@ -212,8 +228,8 @@
   set-variable #l0 $buffer-bname
   find-buffer #l1
   !if &exi :ai-chat
-    set-variable :ai-model %ai-model
-    set-variable :ai-effort %ai-effort
+    set-variable :ai-model .ai-chat.model
+    set-variable :ai-effort .ai-chat.effort
     set-variable :ai-profile .ai-set-profile.current
     ai-chat-mode-line ""
   !endif
@@ -228,7 +244,7 @@
   !if &len #l1
     set-variable #l2 #l1
   !else
-    set-variable #l2 &con &exi :ai-model :ai-model %ai-model
+    set-variable #l2 &con &exi :ai-model :ai-model .ai-chat.model
     !iif &seq #l2 ""  set-variable #l2 "no model"
     set-variable #l3 &con &exi :ai-effort :ai-effort ""
     !iif &len #l3  set-variable #l2 &spr "%s %s" #l2 #l3
@@ -240,24 +256,28 @@
   set-variable $buffer-mode-line &con &sin "%b" :ai-ml &rep :ai-ml "%b" &cat "%b " #l2 &cat #l2 &cat " " :ai-ml
 !emacro
 
-; choose the profile, from "default" and %ai-profiles
+; choose the profile, from "default" and .ai-chat.profiles
 define-macro ai-set-profile
   ai-settings-chat
   set-variable #l5 #l9
   ai-chat-settings-use #l5
   !force set-variable #l1 @1
   !if &not $status
-    !if &les &len %ai-profiles 2
-      ml-write "[AI: there are no profiles, see %ai-profiles]"
+    !if &les &len .ai-chat.profiles 2
+      ml-write "[AI: there are no profiles, see .ai-chat.profiles]"
       !abort
     !endif
-    !force set-variable #l1 @ml29 "AI profile" .ai-set-profile.current &cat "|default" %ai-profiles
+    !force set-variable #l1 @ml29 "AI profile" .ai-set-profile.current &cat "|default" .ai-chat.profiles
     !iif &not $status  !abort
   !endif
   set-variable #l1 &trb #l1
   !iif &seq #l1 ""  set-variable #l1 "default"
-  !if &not &or &seq #l1 "default" &lfind %ai-profiles #l1
-    ml-write &spr "[AI: there is no profile %s in %%ai-profiles]" #l1
+  !if &not &or &seq #l1 "default" &lfind .ai-chat.profiles #l1
+    ml-write &spr "[AI: there is no profile %s in .ai-chat.profiles]" #l1
+    !abort
+  !endif
+  !if &sin "." #l1
+    ml-write &spr "[AI: the profile %s cannot be used, a profile's name cannot have a dot in it]" #l1
     !abort
   !endif
   ai-chat-settings-use #l5
@@ -267,7 +287,7 @@ define-macro ai-set-profile
     set-registry "/history/ai-chat/profile" #l1
     !iif &not &seq &lef &reg "/history" "" 6 "tfs://"  !force mark-registry "/history" "u"
   !endif
-  ml-write &spr "[AI: using profile %s, model %s%s]" #l1 &con &len %ai-model %ai-model "not set" &con &len %ai-effort &spr ", %s effort" %ai-effort ""
+  ml-write &spr "[AI: using profile %s, model %s%s]" #l1 &con &len .ai-chat.model .ai-chat.model "not set" &con &len .ai-chat.effort &spr ", %s effort" .ai-chat.effort ""
 !emacro
 
 0 define-macro ai-temp-buffer
@@ -367,16 +387,16 @@ define-macro ai-set-profile
 !emacro
 
 ; how the chat keys, written with C-c as their prefix, are bound. .ai-chat-key.prefix is the key
-; they start with in its place: %ai-key-prefix, or by default C-c when it is a prefix key. Under an
-; emulation in which it is not, the default is C-a after the prefix of the emulation's keys for a
-; mode's C-c keys, C-k C-a under CUA and C-b C-a under NEdit, else esc c when esc is a prefix, as
-; under nano, all keys those emulations leave free. .ai-chat-key.direct is 1 when the key is a
-; prefix key, so each chat key is bound with it, else 0 when it is bound to ai-chat-prefix, which
-; reads the key after it. Then the emulation's own keys for a mode's C-c keys, as CUA's C-k C-c
-; for C-c C-c, are bound as well, those in .ai-chat-key.from as .ai-chat-key.to. An empty prefix
-; binds none
+; they start with in its place: .ai-chat.key-prefix, or by default C-c when it is a prefix key.
+; Under an emulation in which it is not, the default is C-a after the prefix of the emulation's
+; keys for a mode's C-c keys, C-k C-a under CUA and C-b C-a under NEdit, else esc c when esc is a
+; prefix, as under nano, all keys those emulations leave free. .ai-chat-key.direct is 1 when the
+; key is a prefix key, so each chat key is bound with it, else 0 when it is bound to
+; ai-chat-prefix, which reads the key after it. Then the emulation's own keys for a mode's C-c
+; keys, as CUA's C-k C-c for C-c C-c, are bound as well, those in .ai-chat-key.from as
+; .ai-chat-key.to. An empty prefix binds none
 0 define-macro ai-chat-key-setup
-  set-variable #l1 %ai-key-prefix
+  set-variable #l1 .ai-chat.key-prefix
   !if &seq #l1 ""
     set-variable #l1 "C-c"
     ai-key-is-prefix #l1
@@ -426,12 +446,12 @@ define-macro ai-set-profile
   execute-named-command #l1
   !iif .ai-chat-key.direct  !return
   !if &seq .ai-chat-key.prefix ""
-    ml-write "[AI: C-c is not a prefix key here, set %ai-key-prefix for the chat keys]"
+    ml-write "[AI: C-c is not a prefix key here, set .ai-chat.key-prefix for the chat keys]"
     !return
   !endif
   !force buffer-bind-key ai-chat-prefix .ai-chat-key.prefix
   !if &not $status
-    ml-write &spr "[AI: %%ai-key-prefix %s cannot be bound]" .ai-chat-key.prefix
+    ml-write &spr "[AI: .ai-chat.key-prefix %s cannot be bound]" .ai-chat-key.prefix
     !return
   !endif
   ; an unbound Alt key runs the key after prefix 1, see $system, which reaches esc X only when esc
@@ -1752,20 +1772,20 @@ define-macro ai-chat
       !return
     !endif
   !endif
-  !if &gre #l8 %ai-attach-cmd-lines
+  !if &gre #l8 .ai-chat.attach-cmd-lines
     set-variable .ai-attach.cut #l8
-    set-variable $window-line &add %ai-attach-cmd-lines 1
+    set-variable $window-line &add .ai-chat.attach-cmd-lines 1
     set-mark
     end-of-buffer
     -1 kill-region
-    set-variable #l8 %ai-attach-cmd-lines
+    set-variable #l8 .ai-chat.attach-cmd-lines
   !endif
   find-buffer #l0
   set-variable #p8 #l8
 !emacro
 
 ; list the files under directory @1 in the current buffer, relative to it and up to
-; %ai-attach-cmd-lines of them, leaving out those whose names start with a dot and the links to
+; .ai-chat.attach-cmd-lines of them, leaving out those whose names start with a dot and the links to
 ; directories, which may loop. .ai-attach.cut is -1 when there were more
 0 define-macro ai-att-walk
   set-variable #l1 @1
@@ -1789,7 +1809,7 @@ define-macro ai-chat
           end-of-buffer
           insert-string &spr "%s%s\n" #l4 #l5
         !endif
-      !elif &les #l3 %ai-attach-cmd-lines
+      !elif &les #l3 .ai-chat.attach-cmd-lines
         find-buffer #l0
         insert-string &spr "%s%s\n" #l4 #l5
         set-variable #l3 &add #l3 1
@@ -2368,7 +2388,7 @@ define-macro ai-chat
     ai-att-expand #l1 #l2
     ai-req-results
   !elif &seq #l5 "System"
-    !iif .ai-send.req-natt  insert-string &cat "\n\n" %ai-edit-prompt
+    !iif .ai-send.req-natt  insert-string &cat "\n\n" .ai-chat.edit-prompt
   !elif &seq #l5 "AI"
     ai-temp-buffer "*ai-req-tc*"
     find-buffer "*ai-req*"
@@ -2460,7 +2480,7 @@ define-macro ai-chat
   set-variable .ai-send.req-bad 0
   set-variable .ai-send.req-warn ""
   set-variable .ai-send.req-n 0
-  set-variable .ai-send.req-resp &seq %ai-api "responses"
+  set-variable .ai-send.req-resp &seq .ai-chat.api "responses"
   ; the chat is mapped by the scan, the sections are between its role lines
   set-variable .ai-attach.chat #l0
   ai-att-scan
@@ -2482,16 +2502,16 @@ define-macro ai-chat
         insert-string "},"
       !endif
     !else
-      !iif &and @1 %ai-usage  insert-string "\"stream_options\":{\"include_usage\":true},"
+      !iif &and @1 .ai-chat.usage  insert-string "\"stream_options\":{\"include_usage\":true},"
       !if &len .ai-send.effort
         ai-req-field "reasoning_effort" .ai-send.effort
         insert-string ","
       !endif
     !endif
-    set-variable #l1 &trb %ai-extra-json
+    set-variable #l1 &trb .ai-chat.extra-json
     !iif &seq &rig #l1 &sub &len #l1 1 ","  set-variable #l1 &lef #l1 &sub &len #l1 1
     !iif &len #l1  insert-string &cat #l1 ","
-    !iif %ai-tools  ai-req-tools
+    !iif .ai-chat.tools  ai-req-tools
     insert-string &con .ai-send.req-resp "\"input\":[" "\"messages\":["
   !endif
   find-buffer #l0
@@ -2512,11 +2532,11 @@ define-macro ai-chat
   !done
   ; with attachments the model is told how to reply with edits, a "## System" part included
   !if &not #l4
-    !if &or &len %ai-system-prompt .ai-send.req-natt
+    !if &or &len .ai-chat.system-prompt .ai-send.req-natt
       find-buffer "*ai-req*"
       ai-req-open "system" ""
-      insert-string %ai-system-prompt
-      !iif .ai-send.req-natt  insert-string &cat &con &len %ai-system-prompt "\n\n" "" %ai-edit-prompt
+      insert-string .ai-chat.system-prompt
+      !iif .ai-send.req-natt  insert-string &cat &con &len .ai-chat.system-prompt "\n\n" "" .ai-chat.edit-prompt
       ai-req-close
       find-buffer #l0
     !endif
@@ -2533,7 +2553,7 @@ define-macro ai-chat
   find-buffer "*ai-req*"
   !if #l6
     ai-req-open "user" ""
-    insert-string %ai-continue-prompt
+    insert-string .ai-chat.continue-prompt
     !iif .ai-send.continue-eol  insert-string " It stopped at the end of a line."
     ai-req-close
   !endif
@@ -2819,12 +2839,12 @@ define-macro ai-chat
 !emacro
 
 ; the model's thinking from the JSON string at the point, shown in a thinking block before the
-; reply when %ai-reasoning is 1, which is not sent back
+; reply when .ai-chat.reasoning is 1, which is not sent back
 0 define-macro ai-reply-reasoning
   !if &seq @wc "\""
     forward-char
     !return
-  !elif &or &not %ai-reasoning .ai-send.cont
+  !elif &or &not .ai-chat.reasoning .ai-send.cont
     set-variable .ai-send.think 2
   !elif &not .ai-send.got
     !if &not &equ .ai-send.think 1
@@ -3128,7 +3148,7 @@ define-macro ai-chat
 !emacro
 
 ; show how each request is going in its chat's mode line, once a second while one runs, and stop
-; those from which nothing has come for %ai-timeout seconds
+; those from which nothing has come for .ai-chat.timeout seconds
 0 define-macro ai-tick
   ; the stored state of each chat with a request running is read, that loaded is stored first
   ai-ctx-store
@@ -3173,8 +3193,8 @@ define-macro ai-chat
   !iif &gre &len .ai-send.busy-chats 1  1000 create-callback ai-tick
 !emacro
 
-; stop the request of chat @1, from which nothing has come for its %ai-timeout seconds, run from
-; ai-tick. The load's last call, made as it is stopped, ends the request, see ai-stream-pipe
+; stop the request of chat @1, from which nothing has come for its .ai-chat.timeout seconds, run
+; from ai-tick. The load's last call, made as it is stopped, ends the request, see ai-stream-pipe
 0 define-macro ai-timeout-stop
   set-variable #l0 @1
   set-variable #l9 $buffer-bname
@@ -3304,13 +3324,13 @@ define-macro ai-chat
   !iif #l1  ai-tc-write
   !force 0 delete-buffer .ai-send.tcb
   !iif .ai-send.got  ai-reply-unstatus
-  !iif %ai-wrap  !force ai-wrap-reply
+  !iif .ai-chat.wrap  !force ai-wrap-reply
   ai-reply-role
   ; the edits of a reply to ai-edit are reviewed once the reply is in, the chats waiting for a
   ; review are queued
   !if .ai-send.review-next
     set-variable .ai-send.review-next 0
-    !if &and &and .ai-send.got &not .ai-send.cancel %ai-edit-review
+    !if &and &and .ai-send.got &not .ai-send.cancel .ai-chat.edit-review
       goto-alpha-mark "\xa5"
       ai-edit-any
       !if $result
@@ -3375,7 +3395,7 @@ define-macro ai-chat
   set-variable .ai-send.busy 0
   ai-busy-set .ai-send.target 0
   ; the buffer the user is in is only known once this pipe's call is over
-  !if &and %ai-bell &not .ai-send.cancel
+  !if &and .ai-chat.bell &not .ai-send.cancel
     !iif &not &lfind .ai-send.bell-chats .ai-send.target  set-variable .ai-send.bell-chats &spr "%s%s|" .ai-send.bell-chats .ai-send.target
     1 create-callback ai-bell
   !endif
@@ -3397,13 +3417,13 @@ define-macro ai-chat
   !endif
 !emacro
 
-; ring the bell for a reply that is in, see %ai-bell
+; ring the bell for a reply that is in, see .ai-chat.bell
 0 define-macro ai-bell
   set-variable #l1 .ai-send.bell-chats
   set-variable .ai-send.bell-chats "|"
   !iif &les &len #l1 2  !return
   ; only for a chat that is not the current buffer
-  !iif &and &equ %ai-bell 1 &seq #l1 &spr "|%s|" $buffer-bname  !return
+  !iif &and &equ .ai-chat.bell 1 &seq #l1 &spr "|%s|" $buffer-bname  !return
   !bell
 !emacro
 
@@ -3425,14 +3445,14 @@ define-macro ai-chat
   set-variable $result #l2
 !emacro
 
-; wait %ai-retry-wait seconds, doubling each time, or the @2 seconds the server asked for when
+; wait .ai-chat.retry-wait seconds, doubling each time, or the @2 seconds the server asked for when
 ; given and not 0, then send the request again, @1 says why
 0 define-macro ai-retry-later
   set-variable #l1 @1
   !force set-variable #l5 @2
   !iif &not $status  set-variable #l5 0
   set-variable .ai-send.attempt &add .ai-send.attempt 1
-  set-variable #l2 %ai-retry-wait
+  set-variable #l2 .ai-chat.retry-wait
   set-variable #l3 1
   !while &les #l3 .ai-send.attempt
     set-variable #l2 &mul #l2 2
@@ -3445,7 +3465,7 @@ define-macro ai-chat
   ; which chat, when there is more than one
   ai-chat-names
   set-variable #l6 &con &gre &len #l9 1 &spr " in %s" .ai-send.target ""
-  ai-keys-text &spr "[AI: %s%s, trying again in %ds%s (%d of %d), C-c C-k cancels]" #l1 #l6 #l2 &con &gre #l5 0 " as the server asks" "" .ai-send.attempt %ai-retries
+  ai-keys-text &spr "[AI: %s%s, trying again in %ds%s (%d of %d), C-c C-k cancels]" #l1 #l6 #l2 &con &gre #l5 0 " as the server asks" "" .ai-send.attempt .ai-chat.retries
   ml-write $result
 !emacro
 
@@ -3472,9 +3492,9 @@ define-macro ai-chat
   !endif
 !emacro
 
-; the key was refused: when it comes from %ai-api-key-command, which is run once and kept, run it
-; again for a new key, as one that runs out may be, and send the request again, once. $result is 1
-; when it is
+; the key was refused: when it comes from .ai-chat.api-key-command, which is run once and kept, run
+; it again for a new key, as one that runs out may be, and send the request again, once. $result is
+; 1 when it is
 0 define-macro ai-key-refresh
   set-variable $result 0
   !iif .ai-send.key-retried  !return
@@ -3483,7 +3503,7 @@ define-macro ai-chat
   set-variable .ai-send.key-refresh 1
   set-variable .ai-send.retry-at 1
   ai-retry-arm
-  ml-write "[AI: the key was refused, getting a new one from %ai-api-key-command]"
+  ml-write "[AI: the key was refused, getting a new one from .ai-chat.api-key-command]"
   set-variable $result 1
 !emacro
 
@@ -3639,7 +3659,7 @@ define-macro ai-chat
 
 ; $result is 1 when a request that failed with HTTP status @1, or the client's error @1, may
 ; work when sent again: no connection or no reply, a rate limit, a server error, or nothing sent
-; for %ai-timeout seconds (-1009 with .ai-send.stopped saying so). Not a bad address, a
+; for .ai-chat.timeout seconds (-1009 with .ai-send.stopped saying so). Not a bad address, a
 ; certificate refused or a redirect, which a POST cannot follow. A server may say in an
 ; X-Should-Retry header of the reply in the current buffer, which OpenAI's and Anthropic's own
 ; clients follow
@@ -3741,10 +3761,10 @@ define-macro ai-chat
   !iif $status  ai-usage-parse 1
 !emacro
 
-; set %sock-recv-timeout, the wait for a reply's header, to %ai-timeout unless it is set. It is the
-; limit of every URL the editor loads, and only taken when the first is
+; set %sock-recv-timeout, the wait for a reply's header, to .ai-chat.timeout unless it is set. It is
+; the limit of every URL the editor loads, and only taken when the first is
 0 define-macro ai-http-timeout
-  !iif &not &exi %sock-recv-timeout  set-variable %sock-recv-timeout %ai-timeout
+  !iif &not &exi %sock-recv-timeout  set-variable %sock-recv-timeout .ai-chat.timeout
 !emacro
 
 ; set the HTTP variables for a request with key @1 posting buffer @2, or a GET when @2 is "",
@@ -4134,7 +4154,7 @@ define-macro ai-chat
 ; the reply in the current buffer, the pipe of the request loaded: its events are taken as they
 ; come, and when it has ended, @2 0, @1 is its HTTP status or the client's error
 0 define-macro ai-stream-pipe
-  ; each call brings something, for %ai-timeout, see ai-tick
+  ; each call brings something, for .ai-chat.timeout, see ai-tick
   ai-now
   set-variable .ai-send.t-data #l9
   set-variable #l7 @1
@@ -4169,12 +4189,12 @@ define-macro ai-chat
       !endif
     !endif
   !elif &and &equ #l7 401 &not .ai-send.key-retried
-    ; a key from %ai-api-key-command may have run out
+    ; a key from .ai-chat.api-key-command may have run out
     ai-key-refresh
     !iif $result  !return
     ai-reply-error "the key was refused (HTTP 401)" 401
   !else
-    ; why: the status, the client's error, or nothing sent for %ai-timeout seconds
+    ; why: the status, the client's error, or nothing sent for .ai-chat.timeout seconds
     ai-http-why #l7 .ai-send.req-url
     !iif &len .ai-send.stopped  set-variable #l9 .ai-send.stopped
     ai-http-retryable #l7
@@ -4182,7 +4202,7 @@ define-macro ai-chat
     set-variable .ai-send.stopped ""
     ; no connection or no reply, a rate limit or a server error may pass, waiting as long as the
     ; server asks, unless the account is out of credit
-    !if &and #l5 &les .ai-send.attempt %ai-retries
+    !if &and #l5 &les .ai-send.attempt .ai-chat.retries
       ai-retry-how
       !if &not &les #l6 0
         ai-retry-later #l9 #l6
@@ -4217,28 +4237,28 @@ define-macro ai-chat
     set-variable .ai-send.effort .ai-send.once-effort
     set-variable .ai-send.once-model ""
   !else
-    !if &seq %ai-model ""
+    !if &seq .ai-chat.model ""
       ai-set-model
-      !iif &seq %ai-model ""  !abort
+      !iif &seq .ai-chat.model ""  !abort
     !endif
-    set-variable .ai-send.model %ai-model
-    set-variable .ai-send.effort %ai-effort
+    set-variable .ai-send.model .ai-chat.model
+    set-variable .ai-send.effort .ai-chat.effort
   !endif
   ai-get-key
   set-variable #l1 #l9
-  !if &and &seq #l1 "" &sin "api.openai.com" %ai-base-url
-    ml-write "[AI Error: set %ai-api-key or the OPENAI_API_KEY environment variable]"
+  !if &and &seq #l1 "" &sin "api.openai.com" .ai-chat.base-url
+    ml-write "[AI Error: set .ai-chat.api-key or the OPENAI_API_KEY environment variable]"
     !abort
   !endif
   set-variable .ai-send.target $buffer-bname
   ; a key from a command may be run again when it is refused
-  set-variable .ai-send.req-keycmd &con &seq %ai-api-key "" %ai-api-key-command ""
+  set-variable .ai-send.req-keycmd &con &seq .ai-chat.api-key "" .ai-chat.api-key-command ""
   ai-build-request 1 #l7
   ; the request keeps its own server and profile, the settings in use may change for another chat
   ; before it is done
   set-variable .ai-send.req-path &con .ai-send.req-resp "/responses" "/chat/completions"
-  set-variable .ai-send.req-url &cat %ai-base-url .ai-send.req-path
-  set-variable .ai-send.req-timeout %ai-timeout
+  set-variable .ai-send.req-url &cat .ai-chat.base-url .ai-send.req-path
+  set-variable .ai-send.req-timeout .ai-chat.timeout
   ; the role line keeps the model, effort and profile, which ai-chat-open takes back
   set-variable .ai-send.reply-info &cat .ai-send.model &con &len .ai-send.effort &spr ", %s effort" .ai-send.effort ""
   !iif &not &seq .ai-set-profile.current "default"  set-variable .ai-send.reply-info &spr "%s, profile %s" .ai-send.reply-info .ai-set-profile.current
@@ -4253,7 +4273,7 @@ define-macro ai-chat
     set-variable .ai-send.req-note &spr "%s, about %s tokens" .ai-send.req-note #l5
   !endif
   !iif &len .ai-send.req-warn  set-variable .ai-send.req-note &spr "%s, %s" .ai-send.req-note .ai-send.req-warn
-  !if &gre #l4 %ai-request-max
+  !if &gre #l4 .ai-chat.request-max
     ; C-g is taken as no, the request's buffer is removed either way
     !force set-variable #l6 @mc1 &spr "The request is about %s tokens, send it (y/n)? " #l5 "yYnN"
     !iif &not $status  set-variable #l6 "n"
@@ -4404,13 +4424,13 @@ define-macro ai-preview
   beginning-of-buffer
   ai-keys-text "<!-- What C-c C-c would send now, nothing has been sent -->\n"
   insert-string $result
-  set-variable #l7 &con &len %ai-model %ai-model "not set"
-  !iif &len %ai-effort  set-variable #l7 &spr "%s, %s effort" #l7 %ai-effort
+  set-variable #l7 &con &len .ai-chat.model .ai-chat.model "not set"
+  !iif &len .ai-chat.effort  set-variable #l7 &spr "%s, %s effort" #l7 .ai-chat.effort
   insert-string &spr "Model %s, profile %s\n" #l7 .ai-set-profile.current
-  insert-string &spr "To %s%s\n" %ai-base-url &con #l6 "/responses" "/chat/completions"
+  insert-string &spr "To %s%s\n" .ai-chat.base-url &con #l6 "/responses" "/chat/completions"
   insert-string &spr "About %s tokens, %d characters%s\n" #l5 #l4 &con #l2 &spr ", %d attachment%s" #l2 &con &equ #l2 1 "" "s" ""
-  !iif %ai-tools  insert-string &spr "The tools read_file, search_files and list_files, up to %d rounds\n" %ai-tool-rounds
-  !iif &len &trb %ai-extra-json  insert-string &spr "Extra JSON %s\n" &trb %ai-extra-json
+  !iif .ai-chat.tools  insert-string &spr "The tools read_file, search_files and list_files, up to %d rounds\n" .ai-chat.tool-rounds
+  !iif &len &trb .ai-chat.extra-json  insert-string &spr "Extra JSON %s\n" &trb .ai-chat.extra-json
   !iif &len #l3  insert-string &spr "Warning: %s\n" #l3
   insert-string "\n"
   !force 0 delete-buffer "*ai-request*"
@@ -4431,7 +4451,7 @@ define-macro ai-preview
   !endif
   !force 0 popup-window "*ai-request*"
   !iif &not $status  1 popup-window "*ai-request*"
-  ml-write &spr "[AI: about %s tokens to %s, nothing sent]" #l5 &con &len %ai-model %ai-model "no model"
+  ml-write &spr "[AI: about %s tokens to %s, nothing sent]" #l5 &con &len .ai-chat.model .ai-chat.model "no model"
 !emacro
 
 define-macro ai-ask
@@ -4507,7 +4527,7 @@ define-macro ai-ask
       !if &not &les #l0 #l3
         set-variable $window-line #l3
         set-variable #l5 0
-        !while &and &gre $window-line 1 &les #l5 %ai-attach-lines
+        !while &and &gre $window-line 1 &les #l5 .ai-chat.attach-lines
           backward-line
           !iif &xse @wl "[ \t]*"  !break
           set-variable #l3 $window-line
@@ -4679,9 +4699,9 @@ define-macro ai-attach
         set-variable #l5 "buffer"
         set-variable #l6 &mid #l6 1 &sub &len #l6 2
       !endif
-      set-variable #l7 &sub #l3 %ai-attach-lines
+      set-variable #l7 &sub #l3 .ai-chat.attach-lines
       !iif &les #l7 1  set-variable #l7 1
-      set-variable #l8 &add #l3 %ai-attach-lines
+      set-variable #l8 &add #l3 .ai-chat.attach-lines
       ai-att-lines #l5 #l6
       !iif &and #l9 &gre #l8 #l9  set-variable #l8 #l9
     !endif
@@ -4710,9 +4730,9 @@ define-macro ai-attach
           set-variable #l7 #l1
           set-variable #l8 #l2
         !else
-          set-variable #l7 &sub $window-aline %ai-attach-lines
+          set-variable #l7 &sub $window-aline .ai-chat.attach-lines
           !iif &les #l7 1  set-variable #l7 1
-          set-variable #l8 &add $window-aline %ai-attach-lines
+          set-variable #l8 &add $window-aline .ai-chat.attach-lines
           ai-att-lines #l5 #l6
           !iif &and #l9 &gre #l8 #l9  set-variable #l8 #l9
           set-variable #l0 ", no function found here"
@@ -4814,14 +4834,14 @@ define-macro ai-code-action
   !if &not $status
     ; the actions are the prompt's history, up and down, as completion would take a space typed.
     ; C-g is taken as no question, so the point goes back
-    !force set-variable #l6 @ml0b &con #l9 "AI question or action (up for actions) on the region" "AI question or action (up for actions) on the buffer" %ai-actions
+    !force set-variable #l6 @ml0b &con #l9 "AI question or action (up for actions) on the region" "AI question or action (up for actions) on the buffer" .ai-chat.actions
     !iif &not $status  set-variable #l6 ""
   !endif
   !if &seq #l6 ""
     goto-position "\xa1"
     !abort
   !endif
-  !iif &lfind %ai-actions #l6  set-variable #l6 &ind &cat "%ai-action-" #l6
+  !iif &lfind .ai-chat.actions #l6  set-variable #l6 &ind &cat ".ai-chat.action-" #l6
   ; the reply to an action asking for the complete code of a whole file is better as edits
   !iif &and &not #l9 &sin "complete" #l6  set-variable #l6 &cat #l6 " As the whole file is attached, reply with edit blocks for the changes instead of the complete code."
   set-variable .ai-insert-block.src $buffer-bname
@@ -5057,7 +5077,7 @@ define-macro ai-insert-block
     !iif &or &not $status &not &les $window-line #l2  !break
     !if &not &xse @wl .ai-chat.edit-fence-x
       ; another code block is passed over, an edit block in it is only shown. With
-      ; %ai-edit-lenient a diff, or SEARCH and REPLACE changes under a line naming the file, is
+      ; .ai-chat.edit-lenient a diff, or SEARCH and REPLACE changes under a line naming the file, is
       ; taken as changes
       set-variable #l5 $window-line
       ai-fence-line @wl ""
@@ -5151,13 +5171,13 @@ define-macro ai-insert-block
 ; set .ai-apply-edits.block-kind to how the code block from line @1 of the current chat to its closing fence
 ; on line @2 changes files when it is not an edit block: "\x01diff" for a diff, with
 ; .ai-apply-edits.block-name the file named above it, or the name of the file written above a block of SEARCH
-; and REPLACE changes, else "". Only with %ai-edit-lenient
+; and REPLACE changes, else "". Only with .ai-chat.edit-lenient
 0 define-macro ai-block-kind
   set-variable #l1 @1
   set-variable #l2 @2
   set-variable .ai-apply-edits.block-kind ""
   set-variable .ai-apply-edits.block-name ""
-  !iif &not %ai-edit-lenient  !return
+  !iif &not .ai-chat.edit-lenient  !return
   0xc0 set-position "\xaa"
   set-variable #l3 ""
   !if &gre #l1 1
@@ -6585,10 +6605,10 @@ define-macro ai-review-edits
   !force 0 delete-buffer "*ai-att*"
   find-buffer .ai-apply-edits.chat
   goto-alpha-mark "\xa8"
-  ; the files changed are saved with %ai-edit-save
+  ; the files changed are saved with .ai-chat.edit-save
   set-variable #l3 ""
-  !if &and .ai-apply-edits.kept %ai-edit-save
-    ai-save-edited &equ %ai-edit-save 1
+  !if &and .ai-apply-edits.kept .ai-chat.edit-save
+    ai-save-edited &equ .ai-chat.edit-save 1
     set-variable #l3 #l9
   !endif
   set-variable #l1 &rig &rep .ai-apply-edits.bufs "|" " " 1
@@ -6643,7 +6663,7 @@ define-macro ai-review-edits
 !emacro
 
 ; save the files changed by the edits kept since they were last saved, which ai-apply-edits leaves
-; unsaved unless %ai-edit-save says otherwise
+; unsaved unless .ai-chat.edit-save says otherwise
 define-macro ai-save-edits
   ai-save-edited 0
   !if &len #l8
@@ -6655,9 +6675,10 @@ define-macro ai-save-edits
   !endif
 !emacro
 
-; ask the model again for the edits of its last reply that failed. %ai-redo-prompt is added to the
-; question being written, after any words already there, the request tells the model at its start
-; what happened to each edit, and the edits of the reply are reviewed once it is in, as for ai-edit
+; ask the model again for the edits of its last reply that failed. .ai-chat.redo-prompt is added to
+; the question being written, after any words already there, the request tells the model at its
+; start what happened to each edit, and the edits of the reply are reviewed once it is in, as for
+; ai-edit
 define-macro ai-redo-edits
   ai-busy-check
   !if &not &exi :ai-chat
@@ -6694,7 +6715,7 @@ define-macro ai-redo-edits
   !else
     ai-chat-question
   !endif
-  insert-string &cat %ai-redo-prompt "\n"
+  insert-string &cat .ai-chat.redo-prompt "\n"
   set-variable .ai-chat.current $buffer-bname
   ai-ctx-load $buffer-bname
   set-variable .ai-send.tool-round 0
@@ -6935,7 +6956,7 @@ define-macro ai-undo-edits
 
 ; ask for a change to the attached code. From a file buffer the file, or the lines of the
 ; region, is attached. The copied text, such as an error message, is offered as a quote and the
-; user says how to change it, or picks a template from %ai-edit-actions. Once the reply is in
+; user says how to change it, or picks a template from .ai-chat.edit-actions. Once the reply is in
 ; its edits are reviewed as by ai-apply-edits
 define-macro ai-edit
   ai-busy-check
@@ -6984,12 +7005,12 @@ define-macro ai-edit
   !force set-variable #l2 @2
   ; the templates are the prompt's history, up and down, as completion would take a space typed
   !if &not $status
-    !force set-variable #l2 @ml0b "How should it change (up for templates)" %ai-edit-actions
+    !force set-variable #l2 @ml0b "How should it change (up for templates)" .ai-chat.edit-actions
     !iif &not $status  !abort
   !endif
   !iif &seq #l2 ""  !abort
-  !if &lfind %ai-edit-actions #l2
-    set-variable #l3 &ind &cat "%ai-edit-action-" #l2
+  !if &lfind .ai-chat.edit-actions #l2
+    set-variable #l3 &ind &cat ".ai-chat.edit-action-" #l2
     !if &sin "%s" #l3
       !force set-variable #l4 @3
       !if &not $status
@@ -7017,7 +7038,7 @@ define-macro ai-edit
   0x01 goto-position "\xa1"
 !emacro
 
-; Saved chats: each chat is written to %ai-chat-dir as it is sent and replied to
+; Saved chats: each chat is written to .ai-chat.chat-dir as it is sent and replied to
 
 ; set #p9 to the file for the chat in the current buffer, named by when it starts and the first
 ; line of its first question
@@ -7050,7 +7071,7 @@ define-macro ai-edit
   !while &seq &rig #l3 &sub &len #l3 1 "-"
     set-variable #l3 &lef #l3 &sub &len #l3 1
   !done
-  set-variable #l6 %ai-chat-dir
+  set-variable #l6 .ai-chat.chat-dir
   !iif &not &seq &rig #l6 &sub &len #l6 1 "/"  set-variable #l6 &cat #l6 "/"
   set-variable #l7 &spr "%s%s%s" #l6 #l2 &con &len #l3 &cat "-" #l3 ""
   ; another chat started in the same minute
@@ -7063,9 +7084,9 @@ define-macro ai-edit
   set-variable #p9 #l8
 !emacro
 
-; save the chat in the current buffer, once it has a reply, to its file in %ai-chat-dir
+; save the chat in the current buffer, once it has a reply, to its file in .ai-chat.chat-dir
 0 define-macro ai-chat-save
-  !iif &not %ai-chat-save  !return
+  !iif &not .ai-chat.chat-save  !return
   !iif &not &exi :ai-chat  !return
   set-variable #l0 $buffer-bname
   0x0c0 set-position "\xab"
@@ -7117,7 +7138,8 @@ define-macro ai-edit
     !endif
   !done
   ; a profile no longer given is left as it is
-  !iif &not &or &seq #l4 "default" &lfind %ai-profiles #l4  set-variable #l4 .ai-set-profile.current
+  ai-profile-given #l4
+  !iif &not $result  set-variable #l4 .ai-set-profile.current
   set-variable :ai-model #l2
   set-variable :ai-effort #l3
   set-variable :ai-profile #l4
@@ -7125,15 +7147,15 @@ define-macro ai-edit
   ai-chat-mode-line ""
 !emacro
 
-; set #p9 to %ai-chat-dir ending in a /
+; set #p9 to .ai-chat.chat-dir ending in a /
 0 define-macro ai-chat-dir
-  set-variable #l1 %ai-chat-dir
+  set-variable #l1 .ai-chat.chat-dir
   !iif &not &seq &rig #l1 &sub &len #l1 1 "/"  set-variable #l1 &cat #l1 "/"
   set-variable #p9 #l1
 !emacro
 
 ; open a saved chat in the chat window, the chat there is saved first. It is chosen from the
-; files in %ai-chat-dir, the newest first, or given as @1. With an argument the saved chats are
+; files in .ai-chat.chat-dir, the newest first, or given as @1. With an argument the saved chats are
 ; listed instead, to be opened, deleted, renamed or searched
 define-macro ai-chat-open
   ai-busy-check
@@ -7552,14 +7574,14 @@ define-macro ai-retry
     set-variable #l7 ""
     ai-model-list 0
     !if #l9
-      !force set-variable #l7 @ml1a "AI model for this question" %ai-model "*ai-models*"
+      !force set-variable #l7 @ml1a "AI model for this question" .ai-chat.model "*ai-models*"
     !else
-      !force set-variable #l7 @ml10 "AI model for this question" %ai-model
+      !force set-variable #l7 @ml10 "AI model for this question" .ai-chat.model
     !endif
     !iif &not $status  !abort
     set-variable #l7 &trb #l7
     !iif &seq #l7 ""  !abort
-    !force set-variable #l8 @ml29 "AI effort for this question (empty for the model's own)" %ai-effort %ai-efforts
+    !force set-variable #l8 @ml29 "AI effort for this question (empty for the model's own)" .ai-chat.effort .ai-chat.efforts
     !iif &not $status  !abort
     set-variable .ai-send.once-model #l7
     set-variable .ai-send.once-effort &trb #l8
@@ -7574,7 +7596,7 @@ define-macro ai-retry
 !emacro
 
 ; go to the chat's system prompt, the "## System" part at its top that is sent in place of
-; %ai-system-prompt, adding one filled with %ai-system-prompt when there is none
+; .ai-chat.system-prompt, adding one filled with .ai-chat.system-prompt when there is none
 define-macro ai-system
   !iif &not &exi :ai-chat  ai-chat
   ai-chat-map
@@ -7597,7 +7619,7 @@ define-macro ai-system
       forward-line
     !done
     beginning-of-line
-    ml-write "[AI: the chat's system prompt, sent in place of %ai-system-prompt]"
+    ml-write "[AI: the chat's system prompt, sent in place of .ai-chat.system-prompt]"
     !return
   !endif
   ; before the first part, or at the end of an empty chat
@@ -7609,9 +7631,9 @@ define-macro ai-system
   !endif
   insert-string "## System\n\n"
   set-variable #l4 $window-line
-  insert-string &cat %ai-system-prompt "\n"
+  insert-string &cat .ai-chat.system-prompt "\n"
   ; there is no soft wrap
-  !if %ai-wrap
+  !if .ai-chat.wrap
     set-variable $window-line #l4
     ai-wrap-line
   !endif
@@ -7626,7 +7648,7 @@ define-macro ai-system
     insert-string "\n"
   !endif
   set-variable $window-line #l4
-  ml-write "[AI: the chat's system prompt, edit it, it is sent in place of %ai-system-prompt]"
+  ml-write "[AI: the chat's system prompt, edit it, it is sent in place of .ai-chat.system-prompt]"
 !emacro
 
 ; set #p9 to the code fence open after lines @1 to @2 (exclusive) of the current buffer, "" for none
@@ -8043,7 +8065,7 @@ define-macro ai-fold
   !force collapse-current
 !emacro
 
-; Tools: with %ai-tools 1 the model may ask to read a file of the project, search the files or
+; Tools: with .ai-chat.tools 1 the model may ask to read a file of the project, search the files or
 ; list them. Each request is shown and only run when the user allows it, its result is added to
 ; the chat as a "## Tool" part and the chat is sent again
 
@@ -8470,10 +8492,10 @@ define-macro ai-fold
     !return
   !endif
   set-variable .ai-send.tool-round &add .ai-send.tool-round 1
-  !if &gre .ai-send.tool-round %ai-tool-rounds
+  !if &gre .ai-send.tool-round .ai-chat.tool-rounds
     ai-chat-separate
     insert-string "## You\n\n"
-    ai-keys-text &spr "[AI: stopped after %d rounds of tool calls, C-c C-c goes on]" %ai-tool-rounds
+    ai-keys-text &spr "[AI: stopped after %d rounds of tool calls, C-c C-c goes on]" .ai-chat.tool-rounds
     set-variable .ai-send.tool-msg $result
     !return
   !endif
@@ -8585,7 +8607,7 @@ define-macro ai-commit-message
   ai-chat-attach "cmd" #l3 0 0
   ai-cmd-allow #l3 $buffer-bname
   ai-chat-text-point
-  insert-string &cat %ai-commit-prompt "\n"
+  insert-string &cat .ai-chat.commit-prompt "\n"
   set-variable .ai-insert-block.insert-next 1
   !force ai-start
   set-variable .ai-insert-block.insert-next 0
@@ -8638,9 +8660,9 @@ define-macro ai-fix-error
   !force #l5 goto-line
   ai-function-lines
   !if &not #l9
-    set-variable #l1 &sub #l5 %ai-attach-lines
+    set-variable #l1 &sub #l5 .ai-chat.attach-lines
     !iif &les #l1 1  set-variable #l1 1
-    set-variable #l2 &add #l5 %ai-attach-lines
+    set-variable #l2 &add #l5 .ai-chat.attach-lines
     end-of-buffer
     !iif &gre #l2 &sub $window-aline 1  set-variable #l2 &sub $window-aline 1
   !endif
@@ -8658,7 +8680,7 @@ define-macro ai-fix-error
   ai-edit-append-at $window-line "*ai-quote*"
   !force 0 delete-buffer "*ai-quote*"
   end-of-buffer
-  insert-string &spr "%s\n%s\n" #l3 %ai-fix-prompt
+  insert-string &spr "%s\n%s\n" #l3 .ai-chat.fix-prompt
   set-variable .ai-apply-edits.review-next 1
   !force ai-start
   set-variable .ai-apply-edits.review-next 0
@@ -8668,7 +8690,7 @@ define-macro ai-fix-error
 define-macro ai-new
   ai-busy-check
   ai-chat
-  !if %ai-chat-save
+  !if .ai-chat.chat-save
     ; the chat is kept in its file
     !force ai-chat-save
   !else
@@ -8723,14 +8745,14 @@ define-macro ai-cancel
   !endif
 !emacro
 
-; fill *ai-models* with the server's model ids that do not match %ai-model-skip, one per line and
-; sorted, #p9 is the count. The list is kept for the server unless @1 is 1
+; fill *ai-models* with the server's model ids that do not match .ai-chat.model-skip, one per line
+; and sorted, #p9 is the count. The list is kept for the server unless @1 is 1
 0 define-macro ai-model-list
   set-variable #l0 $buffer-bname
   set-variable #p9 0
   !force set-variable #l8 @1
   !iif &not $status  set-variable #l8 0
-  !if &and &not #l8 &and &seq .ai-set-model.models-url %ai-base-url &exi ":*ai-models*:"
+  !if &and &not #l8 &and &seq .ai-set-model.models-url .ai-chat.base-url &exi ":*ai-models*:"
     find-buffer "*ai-models*"
     end-of-buffer
     set-variable #p9 &sub $window-line 1
@@ -8745,13 +8767,13 @@ define-macro ai-cancel
   ; #l1 to #l4 keep the user's HTTP variables
   ai-http-vars-set #l7 ""
   set-variable $result "none"
-  !force insert-file &cat %ai-base-url "/models"
+  !force insert-file &cat .ai-chat.base-url "/models"
   set-variable #l7 $result
   ai-http-vars-restore
   ; why there is no list, which ai-set-model shows
   !if &seq #l7 "none"
   !elif &les #l7 0
-    ai-http-why #l7 %ai-base-url
+    ai-http-why #l7 .ai-chat.base-url
     set-variable .ai-set-model.list-error #l9
   !elif &not &equ #l7 200
     beginning-of-buffer
@@ -8774,7 +8796,7 @@ define-macro ai-cancel
     goto-alpha-mark "\xa4"
     ; one that is not for chat is left out
     beginning-of-line
-    !if &and &len %ai-model-skip &xse @wl &spr ".*\\(%s\\).*" %ai-model-skip
+    !if &and &len .ai-chat.model-skip &xse @wl &spr ".*\\(%s\\).*" .ai-chat.model-skip
       set-mark
       end-of-line
       -1 kill-region
@@ -8797,7 +8819,7 @@ define-macro ai-cancel
     !iif &seq @wc "\n"  forward-delete-char
   !endif
   find-buffer #l0
-  !iif #p9  set-variable .ai-set-model.models-url %ai-base-url
+  !iif #p9  set-variable .ai-set-model.models-url .ai-chat.base-url
 !emacro
 
 ; choose the model, from the server's list when it gives one. An argument fetches the list again
@@ -8810,23 +8832,23 @@ define-macro ai-set-model
   !if &not $status
     ai-model-list @?
     !if #l9
-      !force set-variable #l1 @ml1a "AI model" %ai-model "*ai-models*"
+      !force set-variable #l1 @ml1a "AI model" .ai-chat.model "*ai-models*"
     !else
       ; the name is typed, the prompt says why the server gave no list
-      !force set-variable #l1 @ml10 &con &len .ai-set-model.list-error &spr "AI model (no list, %s)" .ai-set-model.list-error "AI model" %ai-model
+      !force set-variable #l1 @ml10 &con &len .ai-set-model.list-error &spr "AI model (no list, %s)" .ai-set-model.list-error "AI model" .ai-chat.model
     !endif
     !iif &not $status  !abort
   !endif
   !iif &seq #l1 ""  !abort
   ; a review run while the prompt was up may have used another chat's settings
   ai-chat-settings-use #l5
-  set-variable %ai-model #l1
+  set-variable .ai-chat.model #l1
   ai-profile-keep "model" #l1
   ai-chat-settings-keep #l5
   ml-write &spr "[AI: using model %s]" #l1
 !emacro
 
-; set how hard a reasoning model thinks, sent as reasoning_effort, completing from %ai-efforts.
+; set how hard a reasoning model thinks, sent as reasoning_effort, completing from .ai-chat.efforts.
 ; Empty leaves it to the model, which is needed for one that does not reason
 define-macro ai-set-effort
   ai-settings-chat
@@ -8834,12 +8856,12 @@ define-macro ai-set-effort
   ai-chat-settings-use #l5
   !force set-variable #l1 @1
   !if &not $status
-    !force set-variable #l1 @ml29 "AI effort (empty for the model's own)" %ai-effort %ai-efforts
+    !force set-variable #l1 @ml29 "AI effort (empty for the model's own)" .ai-chat.effort .ai-chat.efforts
     !iif &not $status  !abort
   !endif
   set-variable #l1 &trb #l1
   ai-chat-settings-use #l5
-  set-variable %ai-effort #l1
+  set-variable .ai-chat.effort #l1
   ai-profile-keep "effort" #l1
   ai-chat-settings-keep #l5
   ml-write &con &len #l1 &spr "[AI: using %s effort]" #l1 "[AI: effort left to the model]"
@@ -8961,20 +8983,21 @@ set-variable .ai-attach.into "*ai-req*"
 set-variable .ai-set-model.list-error ""
 set-variable .ai-set-profile.settings "|base-url|api-key|api-key-command|timeout|api|extra-json|tools|system-prompt|"
 ; the default profile, the settings as they were given before this file was loaded
-!iif &not &exi .ai-set-profile.default-base-url  set-variable .ai-set-profile.default-base-url %ai-base-url
-!iif &not &exi .ai-set-profile.default-api-key   set-variable .ai-set-profile.default-api-key %ai-api-key
-!iif &not &exi .ai-set-profile.default-api-key-command  set-variable .ai-set-profile.default-api-key-command %ai-api-key-command
-!iif &not &exi .ai-set-profile.default-timeout   set-variable .ai-set-profile.default-timeout %ai-timeout
-!iif &not &exi .ai-set-profile.default-system-prompt  set-variable .ai-set-profile.default-system-prompt %ai-system-prompt
-!iif &not &exi .ai-set-profile.default-api       set-variable .ai-set-profile.default-api %ai-api
-!iif &not &exi .ai-set-profile.default-extra-json  set-variable .ai-set-profile.default-extra-json %ai-extra-json
-!iif &not &exi .ai-set-profile.default-tools     set-variable .ai-set-profile.default-tools %ai-tools
-!iif &not &exi .ai-set-profile.default-model     set-variable .ai-set-profile.default-model %ai-model
-!iif &not &exi .ai-set-profile.default-effort    set-variable .ai-set-profile.default-effort %ai-effort
+!iif &not &exi .ai-set-profile.default-base-url  set-variable .ai-set-profile.default-base-url .ai-chat.base-url
+!iif &not &exi .ai-set-profile.default-api-key   set-variable .ai-set-profile.default-api-key .ai-chat.api-key
+!iif &not &exi .ai-set-profile.default-api-key-command  set-variable .ai-set-profile.default-api-key-command .ai-chat.api-key-command
+!iif &not &exi .ai-set-profile.default-timeout   set-variable .ai-set-profile.default-timeout .ai-chat.timeout
+!iif &not &exi .ai-set-profile.default-system-prompt  set-variable .ai-set-profile.default-system-prompt .ai-chat.system-prompt
+!iif &not &exi .ai-set-profile.default-api       set-variable .ai-set-profile.default-api .ai-chat.api
+!iif &not &exi .ai-set-profile.default-extra-json  set-variable .ai-set-profile.default-extra-json .ai-chat.extra-json
+!iif &not &exi .ai-set-profile.default-tools     set-variable .ai-set-profile.default-tools .ai-chat.tools
+!iif &not &exi .ai-set-profile.default-model     set-variable .ai-set-profile.default-model .ai-chat.model
+!iif &not &exi .ai-set-profile.default-effort    set-variable .ai-set-profile.default-effort .ai-chat.effort
 
 ; the profile last chosen, once its macros are defined
 !if &not &exi .ai-set-profile.current
   set-variable .ai-set-profile.current &reg "/history/ai-chat/profile" "default"
-  !iif &not &lfind %ai-profiles .ai-set-profile.current  set-variable .ai-set-profile.current "default"
+  ai-profile-given .ai-set-profile.current
+  !iif &not $result  set-variable .ai-set-profile.current "default"
   !iif &not &seq .ai-set-profile.current "default"  !force ai-profile-apply
 !endif

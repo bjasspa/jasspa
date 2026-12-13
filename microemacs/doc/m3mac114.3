@@ -219,7 +219,7 @@ ai-redo-edits \- Ask the AI again for the edits that failed
 These commands hold a conversation about code with an AI model through an OpenAI
 compatible API, either OpenAI itself or a local server such as Ollama, LM Studio
 or llama.cpp. The chat completions API is used by default, or OpenAI's
-responses API when \fB%ai-api\fR is \fCresponses\fR, which some newer models
+responses API when \fB.ai-chat.api\fR is \fCresponses\fR, which some newer models
 need.
 .PP
 The conversation is the text of the \fC*ai-chat*\fR buffer. Each part starts
@@ -240,7 +240,7 @@ will not send a chat in which an open block hides the parts after it. The whole
 chat is sent with every question, so earlier questions and answers may be edited
 or deleted to change what the model sees, and the chat may be carried on later
 from any buffer holding these lines. A \fC## System\fR part replaces the system
-prompt given by \fB%ai-system-prompt\fR. The buffer uses the markdown major mode
+prompt given by \fB.ai-chat.system-prompt\fR. The buffer uses the markdown major mode
 with a hilighting of its own, worked out from the top of the buffer so the
 colours do not change as the chat is scrolled. Only a fenced code block carries
 on from one line to the next, its fences found as above, while emphasis, links,
@@ -294,7 +294,7 @@ message line, and a range that runs past the end is cut short. Deleting the
 line removes the attachment, and one inside a fenced code block is just text.
 .PP
 The other three run a command when the question is sent, in the editor's current
-directory, and send what it writes, up to \fB%ai-attach-cmd-lines\fR lines:
+directory, and send what it writes, up to \fB.ai-chat.attach-cmd-lines\fR lines:
 \fC@cmd\fR runs the given shell command, asking first the first time it is run
 in each chat; \fC@diff\fR sends \fCgit diff HEAD\fR of the file or directory, so
 the changes not yet committed; and \fC@tree\fR lists the files of the directory,
@@ -325,16 +325,16 @@ calls may run or its edits be kept, are asked one chat at a time, and not while
 another command is asking something or building a request. A reply cut short by the
 model's output limit or by a content filter is noted after it. A request that
 gets no connection, or a rate limit or server error, before any of the reply
-has arrived is sent again after \fB%ai-retry-wait\fR seconds, twice as long each
+has arrived is sent again after \fB.ai-chat.retry-wait\fR seconds, twice as long each
 time, or as long as the server asks, in the reply's \fCRetry-After-Ms\fR header or
 its \fCRetry-After\fR in seconds, else in its error, as OpenAI's
-\fCPlease try again in 1.5s\fR does, up to \fB%ai-retries\fR times;
+\fCPlease try again in 1.5s\fR does, up to \fB.ai-chat.retries\fR times;
 \fCC-c C-k\fR stops the wait. It is not sent again when the account is out of
 credit, the server asks for a wait of over two minutes, or the request itself was
 refused, as when the server's certificate or the request's address is bad. A
 reply's \fCX-Should-Retry\fR header, which OpenAI's and Anthropic's own clients
 follow, decides whether it is sent again. When the key comes
-from \fB%ai-api-key-command\fR and the server refuses it, as when it has run
+from \fB.ai-chat.api-key-command\fR and the server refuses it, as when it has run
 out, the command is run again for a new key and the request sent again, once.
 .PP
 When the chat ends in a reply whose tool calls have no results, as when their
@@ -418,7 +418,7 @@ which shows the chat as rendered Markdown, its tables drawn
 .B ai-chat-keys
 .LP
 Under an emulation in which \fC\*cc\fR is not a prefix key the keys start with
-\fB%ai-key-prefix\fR in its place, see below, by default \fC\*ck \*ca\fR under
+\fB.ai-chat.key-prefix\fR in its place, see below, by default \fC\*ck \*ca\fR under
 CUA, \fC\*cb \*ca\fR under NEdit and \fCesc c\fR under nano, followed by the key
 that follows \fC\*cc\fR above, so \fC\*ck \*ca g\fR is
 .B ai-retry
@@ -435,7 +435,7 @@ sends code from the current buffer with an instruction. The code is the lines of
 the active region, or the whole buffer when there is none, and is attached to
 the question rather than copied into the chat, together with anything already
 attached to a question that has not been written yet. The user is prompted for a question, or one of the
-actions listed in \fB%ai-actions\fR, which are offered as the prompt's history with the up and down keys. The
+actions listed in \fB.ai-chat.actions\fR, which are offered as the prompt's history with the up and down keys. The
 actions are listed below. For an action that asks for the complete code, the
 model is asked for edit blocks instead when the whole buffer is sent. The
 actions are:
@@ -452,8 +452,8 @@ Write unit tests for the code.
 .IP \fBsimplify\fR
 Reply with simpler code that behaves the same.
 .LP
-The text of action \fIname\fR is held in \fB%ai-action-\fIname\fR, so an action
-may be changed, or a new one added to \fB%ai-actions\fR with its own variable.
+The text of action \fIname\fR is held in \fB.ai-chat.action-\fIname\fR, so an action
+may be changed, or a new one added to \fB.ai-chat.actions\fR with its own variable.
 .PP
 .B ai-insert-block
 copies a fenced code block from the chat. In the chat it uses the block holding
@@ -508,7 +508,7 @@ window, with the attached lines selected, or runs a \fC@cmd\fR, \fC@diff\fR or
 \fC@tree\fR line and shows what it writes.
 .PP
 When a chat has attachments of files or buffers the model is asked, by
-\fB%ai-edit-prompt\fR, to change a file with edit blocks rather than send all of
+\fB.ai-chat.edit-prompt\fR, to change a file with edit blocks rather than send all of
 it back. An edit block is a fenced block whose info string is \fCedit\fR and the
 file's name as given in its attachment, holding one or more changes:
 .CS
@@ -520,7 +520,7 @@ file's name as given in its attachment, holding one or more changes:
 >>>>>>> REPLACE
 ```
 .CE
-As models do not always keep to this, with \fB%ai-edit-lenient\fR set (the
+As models do not always keep to this, with \fB.ai-chat.edit-lenient\fR set (the
 default) these are taken as changes too: a block fenced with tildes, a name
 given as \fCedit: \fIname\fR or \fCedit path=\fIname\fR, a code block of
 \fCSEARCH\fR and \fCREPLACE\fR changes whose file is named on the line above it,
@@ -583,14 +583,14 @@ the model writes in a reply are removed. When a kept change adds or removes
 lines the line ranges of the file's attachments are moved to match.
 .PP
 The files that kept changes are left unsaved, as the message says, unless
-\fB%ai-edit-save\fR is set.
+\fB.ai-chat.edit-save\fR is set.
 .B ai-save-edits
 saves the files changed by the edits kept, and undone, that have not been saved
 since, from any buffer.
 .PP
 .B ai-redo-edits
 asks the model again for the edits of its last reply that failed. It adds
-\fB%ai-redo-prompt\fR to the question being written, after any words already
+\fB.ai-chat.redo-prompt\fR to the question being written, after any words already
 there, and sends it; the request starts by telling the model what happened to
 each edit and why, and the attached files are sent as they are now. The edits
 of the reply are reviewed once it is in, as for
@@ -618,7 +618,7 @@ the system clipboard or the kill buffer, so a message copied from the code only
 needs \fCRETURN\fR. Clearing it leaves the question without a quote.
 .BU
 how it should change. This is either typed, or the name of a template from
-\fB%ai-edit-actions\fR, which are offered as the prompt's history with the up and down keys. A template whose text holds \fC%s\fR
+\fB.ai-chat.edit-actions\fR, which are offered as the prompt's history with the up and down keys. A template whose text holds \fC%s\fR
 then prompts for the words to put there.
 .BE
 The question is added to the chat and sent, and once the reply is in, when it
@@ -645,7 +645,7 @@ follows: drop the word file. ...
 is run on the line of an error in a \fC*grep*\fR or compile buffer. It sends the
 message, that line and the indented lines after it, with the function of the
 file it points to, or the lines around it, attached, asking with
-\fB%ai-fix-prompt\fR for a fix, whose edits are reviewed once the reply is in as
+\fB.ai-chat.fix-prompt\fR for a fix, whose edits are reviewed once the reply is in as
 for
 .BR ai-edit .
 .PP
@@ -653,7 +653,7 @@ for
 writes a commit message for the changes staged in git, into the current buffer
 at the cursor, such as the message buffer git opens when \*(mS is its editor.
 It attaches the staged diff of the work tree of the buffer's file as a
-\fC@cmd\fR line, asks with \fB%ai-commit-prompt\fR, and inserts the code block
+\fC@cmd\fR line, asks with \fB.ai-chat.commit-prompt\fR, and inserts the code block
 of the reply once it is in.
 .PP
 .B ai-retry
@@ -667,7 +667,7 @@ only, so models can be compared without changing the chat's.
 has the model go on with its last reply, such as one cut short by the model's
 output limit or a lost connection. The editor's notes and the empty question
 after the reply are removed, the model is asked to continue from exactly where
-it stopped with \fB%ai-continue-prompt\fR, which is not added to the chat, and
+it stopped with \fB.ai-chat.continue-prompt\fR, which is not added to the chat, and
 what it writes is added to the end of the reply, inside the code block it was
 writing when it was cut off in one.
 .PP
@@ -700,8 +700,8 @@ to the next or previous code block, and
 folds the part at the cursor so only its role line shows, or opens a part that
 is folded. The chat is unfolded when it is sent or changed by these commands.
 .PP
-Chats are saved as they are sent and replied to when \fB%ai-chat-save\fR is 1,
-the default, each in a file of \fB%ai-chat-dir\fR named by when it was started
+Chats are saved as they are sent and replied to when \fB.ai-chat.chat-save\fR is 1,
+the default, each in a file of \fB.ai-chat.chat-dir\fR named by when it was started
 and its first question, such as \fC2026-11-12-1530-why-does-the-parser-fail.md\fR.
 .B ai-chat-open
 prompts for one of them, with completion and the newest offered first, and opens
@@ -727,7 +727,7 @@ request is sent again. Requests in other chats go on.
 .PP
 .B ai-set-model
 fetches the list of models from the server and prompts for one, with
-completion. The models whose names match \fB%ai-model-skip\fR, which are not for
+completion. The models whose names match \fB.ai-chat.model-skip\fR, which are not for
 chat, are left out, and the list is kept for the session unless an argument is
 given. If the list cannot be fetched any name may be typed. The model is
 saved in the registry, so it is remembered by later sessions; when no model has
@@ -737,7 +737,7 @@ been set the first request prompts for one.
 sets how hard a reasoning model thinks before it replies, sent as the
 \fCreasoning_effort\fR of the request, or the \fCreasoning\fR effort of the
 responses API. It prompts with completion from
-\fB%ai-efforts\fR, though any value the server takes may be typed; more effort
+\fB.ai-chat.efforts\fR, though any value the server takes may be typed; more effort
 gives a more careful reply that is slower and costs more. An empty effort, the
 default, is not sent, leaving it to the model, which a model that does not
 reason needs as it may refuse the request otherwise. The effort is saved in the
@@ -758,20 +758,21 @@ which its role line records.
 .PP
 .B ai-system
 moves to the chat's \fC## System\fR part, adding one at its top filled with
-\fB%ai-system-prompt\fR when it has none, so the instructions the model is given
-can be changed for the chat; the part is sent in place of \fB%ai-system-prompt\fR.
+\fB.ai-chat.system-prompt\fR when it has none, so the instructions the model is given
+can be changed for the chat; the part is sent in place of \fB.ai-chat.system-prompt\fR.
 .PP
 .B ai-set-profile
-switches between servers. A profile \fIname\fR listed in \fB%ai-profiles\fR is
-given by the variables \fB%ai-profile-\fIname\fB-\fIsetting\fR for any of the
+switches between servers. A profile \fIname\fR listed in \fB.ai-chat.profiles\fR is
+given by the variables \fB.ai-chat.profile-\fIname\fB-\fIsetting\fR for any of the
 settings \fCbase-url\fR, \fCapi-key\fR, \fCapi-key-command\fR, \fCtimeout\fR,
 \fCapi\fR, \fCextra-json\fR, \fCtools\fR, \fCsystem-prompt\fR, \fCmodel\fR and
 \fCeffort\fR; a setting
 a profile does not give is that of the \fCdefault\fR profile, the plain
-variables. The model and effort last chosen with each profile, and the profile
+variables. As a command variable's name cannot have a dot in it, neither can a
+profile's. The model and effort last chosen with each profile, and the profile
 itself, are kept in the registry.
 .PP
-With \fB%ai-tools\fR set to 1 the model may ask to read lines of a file of the
+With \fB.ai-chat.tools\fR set to 1 the model may ask to read lines of a file of the
 project, search the project's files with \fCgrep\fR, or list them. The project
 is the directory of an attached \fC@tree\fR, else the directory the
 attachments' names start from. Each request is shown and only run when the user
@@ -779,60 +780,74 @@ allows it: \fCy\fR runs it, \fCn\fR refuses it, \fCa\fR runs it and the rest of
 the reply's requests in the project, and \fCq\fR refuses the rest and stops. A
 request for a file outside the project is always asked about. The calls are
 kept in the reply as \fCtool-call\fR blocks and each result is added as a
-\fC## Tool\fR part, then the chat is sent again, up to \fB%ai-tool-rounds\fR
+\fC## Tool\fR part, then the chat is sent again, up to \fB.ai-chat.tool-rounds\fR
 times for a question.
 .SH CONFIGURATION
-The following variables may be set in the user's \fIuser\fR.emf setup file:
-.IP \fB%ai-base-url\fR
+The settings are command variables of
+.BR ai-chat ,
+set in the user's \fIuser\fR.emf setup file as
+.Me $emf-scheme
+.CS
+set-variable .ai-chat.model "gpt-5.1"
+.CE 0
+.Me $ehf-scheme
+\fCme.emf\fR declares
+.B ai-chat
+before the setup file is run, so they may be set before \fCaichat.emf\fR is
+loaded; it gives only those not set their defaults.
+\fC0\ list-variables\fR lists them, see
+.Ht list-variables 2 .
+They are:
+.IP \fB.ai-chat.base-url\fR
 The API address, \fChttps://api.openai.com/v1\fR by default.
-.IP \fB%ai-api\fR
+.IP \fB.ai-chat.api\fR
 \fCchat\fR (the default) for the chat completions API, or \fCresponses\fR for
 OpenAI's responses API, which is asked not to store the reply. With either the
 whole chat is sent each time.
-.IP \fB%ai-api-key\fR
-The API key. When empty the first line written by \fB%ai-api-key-command\fR is
+.IP \fB.ai-chat.api-key\fR
+The API key. When empty the first line written by \fB.ai-chat.api-key-command\fR is
 used, such as \fCpass show openai\fR, run once until it or the profile changes,
 else the \fCOPENAI_API_KEY\fR environment variable, either of which avoids
 writing the key into a setup file. A local server usually needs no key.
-.IP \fB%ai-model\fR
+.IP \fB.ai-chat.model\fR
 The model, normally set with
 .BR ai-set-model .
-.IP \fB%ai-model-skip\fR
+.IP \fB.ai-chat.model-skip\fR
 A regular expression of the model names
 .B ai-set-model
 leaves out, by default those for embeddings, speech, images, moderation and
 the like.
-.IP \fB%ai-effort\fR
+.IP \fB.ai-chat.effort\fR
 The reasoning effort, normally set with
 .BR ai-set-effort ,
 empty to leave it to the model.
-.IP \fB%ai-efforts\fR
+.IP \fB.ai-chat.efforts\fR
 The efforts
 .B ai-set-effort
 offers, \fC|none|minimal|low|medium|high|xhigh|\fR by default. Which of them a
 model takes depends on the model and the server.
-.IP \fB%ai-extra-json\fR
+.IP \fB.ai-chat.extra-json\fR
 More members for the request's JSON object, such as
 \fC"temperature":0.2,"max_completion_tokens":4000\fR, empty by default.
-.IP \fB%ai-profiles\fR
+.IP \fB.ai-chat.profiles\fR
 The profiles
 .B ai-set-profile
 offers, as a list such as \fC|local|work|\fR, see above.
-.IP \fB%ai-timeout\fR
+.IP \fB.ai-chat.timeout\fR
 The seconds a reply may go without sending anything before it is given up, 600
 by default; a reply that had started is noted as stopped, one that had not is
 sent again as above. The wait for the reply to start is also limited by
 \fB%sock-recv-timeout\fR, which is set to this when the first request is sent
 unless it is already set, and only takes effect when no URL has been loaded yet.
-.IP "\fB%ai-retries\fR, \fB%ai-retry-wait\fR"
+.IP "\fB.ai-chat.retries\fR, \fB.ai-chat.retry-wait\fR"
 How many times a request that failed for a reason that may pass is sent again,
 2 by default, and the seconds waited before the first time, 5 by default, unless
 the server asks for another wait.
-.IP \fB%ai-bell\fR
+.IP \fB.ai-chat.bell\fR
 When to ring the bell, or show \fC[BELL]\fR when \fB$quiet\fR is set, as a
 reply comes in: \fC0\fR (the default) never, \fC1\fR when the chat is not the
 current buffer and \fC2\fR always.
-.IP \fB%ai-key-prefix\fR
+.IP \fB.ai-chat.key-prefix\fR
 The key the chat's keys start with in place of \fC\*cc\fR, empty by default for
 \fC\*cc\fR, or under an emulation in which it is not a prefix key a key that the
 emulation leaves free, see above. Another prefix key, such as \fC\*ck\fR under
@@ -840,78 +855,78 @@ CUA, gives keys such as \fC\*ck g\fR, which in a chat take the place of the
 emulation's own keys of that prefix; any other key, such as \fCf9\fR, is followed
 by the key after \fC\*cc\fR, read when it is pressed. A change applies to chats
 opened after it.
-.IP \fB%ai-usage\fR
+.IP \fB.ai-chat.usage\fR
 When 1 (the default) a streamed reply asks for the tokens it used, which a few
 servers may not take.
-.IP \fB%ai-reasoning\fR
+.IP \fB.ai-chat.reasoning\fR
 When 1 the thinking that some servers send with a reply, or OpenAI's summary of
 it, is shown in a \fCthinking\fR block before the reply, 0 by default. It is
 not sent back.
-.IP \fB%ai-system-prompt\fR
+.IP \fB.ai-chat.system-prompt\fR
 The instructions sent before the chat. By default they ask for code in fenced
 blocks and, for code that is not in an attached file, the complete replacement
-when it is to change; \fB%ai-edit-prompt\fR covers attached files.
-.IP \fB%ai-request-max\fR
+when it is to change; \fB.ai-chat.edit-prompt\fR covers attached files.
+.IP \fB.ai-chat.request-max\fR
 When a request is larger than this many characters, by default
-\fB%ai-attach-max\fR or 200000 (about 50000 tokens), the user is asked before it
+\fB.ai-chat.attach-max\fR or 200000 (about 50000 tokens), the user is asked before it
 is sent. The size of a request with attachments, or a large one, is shown in
 the message line while it is sent.
-.IP \fB%ai-attach-lines\fR
+.IP \fB.ai-chat.attach-lines\fR
 The number of lines either side of a match, or of the cursor when there is no
 function, that
 .B ai-attach
 takes, 30 by default.
-.IP \fB%ai-attach-cmd-lines\fR
+.IP \fB.ai-chat.attach-cmd-lines\fR
 The most lines of what a \fC@cmd\fR, \fC@diff\fR or \fC@tree\fR attachment
 writes that are sent, 2000 by default.
-.IP "\fB%ai-chat-save\fR, \fB%ai-chat-dir\fR"
+.IP "\fB.ai-chat.chat-save\fR, \fB.ai-chat.chat-dir\fR"
 Whether chats are saved, 1 by default, and the directory they are saved in, an
 \fCaichat\fR directory in the user's directory by default.
-.IP \fB%ai-edit-actions\fR
+.IP \fB.ai-chat.edit-actions\fR
 The templates offered by
 .BR ai-edit ,
 \fC|message|\fR by default. The text of template \fIname\fR is held in
-\fB%ai-edit-action-\fIname\fR, in which \fC%s\fR is replaced by the user's
+\fB.ai-chat.edit-action-\fIname\fR, in which \fC%s\fR is replaced by the user's
 words, so a template is added by naming it in the list and setting its
 variable, for example:
 .Me $emf-scheme
 .CS
-set-variable %ai-edit-actions "|message|comment|"
-set-variable %ai-edit-action-comment "Add a short comment above the quoted line saying %s."
+set-variable .ai-chat.edit-actions "|message|comment|"
+set-variable .ai-chat.edit-action-comment "Add a short comment above the quoted line saying %s."
 .CE 0
 .Me $ehf-scheme
-.IP \fB%ai-edit-review\fR
+.IP \fB.ai-chat.edit-review\fR
 When 1 (the default) the edits of a reply to
 .B ai-edit
 are reviewed as soon as it is in, set to 0 to review them with
 .B ai-apply-edits
 instead.
-.IP \fB%ai-edit-save\fR
+.IP \fB.ai-chat.edit-save\fR
 What happens to the files changed by the edits kept:
 \fC0\fR (the default) leaves them unsaved for
 .BR ai-save-edits ,
 \fC1\fR asks whether to save them each time edits are applied and \fC2\fR
 saves them.
-.IP \fB%ai-continue-prompt\fR
+.IP \fB.ai-chat.continue-prompt\fR
 The request
 .B ai-continue
 sends to have the model go on with its reply.
-.IP \fB%ai-edit-prompt\fR
+.IP \fB.ai-chat.edit-prompt\fR
 The instructions on edit blocks added to the system prompt, or to a \fC## System\fR
 part, when the chat has attachments of files or buffers.
-.IP \fB%ai-edit-lenient\fR
+.IP \fB.ai-chat.edit-lenient\fR
 When 1 (the default) the other forms of change described above are applied as
 well as edit blocks.
-.IP "\fB%ai-fix-prompt\fR, \fB%ai-commit-prompt\fR, \fB%ai-redo-prompt\fR"
+.IP "\fB.ai-chat.fix-prompt\fR, \fB.ai-chat.commit-prompt\fR, \fB.ai-chat.redo-prompt\fR"
 The questions asked by
 .BR ai-fix-error ,
 .B ai-commit-message
 and
 .BR ai-redo-edits .
-.IP "\fB%ai-tools\fR, \fB%ai-tool-rounds\fR"
+.IP "\fB.ai-chat.tools\fR, \fB.ai-chat.tool-rounds\fR"
 Whether the model may ask for the tools described above, 0 by default, and how
 many times a chat is sent again with their results, 10 by default.
-.IP \fB%ai-wrap\fR
+.IP \fB.ai-chat.wrap\fR
 When 1 (the default) the long prose lines of a reply are split at the buffer's
 fill column once it has arrived, leaving code blocks, tables and headings alone.
 Set to 0 to keep the reply as sent.
@@ -919,19 +934,19 @@ Set to 0 to keep the reply as sent.
 For example, to use a coding model served by Ollama on the local machine:
 .Me $emf-scheme
 .CS
-set-variable %ai-base-url "http://localhost:11434/v1"
-set-variable %ai-model "qwen2.5-coder"
+set-variable .ai-chat.base-url "http://localhost:11434/v1"
+set-variable .ai-chat.model "qwen2.5-coder"
 .CE 0
 .Me $ehf-scheme
 or to keep that as a profile beside OpenAI, with the key read from a password
 store:
 .Me $emf-scheme
 .CS
-set-variable %ai-api-key-command "pass show openai"
-set-variable %ai-profiles "|local|"
-set-variable %ai-profile-local-base-url "http://localhost:11434/v1"
-set-variable %ai-profile-local-api-key-command ""
-set-variable %ai-profile-local-model "qwen2.5-coder"
+set-variable .ai-chat.api-key-command "pass show openai"
+set-variable .ai-chat.profiles "|local|"
+set-variable .ai-chat.profile-local-base-url "http://localhost:11434/v1"
+set-variable .ai-chat.profile-local-api-key-command ""
+set-variable .ai-chat.profile-local-model "qwen2.5-coder"
 .CE 0
 .Me $ehf-scheme
 The chat's keys are only bound in a chat. These commands also work from other
