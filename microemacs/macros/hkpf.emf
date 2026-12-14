@@ -1,0 +1,119 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    ipfilter file hook. Invoked when a ipfilter file is loaded
+; Authors:     Jon Green
+; 
+; Note:        Config file is typically /etc/ipf/ipf.conf (Solaris) or
+;              /etc/pf.conf (BSD)   
+; Note:        Install hook using the following major mode definition (me.emf)
+;              5 major-mode "pf" "ipf.conf pf.conf"
+;
+; Note:        Major mode setting is 
+;              # -*- pf -*- 
+;
+define-macro fhook-pf
+  set-variable $buffer-mask "luh1"
+  @# buffer-init
+  buffer-init-hooks
+!emacro
+
+; buffer-init variables
+set-variable .fhook-pf.setup &reg "/history/fhook/pf" "ghiopx"
+set-variable .fhook-pf.setup-mask "aeghikmoptux"
+set-variable .fhook-pf.comment "|#||#|# | #|r|"
+
+!if &and &sin "h" .fhook-pf.setup &band .hilight.flags 0x02
+  !if &not &exist .hilight.pf "ERROR"
+      set-variable .hilight.pf    &pinc .hilight.next 1
+      set-variable .hilight.pfStr &pinc .hilight.next 1
+  !endif
+
+  0 hilight  .hilight.pf 1               $global-scheme
+  ; Comments
+  hilight .hilight.pf 2   "#"            .scheme.comment
+  ; Todo comment
+  hilight .hilight.pf 2   "#\\s*todo"    .scheme.error
+  ; String
+  hilight .hilight.pf 0x880 "\"" .hilight.pfStr .scheme.string
+  ; String hilighting
+  0 hilight .hilight.pfStr 0             .scheme.string
+  hilight .hilight.pfStr 4    "`" "`" "" .scheme.operator
+  hilight .hilight.pfStr 0    "\\\\."    .scheme.string
+  hilight .hilight.pfStr 0x80 "\""       .hilight.pf .scheme.string
+  ; Keywords
+  hilight .hilight.pf 1   "auth"         .scheme.keyword
+  hilight .hilight.pf 1   "block"        .scheme.keyword
+  hilight .hilight.pf 1   "count"        .scheme.keyword
+  hilight .hilight.pf 1   "domain"       .scheme.keyword
+  hilight .hilight.pf 1   "dup-to"       .scheme.keyword
+  hilight .hilight.pf 1   "flags"        .scheme.keyword
+  hilight .hilight.pf 1   "from"         .scheme.keyword
+  hilight .hilight.pf 1   "group"        .scheme.keyword
+  hilight .hilight.pf 1   "head"         .scheme.keyword
+  hilight .hilight.pf 1   "icmp-type"    .scheme.keyword
+  hilight .hilight.pf 1   "in"           .scheme.keyword
+  hilight .hilight.pf 1   "keep"         .scheme.keyword
+  hilight .hilight.pf 1   "log"          .scheme.keyword
+  hilight .hilight.pf 1   "on"           .scheme.keyword
+  hilight .hilight.pf 1   "out"          .scheme.keyword
+  hilight .hilight.pf 1   "packets"      .scheme.keyword
+  hilight .hilight.pf 1   "pass"         .scheme.keyword
+  hilight .hilight.pf 1   "proto"        .scheme.keyword
+  hilight .hilight.pf 1   "port"         .scheme.keyword
+  hilight .hilight.pf 1   "quick"        .scheme.keyword
+  hilight .hilight.pf 1   "short"        .scheme.keyword
+  hilight .hilight.pf 1   "skip"         .scheme.keyword
+  hilight .hilight.pf 1   "state"        .scheme.keyword
+  hilight .hilight.pf 1   "to"           .scheme.keyword
+  hilight .hilight.pf 1   "tos"          .scheme.keyword
+  hilight .hilight.pf 1   "ttl"          .scheme.keyword
+  hilight .hilight.pf 1   "with"         .scheme.keyword
+  ;
+  hilight .hilight.pf 1   "http"         .scheme.keyword
+  hilight .hilight.pf 1   "https"        .scheme.keyword
+  hilight .hilight.pf 1   "icmp"         .scheme.keyword
+  hilight .hilight.pf 1   "ntp"          .scheme.keyword
+  hilight .hilight.pf 1   "smtp"         .scheme.keyword
+  hilight .hilight.pf 1   "tcp"          .scheme.keyword
+  hilight .hilight.pf 1   "udp"          .scheme.keyword
+  ; NAT Rules
+  hilight .hilight.pf 1   "map"          .scheme.keyword
+  hilight .hilight.pf 1   "rdr"          .scheme.keyword
+  hilight .hilight.pf 1   "bimap"        .scheme.keyword
+  hilight .hilight.pf 1   "map-block"    .scheme.keyword
+  hilight .hilight.pf 1   "ipmask"       .scheme.keyword
+  hilight .hilight.pf 1   "dstipmask"    .scheme.keyword
+  hilight .hilight.pf 1   "mapport"      .scheme.keyword
+  ; Address Pools Feature
+  hilight .hilight.pf 1   "table"        .scheme.keyword
+  hilight .hilight.pf 1   "role"         .scheme.keyword
+  hilight .hilight.pf 1   "type"         .scheme.keyword
+  hilight .hilight.pf 1   "pf"          .scheme.keyword
+  hilight .hilight.pf 1   "number"       .scheme.keyword
+  hilight .hilight.pf 1   "table"        .scheme.keyword
+  hilight .hilight.pf 1   "pool"         .scheme.keyword
+  ; Variables
+  hilight .hilight.pf 1   "any"          .scheme.variable
+  hilight .hilight.pf 1   "all"          .scheme.variable
+  ; Number
+  hilight .hilight.pf 1   "\\d+\\s"      .scheme.variable
+  ; Number colon pair i.e. 1234:1234
+  hilight .hilight.pf 1   "\\d+:\\d+"    .scheme.variable
+  ; IPv4 Address 255.255.255.255 and 255.255.255.255/255
+  hilight .hilight.pf 1   "\\d+\\.\\d+\\.\\d+\\.\\d+/\\d+" .scheme.variable
+  hilight .hilight.pf 1   "\\d+\\.\\d+\\.\\d+\\.\\d+\\s"   .scheme.variable
+  ; IPv6 Address 12ea:123:123:123 or 12ea:123::123 or 12ea:123:123:123/72
+  hilight .hilight.pf 1   "\\h+:\\h*:\\h*:\\h*:\\h*\\s"    .scheme.variable
+  hilight .hilight.pf 1   "\\h+:\\h*:\\h*:\\h*:\\h*/\\d+"  .scheme.variable
+  ; Operators = and ->
+  hilight .hilight.pf 1   "="            .scheme.operator
+  hilight .hilight.pf 1   "->"           .scheme.operator
+  hilight .hilight.pf 1   "\\$"          .scheme.operator
+!endif
+
+buffer-init-fhook "pf"
