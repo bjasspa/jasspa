@@ -57,9 +57,9 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkm4.emf	hkmake.emf	hkman.emf	hkmd.emf	\
 	hkmereg.emf	hkmeta.emf	hkmhg.emf	hkmod2.emf	\
 	hknim.emf	hknroff.emf	hkoctave.emf	\
-	hkpascal.emf	hkperl.emf	hkphp.emf	hkphps.emf	\
-	hkplsql.emf	hkps1.emf	hkpseudo.emf	hkpsf.emf	\
-	hkpuml.emf	hkpython.emf	\
+	hkpascal.emf	hkperl.emf	hkpf.emf 	hkphp.emf	\
+	hkphps.emf	hkplsql.emf	hkps1.emf	hkpseudo.emf	\
+	hkpsf.emf	hkpuml.emf	hkpython.emf	\
 	hkr.emf		hkrbin.emf	hkrd.emf	\
 	hkruby.emf	hkrul.emf	hkrust.emf	hkscala.emf	\
 	hksamba.emf	hkscheme.emf	hksgml.emf	hksh.emf	\

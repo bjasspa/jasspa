@@ -12,7 +12,7 @@
   set-variable $file-names &spr "tfs://%s?%s" &set #l1 @1 &set #l2 @2
   !iif &seq &set #l4 $file-names ""  !return
   !if &len &set #l3 @3
-    !if &seq #l3 "bin"
+    !if &lfin "|bin|MacOS|" #l3
       set-variable #l5 &lget $build 1
       !while &not &seq #l5 &lef #l4 &len #l5
       !until &seq &set #l4 $file-names ""
@@ -114,7 +114,7 @@
   set-variable #l3 &set #l5 &cat "file:" &stat a $user-path
   ml-write &spr "MicroEmacs Package %s: %s ... " #l1 &con &band @# 1 "Installing" "Updating"
   set-variable #l6 &set #l7 0
-  !if &seq &rig $progname -41 "/MicroEmacs.app/Contents/MacOS/MicroEmacs"
+  !if &seq &rig $progname -26 "/Contents/MacOS/MicroEmacs"
     set-variable #l2 "Resources/"
     set-variable #l3 "MacOS"
   !else

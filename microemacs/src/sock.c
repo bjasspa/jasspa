@@ -747,6 +747,32 @@ meSockInitSystemCaCert(meIo *io, SSL_CTX *sslCtx, char *rbuff)
 }
 #endif
 
+#if meSOCKFLG_USE_DLL
+/* Looks for an OpenSSL library with the find-file callback, which can install it by downloading the package with a find-file
+ * which uses meior, possibly this io. The callback is given a clean io so it does not use or pool this request's connection, or
+ * free its header buffer, either would be stale when io is restored, what the callback leaves is released. Returns 1 if found */
+static int
+meSockLibLookup(meIo *io, const char *name, char *fname)
+{
+    meIo tio;
+    int ret;
+
+    memcpy(&tio,io,sizeof(meIo));
+    memset(io,0,sizeof(meIo));
+    io->fp = meBadFile;
+    ret = fileLookup((meUByte *) name,0,NULL,meFL_CALLBACK,(meUByte *) fname);
+    if(io->conn != NULL)
+    {
+        meSockConnectPark(io);
+        if(io->conn != NULL)
+            meFree(io->conn);
+    }
+    meNullFree(io->hdrBuf);
+    memcpy(io,&tio,sizeof(meIo));
+    return ret;
+}
+#endif
+
 int
 meSockInit(meIo *io, meUByte *buff)
 {
@@ -779,17 +805,14 @@ meSockInit(meIo *io, meUByte *buff)
     if(libHandle == NULL)
     {
         char fname[meBUF_SIZE_MAX];
-        meIo tio;
-        memcpy(&tio,io,sizeof(meIo));
-        if(fileLookup((meUByte *) MESOCK_STRINGIFY(_OPENSSLCNM),0,NULL,meFL_CALLBACK,(meUByte *) fname))
+        if(meSockLibLookup(io,MESOCK_STRINGIFY(_OPENSSLCNM),fname))
         {
 #ifdef _WIN32
             libHandle = LoadLibrary(fname);
 #else
             libHandle = dlopen(fname,RTLD_LOCAL|RTLD_LAZY);
 #endif
-        }            
-        memcpy(io,&tio,sizeof(meIo));
+        }
         if(libHandle == NULL)
         {
             if(io->urlOpts & meSOCKOPT_LOG_ERROR)
@@ -861,17 +884,14 @@ meSockInit(meIo *io, meUByte *buff)
     if(libHandle == NULL)
     {
         char fname[meBUF_SIZE_MAX];
-        meIo tio;
-        memcpy(&tio,io,sizeof(meIo));
-        if(fileLookup((meUByte *) MESOCK_STRINGIFY(_OPENSSLLNM),0,NULL,meFL_CALLBACK,(meUByte *) fname))
+        if(meSockLibLookup(io,MESOCK_STRINGIFY(_OPENSSLLNM),fname))
         {
 #ifdef _WIN32
             libHandle = LoadLibrary(fname);
 #else
             libHandle = dlopen(fname,RTLD_LOCAL|RTLD_LAZY);
 #endif
-        }            
-        memcpy(io,&tio,sizeof(meIo));
+        }
         if(libHandle == NULL)
         {
             snprintf((char *) buff,meSOCK_BUFF_SIZE,"meSock Error: Failed to load " MESOCK_STRINGIFY(_OPENSSLLNM) " library - OpenSSL installed? (%d)",meSockGetError());

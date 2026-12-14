@@ -100,6 +100,16 @@ for ftp URLs whereas the user may have write permission depending on the server 
 .IP \fBx\fR
 Returns a non-zero value if the user has permission to execute the given file.
 .SH NOTES
+On \s-1UNIX\s0 a trailing '\fC/\fR' on a symbolic link name causes the link to be
+followed, this is standard POSIX path resolution. So if \fCfoo\fR is a link to a
+directory, the \fBi\fR stat of \fCfoo\fR returns a file type of '\fCL\fR' but the
+\fBi\fR stat of \fCfoo/\fR returns '\fCD\fR', i.e. the link's target directory, and
+for a dangling link it returns '\fCX\fR'. The \fBt\fR stat always follows links
+so never identifies a link. A macro that must not follow a link, for example one
+that recursively deletes a directory, must remove any trailing '\fC/\fR' from the
+file name and use the \fBi\fR stat to test for a link before descending into it,
+otherwise the contents of the link's target will be deleted.
+.PP
 The URL type is determined  from the start of the file name, e.g.  http://...,  and
 its existence is never verified if a http, nor for an ftp URL except for an \fBi\fR stat.
 .PP

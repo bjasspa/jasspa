@@ -1174,7 +1174,7 @@ define-macro dirlst-search
   !endif
 !emacro
 0 define-macro dirlst-tag-list-delete-file
-  !iif &sin &rig &set #l3 @2 -1 "/\\"  set-variable #l3 &lef #l3 -1
+  !iif &seq "/" &rig &set #l3 @2 -1  set-variable #l3 &lef #l3 -1
   !iif &xseq #l3 "\\(.*/\\)?\\.?\\.?"  !return
   !if &not &seq "R" &set #l4 &lget &set #l6 &stat "i" &set #l1 &cat @1 #l3 2 
   !elif &not &band @# 2
