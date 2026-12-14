@@ -3571,6 +3571,8 @@ ffUrlIpipeBody(meUrlLoad *ld, int how)
     if(how == meURL_FLUSH)
     {
         ld->flush = 0;
+        /* the held bytes go back to the start of ffbuf first, other loads and reads use it meanwhile */
+        ffReadChunkBuffer(io,&ll);
         if(ffReadChunk(io,bp,0,meCHUNK_FLUSH) < 0)
             ffUrlIpipeEnd(ld,meSOCKRES_REQUEST,1);
         return;
@@ -3602,6 +3604,8 @@ ffUrlIpipeBody(meUrlLoad *ld, int how)
     /* the end, or a failure which keeps what was read */
     if(io->length == -1)
         io->length = -2;
+    /* a failed read logs its error in ffbuf, over the held bytes */
+    ffReadChunkBuffer(io,&ll);
     ffReadChunk(io,bp,0,meCHUNK_END);
     if(nn == 0)
         ffUrlIpipeEnd(ld,ld->status,0);
