@@ -78,7 +78,8 @@
 
 ; set #p9 to the API key: .ai-chat.api-key, else the first line written by
 ; .ai-chat.api-key-command, run once until the command or profile changes, else the OPENAI_API_KEY
-; environment variable
+; environment variable, which is only sent to OpenAI's own server: a profile for a local server
+; that gives no key would otherwise send it there
 0 define-macro ai-get-key
   set-variable #p9 .ai-chat.api-key
   !iif &not &seq #p9 ""  !return
@@ -87,7 +88,24 @@
     set-variable #p9 #l9
     !return
   !endif
-  set-variable #p9 &con &seq $OPENAI_API_KEY "ERROR" "" $OPENAI_API_KEY
+  ai-openai-url .ai-chat.base-url
+  set-variable #p9 &con &and $result &not &seq $OPENAI_API_KEY "ERROR" $OPENAI_API_KEY ""
+!emacro
+
+; $result is 1 when URL @1 is on OpenAI's own server, api.openai.com or a name under it. The host
+; is compared, so a name such as api.openai.com.example or a path holding it does not count
+0 define-macro ai-openai-url
+  set-variable #l1 @1
+  !iif &sin "://" #l1  set-variable #l1 &rig #l1 &add &sin "://" #l1 2
+  !iif &sin "/" #l1  set-variable #l1 &lef #l1 &sub &sin "/" #l1 1
+  !iif &sin "@" #l1  set-variable #l1 &rig #l1 &rsin "@" #l1
+  !iif &sin ":" #l1  set-variable #l1 &lef #l1 &sub &sin ":" #l1 1
+  set-variable $result 0
+  !if &iseq #l1 "api.openai.com"
+    set-variable $result 1
+  !elif &gre &len #l1 15
+    !iif &iseq &rig #l1 &sub &len #l1 15 ".api.openai.com"  set-variable $result 1
+  !endif
 !emacro
 
 ; set #p9 to the key written by command @1, which is kept until another command is run
@@ -862,6 +880,8 @@ define-macro ai-chat-keys
 0 define-macro ai-chat-dhook
   set-variable #l0 $buffer-bname
   set-variable #l1 :ai-dhook
+  ; a reply cut off here ends on its last line, which is not escaped until the reply is in
+  !iif &lfind .ai-send.busy-chats #l0  !force ai-reply-unrole 1
   !force ai-chat-save
   !iif &lfind .ai-send.busy-chats #l0  ai-abandon #l0
   !iif &seq .ai-send.ctx #l0  set-variable .ai-send.ctx ""
@@ -1594,6 +1614,7 @@ define-macro ai-chat
       !force yank
       -1 yank
       set-variable $system #l6
+      ai-cut-copy #l5 &con #l3 #l3 1 &con &or &not #l4 &not &les #l4 #l8 #l8 #l4 1
     !else
       !force 0x6c0 goto-position "\xa6"
     !endif
@@ -1909,8 +1930,11 @@ define-macro ai-chat
   set-variable #l3 #l9
   beginning-of-buffer
   insert-string &spr "%s\n%s%s\n" #l0 #l3 #l7
+  ; the text is lines #l1 to before #l2, the closing fence's line
+  set-variable #l1 $window-line
   ; the copy ends after the closing fence, the line it replaces has the newline
   end-of-buffer
+  set-variable #l2 $window-line
   insert-string #l3
   set-mark
   beginning-of-buffer
@@ -1918,9 +1942,11 @@ define-macro ai-chat
   set-variable $system &bor #l6 0x800000
   copy-region
   find-buffer .ai-attach.into
+  set-variable #l4 $window-line
   !force yank
   -1 yank
   set-variable $system #l6
+  ai-cut-copy "*ai-att-text*" #l1 &sub #l2 1 &add #l4 &sub #l1 1
   set-variable .ai-send.req-atts &add .ai-send.req-atts 1
 !emacro
 
@@ -2002,10 +2028,20 @@ define-macro ai-chat
 !emacro
 
 ; escape the text from .ai-send.req-line & .ai-send.req-col to the point for a JSON string and join its lines,
-; flag 16 writes a line without its newline. The point is left at its end
+; flag 16 writes a line without its newline. A line already flagged is the first part of a line too long
+; to hold, see ai-cut-copy. Escaping makes a character up to 6 bytes, so a line of more than 8000 is cut
+; first, as a line cannot pass 65520 bytes and an insert past that is dropped without an error. The
+; point is left at its end
 0 define-macro ai-req-escape
   !iif .ai-send.req-preview  !return
   set-variable #l1 $window-line
+  set-variable $window-line .ai-send.req-line
+  !repeat
+    !force search-buffer "me" "^.\\{8000\\}"
+    !iif &or &not $status &gre $window-line #l1  !break
+    ai-soft-break
+    set-variable #l1 &add #l1 1
+  !done
   set-variable $window-line .ai-send.req-line
   set-variable $window-col .ai-send.req-col
   !repeat
@@ -2026,14 +2062,70 @@ define-macro ai-chat
       insert-string &spr "\\u%04x" #l0
     !endif
   !done
+  ; a regex cannot hold NUL, this is a search for the character itself. After the escapes above, as
+  ; its own escape has a backslash
+  set-variable $window-line .ai-send.req-line
+  set-variable $window-col .ai-send.req-col
+  !repeat
+    !force search-buffer "Me" &itoa 0
+    !iif &not $status  !break
+    backward-delete-char
+    insert-string "\\u0000"
+  !done
   set-variable $window-line .ai-send.req-line
   !while &les $window-line #l1
-    end-of-line
-    insert-string "\\n"
-    set-variable $line-flags &bor $line-flags 16
+    !if &not &band $line-flags 16
+      end-of-line
+      insert-string "\\n"
+      set-variable $line-flags &bor $line-flags 16
+    !endif
     forward-line
   !done
   end-of-line
+!emacro
+
+; cut the line at the point, flagging its first part 16 so the line is saved and sent whole. The
+; point is left at the start of the second part
+0 define-macro ai-soft-break
+  insert-string "\n"
+  set-variable $window-line &sub $window-line 1
+  set-variable $line-flags &bor $line-flags 16
+  forward-line
+  beginning-of-line
+!emacro
+
+; lines @2 to @3 of buffer @1 were copied into the current buffer from line @4, and a copy takes the
+; end of each for a newline: flag 16 those before @3 that end where a load cut a line too long to
+; hold, which has at least 16000 characters, of 4 bytes at most. Not @3, as the copy has none of the
+; rest of its line, and a buffer's last line is flagged when its file has no newline at its end. The
+; point of either buffer is not moved
+0 define-macro ai-cut-copy
+  set-variable #l0 $buffer-bname
+  set-variable #l1 @1
+  set-variable #l2 @2
+  set-variable #l3 @3
+  set-variable #l4 @4
+  set-variable #l7 $window-line
+  set-variable #l8 $window-col
+  find-buffer #l1
+  0x6c0 set-position "\xb7"
+  set-variable $window-line #l2
+  !repeat
+    !force search-buffer "me" "^.\\{16000\\}"
+    !iif &or &not $status &not &les $window-line #l3  !break
+    !if &band $line-flags 16
+      set-variable #l5 $window-line
+      find-buffer #l0
+      set-variable $window-line &add #l4 &sub #l5 #l2
+      set-variable $line-flags &bor $line-flags 16
+      find-buffer #l1
+      set-variable $window-line &add #l5 1
+    !endif
+  !done
+  !force 0x6c0 goto-position "\xb7"
+  find-buffer #l0
+  set-variable $window-line #l7
+  set-variable $window-col #l8
 !emacro
 
 ; set #p9 to the file named by line of text @1 written above a code block, as a model may name
@@ -2353,6 +2445,7 @@ define-macro ai-chat
     !force yank
     -1 yank
     set-variable $system #l3
+    ai-cut-copy @1 #l1 &sub #l2 1 .ai-send.req-line
   !endif
   !if &seq #l5 "You"
     ai-att-expand #l1 #l2
@@ -2562,8 +2655,8 @@ define-macro ai-chat
 !emacro
 
 ; decode the escapes from line @1 column @2 to alpha mark \xa4, inserting each replacement before
-; deleting its escape so the mark stays after the text. A long line split on load leaves a raw
-; newline, as rejoining could pass the line limit
+; deleting its escape so the mark stays after the text. No escape may run over a line's end, see
+; ai-json-cuts
 0 define-macro ai-json-unescape
   set-variable $window-line @1
   set-variable $window-col @2
@@ -2623,6 +2716,8 @@ define-macro ai-chat
     backward-char
     !iif &seq @wc "\""  !return
     forward-char
+    ; a load may cut the line between a backslash and what it escapes
+    !iif &seq @wc "\n"  !force forward-char
     forward-char
   !done
 !emacro
@@ -2647,6 +2742,154 @@ define-macro ai-chat
   !until &not &gre #l1 0
 !emacro
 
+; $result is the number of backslashes on the current line that end at column @1
+0 define-macro ai-json-run
+  set-variable $window-col @1
+  set-variable #l1 0
+  !repeat
+    set-variable #l1 &add #l1 1
+    !iif &not $window-col  !break
+    backward-char
+  !until &not &seq @wc "\\"
+  set-variable $result #l1
+!emacro
+
+; the text of a JSON string yanked from line @1, where it starts, to line @2 was cut where it was
+; loaded, as too long for a line: flag each cut 16 for ai-json-joins, moving an escape it cuts, or
+; the high surrogate before one, to the next line so each is decoded whole
+0 define-macro ai-json-cuts
+  set-variable #l1 @1
+  set-variable #l5 @2
+  !while &les #l1 #l5
+    set-variable $window-line #l1
+    set-variable $line-flags &bor $line-flags 16
+    end-of-line
+    set-variable #l2 $window-col
+    set-variable #l3 #l2
+    ; #l4 the last backslash in the last 6 characters, which starts an escape when it ends an odd
+    ; run, #l3 where the line is cut
+    set-variable #l4 &sub #l2 1
+    !while &and &not &les #l4 0 &gre #l4 &sub #l2 7
+      set-variable $window-col #l4
+      !iif &seq @wc "\\"  !break
+      set-variable #l4 &sub #l4 1
+    !done
+    !if &and &not &les #l4 0 &gre #l4 &sub #l2 7
+      ai-json-run #l4
+      !if &band $result 1
+        set-variable $window-col &add #l4 1
+        !if &equ #l4 &sub #l2 1
+          set-variable #l3 #l4
+        !elif &seq @wc "u"
+          !if &gre &add #l4 6 #l2
+            set-variable #l3 #l4
+          !elif &equ &add #l4 6 #l2
+            forward-char
+            ai-json-hex4
+            !iif &and &not &les #l9 0xD800 &les #l9 0xDC00  set-variable #l3 #l4
+          !endif
+        !endif
+      !endif
+    !endif
+    !if &and &les #l3 #l2 &not &les #l3 6
+      set-variable #l4 &sub #l3 6
+      set-variable $window-col #l4
+      !if &seq @wc "\\"
+        forward-char
+        !if &seq @wc "u"
+          forward-char
+          ai-json-hex4
+          !if &and &not &les #l9 0xD800 &les #l9 0xDC00
+            ai-json-run #l4
+            !iif &band $result 1  set-variable #l3 #l4
+          !endif
+        !endif
+      !endif
+    !endif
+    !if &les #l3 #l2
+      set-variable $window-col #l3
+      insert-string "\n"
+      set-variable $window-line #l1
+      set-variable $line-flags &bor $line-flags 16
+      forward-line
+      end-of-line
+      forward-delete-char
+    !endif
+    set-variable #l1 &add #l1 1
+  !done
+!emacro
+
+; $result is 1 when line @1 or the one after it has a character that pattern @2 stops at, which runs
+; to the first of them or to the line's end. The point is moved
+0 define-macro ai-lines-hold
+  set-variable #l1 @1
+  set-variable $window-line #l1
+  !repeat
+    !force search-buffer "me" @2
+    !if &not $status
+      set-variable $result 1
+      !return
+    !endif
+    set-variable #l1 &add #l1 1
+    !if &or &not &equ $window-line #l1 $window-col
+      set-variable $result 1
+      !return
+    !endif
+  !until &equ #l1 &add @1 2
+  set-variable $result 0
+!emacro
+
+; $result is the most bytes a character of line @1 or the one after it takes in UTF-8, 1 to 4. The
+; point is moved
+0 define-macro ai-char-bytes
+  set-variable #l1 @1
+  set-variable #l2 4
+  ai-lines-hold #l1 "[^\U010000-\U10ffff\n]*[\U010000-\U10ffff\n]"
+  !if &not $result
+    set-variable #l2 3
+    ai-lines-hold #l1 "[^\u0800-\uffff\n]*[\u0800-\uffff\n]"
+    !if &not $result
+      set-variable #l2 2
+      ai-lines-hold #l1 "[\x01-\x09\x0b-\x7f]*[^\x01-\x09\x0b-\x7f]"
+      !iif &not $result  set-variable #l2 1
+    !endif
+  !endif
+  set-variable $result #l2
+!emacro
+
+; join the lines from @1 to the line of alpha mark \xa4 at the cuts ai-json-cuts flagged, unless the
+; line would be too long, as a longer reply line is broken: the editor's limit is 65520 bytes, so
+; more than 60000 characters, or 64000 bytes when they are not all ASCII. The cut is then a newline
+0 define-macro ai-json-joins
+  set-variable #l1 @1
+  goto-alpha-mark "\xa4"
+  set-variable #l2 $window-line
+  !while &les #l1 #l2
+    set-variable $window-line #l1
+    !if &band $line-flags 16
+      end-of-line
+      set-variable #l3 $window-col
+      forward-line
+      end-of-line
+      set-variable #l3 &add #l3 $window-col
+      set-variable #l4 1
+      !if &gre #l3 16000
+        ai-char-bytes #l1
+        set-variable #l4 &not &gre #l3 &con &equ $result 1 60000 &div 64000 $result
+      !endif
+      set-variable $window-line #l1
+      !if #l4
+        end-of-line
+        forward-delete-char
+        set-variable #l2 &sub #l2 1
+        !continue
+      !endif
+      set-variable $line-flags &bxor $line-flags 16
+    !endif
+    set-variable #l1 &add #l1 1
+  !done
+!emacro
+
 ; the point is just after the opening quote of a JSON string, the decoded string is
 ; inserted at alpha mark \xa4 of buffer @1, which then follows it, and the point is
 ; left after the closing quote
@@ -2668,20 +2911,40 @@ define-macro ai-chat
     copy-region
     find-buffer @1
     ai-target-enter
-    ; a line cannot grow past 65000 characters
-    !iif &gre $window-col 60000  insert-string "\n"
+    ; #l8 is 1 when the string runs over lines, cut on load as too long for one, then 2 when it
+    ; is put on a line of its own so it cannot make the line too long. Else a line cannot grow
+    ; past 65000 characters
+    set-variable #l8 &gre #l3 #l1
+    !if #l8
+      !if $window-col
+        ai-soft-break
+        set-variable #l8 2
+      !endif
+    !elif &gre $window-col 60000
+      insert-string "\n"
+    !endif
     set-variable #l6 $window-line
     set-variable #l7 $window-col
     !force yank
     -1 yank
-    ; the yank ends on this line unless the raw string was split on load
     set-alpha-mark "\xa4"
     set-variable $system #l5
-    ai-json-unescape #l6 #l7
+    !if #l8
+      ai-json-cuts #l6 $window-line
+      ai-json-unescape #l6 #l7
+      set-variable #l6 &sub #l6 &sub #l8 1
+      ai-json-joins #l6
+    !else
+      ai-json-unescape #l6 #l7
+    !endif
     ; a code block the reply opens is in its language's colours as it comes
     !if &exi :ai-chat
       goto-alpha-mark "\xa4"
       ai-code-scan #l6 $window-line
+    !endif
+    !if &seq @1 .ai-send.target
+      !iif &equ .ai-send.think 1  ai-think-fence 0
+      ai-reply-unrole 0
     !endif
     ai-target-leave
     find-buffer #l0
@@ -2798,12 +3061,62 @@ define-macro ai-chat
     forward-char
     !return
   !endif
-  !if &equ .ai-send.think 1
-    ai-target-insert "\n```\n\n"
-    set-variable .ai-send.think 3
-  !endif
+  !iif &equ .ai-send.think 1  ai-think-close "\n\n"
   ai-json-string .ai-send.target
   set-variable .ai-send.got 1
+!emacro
+
+; open the thinking block at the end of the reply, its fence at alpha mark \xb6 of the reply's buffer,
+; where ai-think-fence makes it longer than any line of the thinking that would close it
+0 define-macro ai-think-open
+  set-variable #l0 $buffer-bname
+  find-buffer .ai-send.target
+  ai-target-enter
+  set-alpha-mark "\xb6"
+  insert-string "```thinking\n"
+  set-alpha-mark "\xa4"
+  set-variable :ai-think-fence "```"
+  ai-target-leave
+  find-buffer #l0
+  set-variable .ai-send.think 1
+!emacro
+
+; make the fence of the thinking block open in the current buffer longer than the backticks of any
+; line that would close it from alpha mark \xb5 to the line before \xa4, or the line \xa4 is on too
+; when @1 is 1: the lines ai-reply-unrole checks next, which must see the block go on
+0 define-macro ai-think-fence
+  !force goto-alpha-mark "\xb5"
+  !iif &not $status  !return
+  set-variable #l1 $window-line
+  !force goto-alpha-mark "\xa4"
+  !iif &not $status  !return
+  set-variable #l2 &sub $window-line &con @1 0 1
+  set-variable #l3 :ai-think-fence
+  set-variable #l4 #l3
+  set-variable $window-line #l1
+  !repeat
+    !force search-buffer "me" "^[ \t]*\\(```+\\)[ \t]*$"
+    !iif &or &not $status &gre $window-line #l2  !break
+    !iif &not &les &len @s1 &len #l4  set-variable #l4 &cat @s1 "`"
+  !done
+  !if &gre &len #l4 &len #l3
+    goto-alpha-mark "\xb6"
+    insert-string &lef #l4 &sub &len #l4 &len #l3
+    !iif &seq :ai-unrole-fence #l3  set-variable :ai-unrole-fence #l4
+    set-variable :ai-think-fence #l4
+  !endif
+!emacro
+
+; close the thinking block followed by text @1, the lines of the thinking up to it checked first
+0 define-macro ai-think-close
+  set-variable #l0 $buffer-bname
+  set-variable #l1 @1
+  find-buffer .ai-send.target
+  ai-think-fence 1
+  set-variable #l2 :ai-think-fence
+  find-buffer #l0
+  ai-target-insert &spr "\n%s%s" #l2 #l1
+  set-variable .ai-send.think 3
 !emacro
 
 ; the model's thinking from the JSON string at the point, shown in a thinking block before the
@@ -2815,10 +3128,7 @@ define-macro ai-chat
   !elif &or &not .ai-chat.reasoning .ai-send.cont
     set-variable .ai-send.think 2
   !elif &not .ai-send.got
-    !if &not &equ .ai-send.think 1
-      ai-target-insert "```thinking\n"
-      set-variable .ai-send.think 1
-    !endif
+    !iif &not &equ .ai-send.think 1  ai-think-open
     ai-json-string .ai-send.target
   !endif
 !emacro
@@ -3066,6 +3376,61 @@ define-macro ai-chat
   !done
 !emacro
 
+; a reply's role lines are escaped with a backslash, as otherwise a reply could add parts to the
+; chat, such as a question attaching any file or a system part, sent with the next question.
+; Start checking the lines of the reply's text at the line where it starts, alpha mark \xa5, in
+; the code block .ai-send.fence0
+0 define-macro ai-unrole-start
+  !iif &bmo "narrow"  !force 1 narrow-buffer
+  !force goto-alpha-mark "\xa5"
+  !iif &not $status  !return
+  beginning-of-line
+  set-alpha-mark "\xb5"
+  set-variable :ai-unrole-fence .ai-send.fence0
+  goto-alpha-mark "\xa5"
+!emacro
+
+; escape the role lines outside code blocks from alpha mark \xb5, in code block :ai-unrole-fence,
+; to the reply's end at \xa4: the line the end is on only when @1 is 1, as more of it may come.
+; Lines are escaped as they come so a chat saved, branched or renamed before the reply's end has
+; none that a question could follow
+0 define-macro ai-reply-unrole
+  set-variable #l3 @1
+  !if &bmo "narrow"
+    !iif &not #l3  !return
+    !force 1 narrow-buffer
+  !endif
+  !force goto-alpha-mark "\xb5"
+  !iif &not $status  !return
+  set-variable #l1 $window-line
+  !force goto-alpha-mark "\xa4"
+  !iif &not $status  !return
+  set-variable #l2 &sub $window-line &con #l3 0 1
+  !iif &les #l2 #l1  !return
+  set-variable #l4 :ai-unrole-fence
+  goto-alpha-mark "\xb5"
+  !repeat
+    !force search-buffer "me" "^\\([ \t]*\\(```\\|~~~\\)\\|## \\)"
+    !iif &or &not $status &gre $window-line #l2  !break
+    beginning-of-line
+    !if &xse @wl "[ \t]*\\(```\\|~~~\\).*"
+      ai-fence-line @wl #l4
+      set-variable #l4 .ai-chat.fence
+    !elif &and &not &len #l4 &xse @wl .ai-chat.role-re
+      insert-string "\\"
+    !endif
+    !force forward-line
+    !iif &not $status  !break
+    ; forward-line keeps the column, a ^ search from there would miss this line
+    beginning-of-line
+  !done
+  !if &not #l3
+    set-variable $window-line &add #l2 1
+    set-alpha-mark "\xb5"
+    set-variable :ai-unrole-fence #l4
+  !endif
+!emacro
+
 0 define-macro ai-now
   set-variable #l1 $unix-time
   set-variable #p9 &lef #l1 &sub &sin "." #l1 1
@@ -3281,16 +3646,16 @@ define-macro ai-chat
   goto-alpha-mark "\xa4"
   set-variable :ai-reply-eol &equ $window-col 0
   ; the thinking shown is closed when no text came after it
-  !if &equ .ai-send.think 1
-    ai-target-insert "\n```\n"
-    set-variable .ai-send.think 3
-  !endif
+  !iif &equ .ai-send.think 1  ai-think-close "\n"
   ; calls cut off by the connection are not run
   set-variable #l1 &and .ai-send.tc-n &not &or .ai-send.cancel &len .ai-send.stopped
   !iif #l1  ai-tc-write
   !force 0 delete-buffer .ai-send.tcb
   !iif .ai-send.got  ai-reply-unstatus
   !iif .ai-chat.wrap  !force ai-wrap-reply
+  ; all of the reply again, as wrapping a line may have made a role line of its end
+  ai-unrole-start
+  ai-reply-unrole 1
   ai-reply-role
   ; the edits of a reply to ai-edit are reviewed once the reply is in, the chats waiting for a
   ; review are queued
@@ -4095,6 +4460,7 @@ define-macro ai-chat
     set-variable :ai-rq-busy 0
     set-variable :ai-rq-target #l5
     !iif &exi :ai-chat  ai-chat-mode-line ""
+    ai-reply-unrole 1
     ; a reply stopped in a code block would hide the question
     ai-chat-map
     ai-chat-close-fence
@@ -4199,7 +4565,8 @@ define-macro ai-chat
   !endif
   ai-get-key
   set-variable #l1 #l9
-  !if &and &seq #l1 "" &sin "api.openai.com" .ai-chat.base-url
+  ai-openai-url .ai-chat.base-url
+  !if &and &seq #l1 "" $result
     ml-write "[AI Error: set .ai-chat.api-key or the OPENAI_API_KEY environment variable]"
     !abort
   !endif
@@ -4248,6 +4615,7 @@ define-macro ai-chat
   set-alpha-mark "\xa5"
   set-variable .ai-send.cont #l7
   set-variable .ai-send.fence0 &con #l7 .ai-send.fence-next ""
+  ai-unrole-start
   set-variable .ai-send.busy 1
   ai-busy-set .ai-send.target 1
   ; whether the reply's edits are reviewed, or its block put in a buffer, once it is in
@@ -5684,6 +6052,7 @@ define-macro ai-review-edits
   set-variable #l1 @1
   find-buffer #l1
   end-of-buffer
+  set-variable #l3 $window-line
   !if &gre $window-line 1
     set-mark
     beginning-of-buffer
@@ -5692,9 +6061,11 @@ define-macro ai-review-edits
     copy-region
     find-buffer #l0
     end-of-buffer
+    set-variable #l4 $window-line
     !force yank
     -1 yank
     set-variable $system #l2
+    ai-cut-copy #l1 1 &sub #l3 1 #l4
   !endif
   find-buffer #l0
 !emacro
@@ -7041,6 +7412,7 @@ define-macro ai-edit
   beginning-of-buffer
   set-mark
   end-of-buffer
+  set-variable #l5 $window-line
   set-variable #l3 $system
   set-variable $system &bor #l3 0x800000
   copy-region
@@ -7048,6 +7420,7 @@ define-macro ai-edit
   !force yank
   -1 yank
   set-variable $system #l3
+  ai-cut-copy #l0 1 &sub #l5 1 1
   !force 0 write-buffer #l1
   set-variable #l4 $status
   0 delete-buffer $buffer-bname
@@ -7424,6 +7797,7 @@ define-macro ai-fork
   !force yank
   -1 yank
   set-variable $system #l7
+  ai-cut-copy #l0 1 &sub #l2 1 1
   ai-chat-setup
   ; a branch at a question leaves it to be changed and sent, else a new question is started
   ai-chat-map

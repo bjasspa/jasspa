@@ -233,7 +233,10 @@ A new chat starts with a comment listing its keys, which
 .B ai-chat-keys
 puts back at the top of any chat. A role line inside a fenced code block, one
 fenced by three or more backticks or tildes and ended by a line of at least as
-many of the same, is part of the block's text. A code block that a question or a
+many of the same, is part of the block's text. A role line in a reply, outside
+its code blocks, is escaped with a backslash as it comes, as \fC\\##\ You\fR, so
+a reply cannot add parts to the chat, such as a question attaching a file or a
+\fC##\ System\fR part. A code block that a question or a
 reply leaves open is closed before the next part is added, and
 .B ai-send
 will not send a chat in which an open block hides the parts after it. The whole
@@ -808,7 +811,10 @@ whole chat is sent each time.
 The API key. When empty the first line written by \fB.ai-chat.api-key-command\fR is
 used, such as \fCpass show openai\fR, run once until it or the profile changes,
 else the \fCOPENAI_API_KEY\fR environment variable, either of which avoids
-writing the key into a setup file. A local server usually needs no key.
+writing the key into a setup file. The environment's key is only sent to
+OpenAI's own servers, \fCapi.openai.com\fR and the names under it such as
+\fCeu.api.openai.com\fR, never to another such as a local server, which usually
+needs no key.
 .IP \fB.ai-chat.model\fR
 The model, normally set with
 .BR ai-set-model .
@@ -861,7 +867,8 @@ servers may not take.
 .IP \fB.ai-chat.reasoning\fR
 When 1 the thinking that some servers send with a reply, or OpenAI's summary of
 it, is shown in a \fCthinking\fR block before the reply, 0 by default. It is
-not sent back.
+not sent back. The block's fence is made longer than any line of backticks in
+the thinking that would end it.
 .IP \fB.ai-chat.system-prompt\fR
 The instructions sent before the chat. By default they ask for code in fenced
 blocks and, for code that is not in an attached file, the complete replacement
