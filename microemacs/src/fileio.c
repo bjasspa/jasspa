@@ -3175,8 +3175,12 @@ ffReadChunk(meIo *io, meBuffer *bp, int len, int mode)
                 else
                 {
                     int valid=0, invalid=0;
-                    ffDecideEncoding(fs,(int) (fe-fs),&valid,&invalid);
-                    io->encoding = ((valid > 0) && (invalid == 0)) ? meENCODING_UTF8:meENCODING_LEGACY;
+                    /* a flush holding only the start of that byte's character has nothing to go on yet, it
+                     * waits for the rest rather than take the byte for a code page's */
+                    if(ffDecideEncoding(fs,(int) (fe-fs),&valid,&invalid) && (valid == 0) && (invalid == 0))
+                        ss = (int) (fe-fs);
+                    else
+                        io->encoding = ((valid > 0) && (invalid == 0)) ? meENCODING_UTF8:meENCODING_LEGACY;
                 }
             }
         }
