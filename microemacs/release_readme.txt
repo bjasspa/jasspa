@@ -16,10 +16,10 @@ VERY QUICK START GUIDE
 
 For your platform download the single-file binary zip file:
 
-  - Jasspa_MicroEmacs_<VERSION>_abin_<PLATFORM>_<ARCHITECTURE>_mesc.zip  for console/terminal app, this should work on
+  - Jasspa_MicroEmacs_<VERSION>_AppImage_<PLATFORM>_<ARCHITECTURE>_mesc.zip  for console/terminal app, this should work on
     all computers of given platform.
 
-  - Jasspa_MicroEmacs_<VERSION>_abin_<PLATFORM>_<ARCHITECTURE>_mesw.zip  for window  based app, this  should give best
+  - Jasspa_MicroEmacs_<VERSION>_AppImage_<PLATFORM>_<ARCHITECTURE>_mesw.zip  for window  based app, this  should give best
     user experience but may not work on all computers (particularly macOS where XQuartz is required).
 
 Extract the executable from the zip and run.
