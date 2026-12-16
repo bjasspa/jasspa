@@ -52,6 +52,7 @@ define-macro-file toolbar toolbar toolbar-close toolbar-open toolbar-mode-line
 define-macro-file spell spell-word spell-buffer spell-edit-word find-word
 define-macro-file narrow narrow-search-forward narrow-search-backward
 define-macro-file jsonview json-format json-compact json-context json-validate
+define-macro-file aichat ai-chat ai-send ai-ask ai-code-action ai-insert-block ai-new ai-cancel ai-set-model ai-set-effort ai-set-profile ai-attach ai-show-attachment ai-apply-edits ai-review-edits ai-undo-edits ai-edit ai-retry ai-quote ai-chat-open ai-fork ai-next-part ai-prev-part ai-next-block ai-prev-block ai-fold ai-chat-keys ai-commit-message ai-fix-error ai-continue ai-save-edits ai-system ai-preview ai-paste ai-redo-edits
 define-macro-file notes notes notes-file notes-instant notes-context
 define-macro-file encodutl buffer-is-utf8 change-buffer-encoding describe-char
 define-macro-file zfile find-zfile zfile-setup zfile-reset

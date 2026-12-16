@@ -217,6 +217,29 @@ define-macro md-process
       set-mark
       beginning-of-line
       -1 kill-region
+      ; the rest of the heading is not searched, so its comments, such as one noting the model on
+      ; an AI chat's role line, are removed here. A code span's text is kept as it is: it runs to
+      ; the next run of as many backticks, or the run is text when there is none
+      !repeat
+        !force -1 search-buffer "me" "[ \t]*<!--\\|`+"
+        !iif &not $status  !break
+        !if &seq &lef @s0 1 "`"
+          set-variable #l2 &len @s0
+          set-alpha-mark "\x81"
+          !repeat
+            !force -1 search-buffer "me" "`+"
+            set-variable #l3 $status
+          !until &or &not #l3 &equ &len @s0 #l2
+          !iif &not #l3  goto-alpha-mark "\x81"
+        !else
+          &len @s0 backward-char
+          set-mark
+          !force -1 search-buffer "Me" "-->"
+          !iif &not $status  !break
+          -1 kill-region
+        !endif
+      !done
+      beginning-of-line
       !if &not &seq @wc "\n"
         insert-string "\CCB"
         !if &set #l2 &sin "![](" @wl
