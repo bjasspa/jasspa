@@ -32,8 +32,8 @@ set-variable %scrollb-value "|0|0x13e|0x1be|0x13f|0x1bf|"
 0 execute-file "keyboard"
 0 execute-file "schemes"
 ; Implemented Emulation modes
-set-variable %emulate-names "|<No Emulation>|GNU Emacs|GNU nano|CUA (Windows Style - Minimal)|CUA (Windows Style - Full)|NEdit v5|"
-set-variable %emulate-value "||emacs|nano|mcua|cua|nedit|"
+set-variable %emulate-names "|<No Emulation>|GNU Emacs|GNU nano|Vim|CUA (Windows Style - Minimal)|CUA (Windows Style - Full)|NEdit v5|"
+set-variable %emulate-value "||emacs|nano|vim|mcua|cua|nedit|"
 ; List of available mouse bindings
 set-variable %user-mouse-bname "|<not bound>|Drag region|Copy Rectangle|Kill Rectangle|Select Word|Default Pan|MS Pan|Find Buffer|Find Link|Find Tag|Find ME Help|Undo|No Move Yank|Replace Yank|Move to Yank|Reyank|Rectangle Yank|Collapse Current|Collapse All|Main Menu|Context Menu|"
 set-variable %user-mouse-bpick "||mouse-pick-type1|mouse-pick-rectangle|mouse-pick-rectangle|mouse-pick-type1|mouse-pan-pick|mouse-mspan-pick|void|mouse-pick-find-link|void|void|mouse-keepcl|||void|void|mouse-keepcl|void|void|||"
@@ -391,6 +391,7 @@ set-variable .user-set-mouse.A ""
   set-variable %clpbd-names "|No interaction|Interact with clipboard|"
   set-variable %clpbd-val "|8388608|0|"
   0 define-macro user-set-winfont
+    !iif &seq %emulate "vim" vim-font-dialog-enter
     !force 11 change-font
     !if $status
       set-registry &spr "/history/%s/font" %platform &lget $result 8
@@ -402,19 +403,23 @@ set-variable .user-set-mouse.A ""
       set-registry &spr "/history/%s/ext-char-set" %platform &not &equ #l0 255
       set-registry &spr "/history/%s/char-set" %platform &lget .change-font.cp-id #l0
     !endif
+    !iif &seq %emulate "vim" vim-font-dialog-leave
   !emacro
 !else
   set-variable %clpbd-names "|No interaction|Interact with Clipboard only|Interact with Primary only|Get Clipboard set both|Get Primary set both|"
   set-variable %clpbd-val "|8388608|0|67108864|134217728|201326592|"
   !if &opt "nwn"
     0 define-macro user-set-nwnfont
+      !iif &seq %emulate "vim" vim-font-dialog-enter
       !force 11 change-font
       !if $status
         set-registry &spr "/history/%s/font-nwn" %platform &lget $result 8
       !endif
+      !iif &seq %emulate "vim" vim-font-dialog-leave
     !emacro
   !else
     0 define-macro user-set-xcrfont
+      !iif &seq %emulate "vim" vim-font-dialog-enter
       0x400 pipe-shell-command "LC_ALL=C xfontsel -pattern \"-*-*-*-r-*-*-*-*-*-*-*-*-*-*\" -print -scaled" #l0
       !if &set #l1 $result
         osd-dialog "User Setup Error" &spr "  Failed to run xfontsel, system returned error (%d):  \n\n    %s  " #l1 #l0 "  \HOK  "
@@ -431,6 +436,7 @@ set-variable .user-set-mouse.A ""
           set-registry &spr "/history/%s/font" %platform #l0
         !endif
       !endif
+      !iif &seq %emulate "vim" vim-font-dialog-leave
     !emacro
     !if &opt "xft"
       0 define-macro user-sel-xftfname
@@ -526,6 +532,7 @@ set-variable .user-set-mouse.A ""
         set-registry &spr "/history/%s/font" %platform &spr "%s:lang=%s%s:size=%d" #l1 &lef &cat &con &exi .spell.language .spell.language "" "en" 2 #l2 .user-set-xftfsize.fz
       !emacro
       0 define-macro user-set-xftfont
+        !iif &seq %emulate "vim" vim-font-dialog-enter
         set-position "\x82"
         !force 0 delete-buffer "*xftl-tmp*"
         !force 66 pipe-shell-command &rep "fc-list :spacing=100:lang=XX & fc-list :spacing=90:lang=XX" "XX" &lef &cat &con &exi .spell.language .spell.language "" "en" 2 "*xftl-tmp*"
@@ -618,6 +625,7 @@ set-variable .user-set-mouse.A ""
           user-set-xcrfont
         !endif
         !force 0 delete-buffer "*xftl-tmp*"
+        !iif &seq %emulate "vim" vim-font-dialog-leave
       !emacro
     !endif
   !endif

@@ -35,7 +35,7 @@ In contrast to other editors it offers a set of unique features:
 - terminal and GUI version working the same way with full menu support
 - hypertext help system within your editor for MicroEmacs help but as well man
   pages or R help pages
-- alternative key bindings available (Emacs, CUA, nedit)
+- alternative key bindings available (Emacs, CUA, Nano, Vim, nedit)
 - Unicode support - UTF-8, UTF-16 and UTF-32 files, and files in the ISO and
   Windows code pages, are read and written back unchanged
 
