@@ -1,0 +1,144 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 2026 JASSPA (www.jasspa.com)
+.\" 
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\" 
+.Id $Id: m2nar016.2,v 1.1 2026/12/16 00:00:00 jon Exp $
+.Im MicroEmacs
+.so me.tni
+.TH vimEmulation 2
+.XI vimEmulation - "Vim Emulation"
+.SH "VIM EMULATION"
+The Vim emulation provides a small, intentional subset of Vim-style Normal
+mode navigation, editing operations and Ex commands. It is set with the
+\fBEmulation\fR option of
+.Ht user-setup 3
+and takes effect when \*(mS is restarted. The bindings are defined in
+\fCmevim.emf\fR.
+.PP
+Normal mode is the default when a file buffer is displayed. It uses
+\*(mS's read-only view mode to protect the buffer from accidental editing.
+The status line reports \fC[-- NORMAL --]\fR. Press \fCEsc Esc\fR to return
+from Edit or Replace mode to Normal mode.
+.SS "Modes"
+.IP "\fCi\fR"
+Enter Edit mode before the cursor.
+.IP "\fCI\fR"
+Enter Edit mode at the beginning of the line.
+.IP "\fCa\fR"
+Enter Edit mode after the cursor.
+.IP "\fCA\fR"
+Enter Edit mode at the end of the line.
+.IP "\fCR\fR"
+Enter Replace/overwrite mode.
+.IP "\fCs\fR"
+Delete the character under the cursor and enter Edit mode.
+.IP "\fCS\fR"
+Delete the current line and enter Edit mode.
+.PP
+In Edit mode, printable characters and normal editing keys are inserted or
+acted on by \*(mS instead of being interpreted as Vim commands.
+.SS "Normal Navigation"
+.IP "\fCh\fR, \fCj\fR, \fCk\fR, \fCl\fR"
+Move left, down, up and right.
+.IP "\fC^\fR, \fC$\fR"
+Move to the beginning or end of the current line.
+.IP "\fCg\fR, \fCG\fR"
+Move to the beginning or end of the buffer.
+.IP "\fCw\fR, \fCb\fR, \fCe\fR"
+Move by words.
+.IP "\fCH\fR, \fCM\fR, \fCL\fR"
+Move to the top, middle or bottom of the window.
+.IP "\fCC-d\fR, \fCC-u\fR"
+Move down or up by ten lines.
+.IP "\fCn\fR, \fCN\fR"
+Repeat the previous search forward or backward.
+.SS "Normal Editing"
+.IP "\fCx\fR"
+Delete the character under the cursor.
+.IP "\fCr\fR"
+Prompt for a character and replace the character under the cursor.
+.IP "\fCu\fR"
+Undo.
+.IP "\fCC-r\fR"
+Redo.
+.IP "\fCD\fR"
+Delete from the cursor to the end of the line.
+.IP "\fCC\fR"
+Change from the cursor to the end of the line.
+.IP "\fCo\fR, \fCO\fR"
+Open a line below or above the current line and enter Edit mode.
+.IP "\fCJ\fR"
+Join the current line with the next line.
+.IP "\fCy\fR"
+Yank/copy the current line.
+.IP "\fCp\fR, \fCP\fR"
+Paste after or before the cursor.
+.IP "\fCz\fR"
+Toggle the collapse/fold at the cursor when collapse support is available.
+.SS "Ex Commands"
+.IP "\fC:\fR"
+Open the Vim command prompt. \fCEsc\fR followed by \fC:\fR also opens the prompt.
+.IP "\fCw\fR"
+Save the current buffer.
+.IP "\fCq\fR"
+Quit if the buffer has no unsaved changes.
+.IP "\fCq!\fR"
+Quit without saving.
+.IP "\fCwq\fR, \fCx\fR"
+Save and quit.
+.IP "\fCxa\fR"
+Save all buffers and quit.
+.IP "\fCqa\fR"
+Quit all buffers.
+.IP "\fCe\fR"
+Open a file.
+.IP "\fCbnext\fR, \fCbn\fR"
+Switch to the next file buffer.
+.IP "\fCbprevious\fR, \fCbp\fR"
+Switch to the previous file buffer.
+.IP "\fCbdelete\fR, \fCbdel\fR, \fCbd\fR"
+Delete the current buffer.
+.IP "\fCls\fR"
+List buffers.
+.IP "\fCsplit\fR, \fCsp\fR"
+Split the window vertically.
+.IP "\fCvsplit\fR, \fCvsp\fR"
+Split the window horizontally.
+.IP "\fConly\fR"
+Keep only the current window.
+.IP "\fChelp\fR"
+Open this help page.
+.PP
+Pressing \fCreturn\fR without typing a command repeats the last Ex command.
+The temporary buffers \fC*scratch*\fR and \fC*session_tmp*\fR are skipped
+by next and previous buffer commands.
+.SS "Named Commands"
+.IP "\fCEsc x\fR, \fCA-x\fR"
+Open the \*(mS named-command prompt. This provides access to commands that
+have no Vim key binding.
+.SS "Font and User Setup Dialogs"
+The Vim emulation releases Normal-mode key bindings while a font or other
+\*(mS dialog is active. This prevents Vim keys such as \fCh\fR, \fCj\fR,
+\fCi\fR or \fC:\fR from interfering with dialog editing or selection.
+.SH "DIFFERENCES"
+.BS
+This is a focused emulation, not a full Vim implementation. Count prefixes,
+registers, visual mode, motions such as \fCgg\fR, Vimscript, and the
+complete Ex command language are not implemented.
+.BU
+Commands are selected with \fCA-x\fR or \fCEsc x\fR; \fCEsc\fR followed by
+\fC:\fR is also supported for Ex commands.
+.BE 0
+.SH "SEE ALSO"
+.na
+.Ht user-setup 3 ,
+.Ht execute-named-command 2 .
+.br
+.Hl "GNU Emacs Emulation" emacsEmulation 2 ,
+.Hl "GNU nano Emulation" nanoEmulation 2 ,
+.Hl "CUA Emulation Quick Start" cuaEmulation 2 ,
+.Hl Compatibility Compatibility 2
+.ad
+.FH
