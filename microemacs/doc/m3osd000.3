@@ -85,8 +85,9 @@ for more information.
 Sets an emulation mode which changes the behaviour on \*(mS to emulate another
 editor/program;  this  is  done by  executing  a macro  file at  start-up.  An
 emulation  macro file should  contain the macro code  required to simulate the
-environment of the other editor. \*(mE is released with five emulation  modes,
-GNU Emacs (see macro file  \fCmeemacs.emf\fR), GNU nano (\fCmenano.emf\fR), CUA Minimal (the Windows style
+environment of the other editor. \*(mE is released with six emulation  modes,
+GNU Emacs (see macro file  \fCmeemacs.emf\fR), GNU nano (\fCmenano.emf\fR),
+Vim (\fCmevim.emf\fR), CUA Minimal (the Windows style
 clipboard keys added to the \*(mS bindings, see \fCmemcua.emf\fR), CUA Full
 (Windows style key bindings and  interface, see  \fCmecua.emf\fR) and NEdit v5
 (the full CUA emulation with NEdit's keys, see \fCmenedit.emf\fR). See
@@ -97,7 +98,11 @@ for a guide to the CUA and NEdit emulations, and
 .Hl "GNU Emacs Emulation" emacsEmulation 2
 and
 .Hl "GNU nano Emulation" nanoEmulation 2
-for the GNU Emacs and nano emulations. The change takes effect when \*(mS is restarted.
+and
+.Hl "Vim Emulation" vimEmulation 2
+for the GNU Emacs, nano and Vim emulations. Select \fBVim\fR in the
+\fBEmulation\fR option, save or apply the \fBUser Setup\fR dialog, and restart
+\*(mS. The change takes effect only after restart.
 .IP "\fCRebind Home Keys\fR"
 When  enabled the  following  key  bindings  are created to ease  frustration,
 particularly for MS users:
