@@ -63,21 +63,19 @@ jobs:
         run: |
           export MEVER=`./microemacs/bin/macos15-intel64/mec -p @microemacs/dev/ver.emf`
           cd ./microemacs/dev/mesingle
-          rm -rf bin
-          mkdir -p bin/macos15-intel64
-          ../../bin/macos15-intel64/mec -p "@./mesgen" -f -p ../../bin/macos15-intel64/mec -t ../../bin/macos15-intel64/tfs -o bin/macos15-intel64/mesc
+          rm -f mesc
+          ../../bin/macos15-intel64/mec -p "@./mesgen" -f -p ../../bin/macos15-intel64/mec -t ../../bin/macos15-intel64/tfs -o mesc
           cp ../../LICENSE ./
           cp ../../readme.txt ./
-          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_abin_macos_intel_mesc bin LICENSE readme.txt
+          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_AppImage_macos_intel_mesc mesc LICENSE readme.txt
 
       - name: Create macos-intel mesw
         run: |
           export MEVER=`./microemacs/bin/macos15-intel64/mec -p @microemacs/dev/ver.emf`
           cd ./microemacs/dev/mesingle
-          rm -rf bin
-          mkdir -p bin/macos15-intel64
-          ../../bin/macos15-intel64/mec -p "@./mesgen" -f -p ../../bin/macos15-intel64/mew -t ../../bin/macos15-intel64/tfs -o bin/macos15-intel64/mesw
-          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_abin_macos_intel_mesw bin LICENSE readme.txt
+          rm -f mesw
+          ../../bin/macos15-intel64/mec -p "@./mesgen" -f -p ../../bin/macos15-intel64/mew -t ../../bin/macos15-intel64/tfs -o mesw
+          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_AppImage_macos_intel_mesw mesw LICENSE readme.txt
 
       - name: Compile macos-intel MicroEmacs.app
         run: |

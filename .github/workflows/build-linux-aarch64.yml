@@ -65,21 +65,19 @@ jobs:
         run: |
           export MEVER=`./microemacs/bin/linux6-aarch64/mec -p @microemacs/dev/ver.emf`
           cd ./microemacs/dev/mesingle
-          rm -rf bin
-          mkdir -p bin/linux6-aarch64
-          ../../bin/linux6-aarch64/mec -p "@./mesgen" -f -p ../../bin/linux6-aarch64/mec -t ../../bin/linux6-aarch64/tfs -o bin/linux6-aarch64/mesc
+          rm -f mesc
+          ../../bin/linux6-aarch64/mec -p "@./mesgen" -f -p ../../bin/linux6-aarch64/mec -t ../../bin/linux6-aarch64/tfs -o mesc
           cp ../../LICENSE ./
           cp ../../readme.txt ./
-          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_abin_linux_aarch_mesc bin LICENSE readme.txt
+          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_AppImage_linux_aarch_mesc mesc LICENSE readme.txt
 
       - name: Create linux-aarch mesw
         run: |
           export MEVER=`./microemacs/bin/linux6-aarch64/mec -p @microemacs/dev/ver.emf`
           cd ./microemacs/dev/mesingle
-          rm -rf bin
-          mkdir -p bin/linux6-aarch64
-          ../../bin/linux6-aarch64/mec -p "@./mesgen" -f -p ../../bin/linux6-aarch64/mew -t ../../bin/linux6-aarch64/tfs -o bin/linux6-aarch64/mesw
-          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_abin_linux_aarch_mesw bin LICENSE readme.txt
+          rm -f mesw
+          ../../bin/linux6-aarch64/mec -p "@./mesgen" -f -p ../../bin/linux6-aarch64/mew -t ../../bin/linux6-aarch64/tfs -o mesw
+          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_AppImage_linux_aarch_mesw mesw LICENSE readme.txt
 
       - name: Create linux-aarch OpenSSL download
         run: |
