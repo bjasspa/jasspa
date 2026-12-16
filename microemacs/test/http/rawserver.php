@@ -24,6 +24,8 @@
 //                the Cookie header received as received: [cookies]
 //   /redirto?to= a 302 redirect to the URL to
 //   /headers     awkward header lines for the :http-* buffer variables: case, padding, repeats, folding, bytes
+//   /parts?p=    chunked, each |-separated hex string of p as its own chunk, gap ms apart (1500); close=1 drops the
+//                connection instead of the last chunk
 // Each request is logged to stdout.
 
 $port = (int) ($argv[1] ?? 8080);
@@ -172,6 +174,20 @@ function respond($s,$target,$nreq,$blen,$req)
              "X-Ctl: a\x01b\r\n".
              "Status: 999 bogus\r\n";
         put($s,head('200 OK',$h."Content-Length: ".strlen($b)."\r\n$ka").$b);
+        return true;
+    case '/parts':
+        put($s,head('200 OK',"Transfer-Encoding: chunked\r\n$ka"));
+        $g = max(0,(int) ($q['gap'] ?? 1500))*1000;
+        foreach(explode('|',$q['p'] ?? '') as $i => $h)
+        {
+            if($i)
+                usleep($g);
+            $c = hex2bin($h);
+            put($s,sprintf("%x\r\n",strlen($c))."$c\r\n");
+        }
+        if(!empty($q['close']))
+            return false;
+        put($s,"0\r\n\r\n");
         return true;
     case '/bytes':
         $b = '';
