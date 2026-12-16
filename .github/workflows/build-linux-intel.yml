@@ -70,21 +70,19 @@ jobs:
         run: |
           export MEVER=`./microemacs/bin/linux6-intel64/mec -p @microemacs/dev/ver.emf`
           cd ./microemacs/dev/mesingle
-          rm -rf bin/linux6-intel64
-          mkdir -p bin/linux6-intel64
-          ../../bin/linux6-intel64/mec -p "@./mesgen" -f -p ../../bin/linux6-intel64/mec -t ../../bin/linux6-intel64/tfs -o bin/linux6-intel64/mesc
+          rm -f mesc
+          ../../bin/linux6-intel64/mec -p "@./mesgen" -f -p ../../bin/linux6-intel64/mec -t ../../bin/linux6-intel64/tfs -o mesc
           cp ../../LICENSE ./
           cp ../../readme.txt ./
-          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_abin_linux_intel_mesc bin LICENSE readme.txt
+          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_AppImage_linux_intel_mesc mesc LICENSE readme.txt
           
       - name: Create linux-intel mesw
         run: |
           export MEVER=`./microemacs/bin/linux6-intel64/mec -p @microemacs/dev/ver.emf`
           cd ./microemacs/dev/mesingle
-          rm -rf bin/linux6-intel64
-          mkdir -p bin/linux6-intel64
-          ../../bin/linux6-intel64/mec -p "@./mesgen" -f -p ../../bin/linux6-intel64/mew -t ../../bin/linux6-intel64/tfs -o bin/linux6-intel64/mesw
-          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_abin_linux_intel_mesw bin LICENSE readme.txt
+          rm -f mesw
+          ../../bin/linux6-intel64/mec -p "@./mesgen" -f -p ../../bin/linux6-intel64/mew -t ../../bin/linux6-intel64/tfs -o mesw
+          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_AppImage_linux_intel_mesw mesw LICENSE readme.txt
 
       - name: Create linux-intel OpenSSL download
         run: |

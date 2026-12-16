@@ -88,7 +88,7 @@ define-macro mesingle-strip
   -1 buffer-mode "backup"
   !force 0 write-buffer @2
   set-variable #l2 $status
-  !force 0 delete-buffer "*mes-strip*"
+  !force 0 delete-buffer $buffer-bname
   !iif &not #l2  !abort
 !emacro
 
