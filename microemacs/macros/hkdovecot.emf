@@ -1,0 +1,202 @@
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    Dovecot file hook. Invoked when a dovcot file is loaded
+; Authors:     Jon Green
+;
+; Note:        Config file is typically /etc/dovecot.conf
+; Note:        Install hook using the following major mode definition (me.emf)
+;              5 major-mode "dovecot" "dovecot.conf"
+;
+; Note:        Major mode setting is
+;              # -*- dovecot -*-
+;
+define-macro fhook-dovecot
+  set-variable $buffer-mask "luh1"
+  @# buffer-init
+  buffer-init-hooks
+!emacro
+
+; buffer-init variables
+set-variable .fhook-dovecot.setup &reg "/history/fhook/dovecot" "ghiopx"
+set-variable .fhook-dovecot.setup-mask "aeghikmoptux"
+set-variable .fhook-dovecot.comment "|#||#|# | #|r|"
+
+!if &and &sin "h" .fhook-dovecot.setup &band .hilight.flags 0x02
+  !if &not &exist .hilight.dovecot "ERROR"
+      set-variable .hilight.dovecot    &pinc .hilight.next 1
+      set-variable .hilight.dovecotStr &pinc .hilight.next 1
+  !endif
+
+  0 hilight  .hilight.dovecot 1               $global-scheme
+  ; Comments
+  hilight .hilight.dovecot 2   "#"            .scheme.comment
+  ; Todo comment
+  hilight .hilight.dovecot 2   "#\\s*todo"    .scheme.error
+  ; String
+  hilight .hilight.dovecot 0x880 "\"" .hilight.dovecotStr .scheme.string
+  ; String hilighting
+  0 hilight .hilight.dovecotStr 0             .scheme.string
+  hilight .hilight.dovecotStr 4    "`" "`" "" .scheme.operator
+  hilight .hilight.dovecotStr 0    "\\\\."    .scheme.string
+  hilight .hilight.dovecotStr 0x80 "\""       .hilight.dovecot .scheme.string
+  ; Keywords
+  hilight .hilight.dovecot 1   "!include" .scheme.keyword
+  hilight .hilight.dovecot 1   "!include_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "active_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "args" .scheme.keyword
+  hilight .hilight.dovecot 1   "auth" .scheme.keyword
+  hilight .hilight.dovecot 1   "auth_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "base" .scheme.keyword
+  hilight .hilight.dovecot 1   "base_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "blocking" .scheme.keyword
+  hilight .hilight.dovecot 1   "cert_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "connect" .scheme.keyword
+  hilight .hilight.dovecot 1   "debug" .scheme.keyword
+  hilight .hilight.dovecot 1   "debug_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "default_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "deliver_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "deny" .scheme.keyword
+  hilight .hilight.dovecot 1   "deref" .scheme.keyword
+  hilight .hilight.dovecot 1   "dict" .scheme.keyword
+  hilight .hilight.dovecot 1   "director_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "disable_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "dn" .scheme.keyword
+  hilight .hilight.dovecot 1   "dnpass" .scheme.keyword
+  hilight .hilight.dovecot 1   "dotlock_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "doveadm_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "driver" .scheme.keyword
+  hilight .hilight.dovecot 1   "event_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "exporter" .scheme.keyword
+  hilight .hilight.dovecot 1   "fetchmail_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "filter" .scheme.keyword
+  hilight .hilight.dovecot 1   "first_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "force_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "format" .scheme.keyword
+  hilight .hilight.dovecot 1   "format_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "group_by" .scheme.keyword
+  hilight .hilight.dovecot 1   "hidden" .scheme.keyword
+  hilight .hilight.dovecot 1   "hostname" .scheme.keyword
+  hilight .hilight.dovecot 1   "hosts" .scheme.keyword
+  hilight .hilight.dovecot 1   "imap" .scheme.keyword
+  hilight .hilight.dovecot 1   "imap_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "import_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "inbox" .scheme.keyword
+  hilight .hilight.dovecot 1   "inet_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "info_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "instance_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "introspection_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "issuers" .scheme.keyword
+  hilight .hilight.dovecot 1   "iterate_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "key" .scheme.keyword
+  hilight .hilight.dovecot 1   "key_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "last_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "lda_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "ldap_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "ldaprc_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "list" .scheme.keyword
+  hilight .hilight.dovecot 1   "listen" .scheme.keyword
+  hilight .hilight.dovecot 1   "lmtp" .scheme.keyword
+  hilight .hilight.dovecot 1   "lmtp_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "local_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "location" .scheme.keyword
+  hilight .hilight.dovecot 1   "lock_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "log_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "login_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "mail" .scheme.keyword
+  hilight .hilight.dovecot 1   "mail_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "mailbox" .scheme.keyword
+  hilight .hilight.dovecot 1   "mailbox_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "maildir_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "map" .scheme.keyword
+  hilight .hilight.dovecot 1   "master" .scheme.keyword
+  hilight .hilight.dovecot 1   "max_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "mbox_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "mdbox_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "metric" .scheme.keyword
+  hilight .hilight.dovecot 1   "mmap_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "namespace" .scheme.keyword
+  hilight .hilight.dovecot 1   "net" .scheme.keyword
+  hilight .hilight.dovecot 1   "openid_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "override_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "pam" .scheme.keyword
+  hilight .hilight.dovecot 1   "pass" .scheme.keyword
+  hilight .hilight.dovecot 1   "pass_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "passdb" .scheme.keyword
+  hilight .hilight.dovecot 1   "passdb_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "pattern" .scheme.keyword
+  hilight .hilight.dovecot 1   "plugin" .scheme.keyword
+  hilight .hilight.dovecot 1   "pop3" .scheme.keyword
+  hilight .hilight.dovecot 1   "pop3_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "port" .scheme.keyword
+  hilight .hilight.dovecot 1   "postmaster_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "prefix" .scheme.keyword
+  hilight .hilight.dovecot 1   "process_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "protocol" .scheme.keyword
+  hilight .hilight.dovecot 1   "protocols" .scheme.keyword
+  hilight .hilight.dovecot 1   "quota" .scheme.keyword
+  hilight .hilight.dovecot 1   "quota2" .scheme.keyword
+  hilight .hilight.dovecot 1   "quota2_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "quota_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "rawlog_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "recipient_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "rejection_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "sasl_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "scope" .scheme.keyword
+  hilight .hilight.dovecot 1   "sendmail_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "separator" .scheme.keyword
+  hilight .hilight.dovecot 1   "service" .scheme.keyword
+  hilight .hilight.dovecot 1   "service_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "shutdown_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "smtp_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "special_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "ssl" .scheme.keyword
+  hilight .hilight.dovecot 1   "ssl_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "submission" .scheme.keyword
+  hilight .hilight.dovecot 1   "submission_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "subscriptions" .scheme.keyword
+  hilight .hilight.dovecot 1   "syslog_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "table" .scheme.keyword
+  hilight .hilight.dovecot 1   "timeout_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "tls" .scheme.keyword
+  hilight .hilight.dovecot 1   "tls_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "tokeninfo_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "transport" .scheme.keyword
+  hilight .hilight.dovecot 1   "unix_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "uri" .scheme.keyword
+  hilight .hilight.dovecot 1   "uris" .scheme.keyword
+  hilight .hilight.dovecot 1   "user_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "userdb" .scheme.keyword
+  hilight .hilight.dovecot 1   "userdb_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "username_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "valid_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "value_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "verbose_\\w+" .scheme.keyword
+  hilight .hilight.dovecot 1   "vsz_\\w+" .scheme.keyword
+  ; Special keywords
+  hilight .hilight.dovecot 1   "passwd-file" .scheme.keyword
+  hilight .hilight.dovecot 1   "auth-userdb" .scheme.keyword
+  ; Variables
+  hilight .hilight.dovecot 1   "true" .scheme.variable
+  hilight .hilight.dovecot 1   "false" .scheme.variable
+  hilight .hilight.dovecot 1   "yes" .scheme.variable
+  hilight .hilight.dovecot 1   "no" .scheme.variable
+  hilight .hilight.dovecot 1   "final" .scheme.variable
+  hilight .hilight.dovecot 1   "never" .scheme.variable
+  ; Number n
+  hilight .hilight.dovecot 1   "\\d+\\s" .scheme.variable
+  ; Version number n.n.n
+  hilight .hilight.dovecot 1   "\\d+\\.\\d+\\.\\d+" .scheme.variable
+  ; IPv4 Address 255.255.255.255 and 255.255.255.255/255
+  hilight .hilight.dovecot 1   "\\d+\\.\\d+\\.\\d+\\.\\d+/\\d+" .scheme.variable
+  hilight .hilight.dovecot 1   "\\d+\\.\\d+\\.\\d+\\.\\d+\\s" .scheme.variable
+  ; Variables %L, or %{user}
+  hilight .hilight.dovecot 1   "%\\a" .scheme.variable
+  hilight .hilight.dovecot 1   "%{[^}]*}" .scheme.variable
+  ; Operators =
+  hilight .hilight.dovecot 1   "=" .scheme.operator
+!endif
+
+buffer-init-fhook "dovecot"
