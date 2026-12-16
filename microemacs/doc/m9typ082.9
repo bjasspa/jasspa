@@ -1,0 +1,63 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 2026 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.\"  Created By    : Jon Green
+.\"  Created       : 2026-12-16 14:46:01
+.\"
+.Id $Id: m9typ082.9,v 1.3 2026/12/16 16:41:57 jon Exp $
+.Im MicroEmacs filetype
+.so me.tni
+.TH dovecot 9
+.XI dovecot - "Dovecot configuration file"
+.\" .XI dovecot.conf - "Dovecot configuration file"
+.SH SYNOPSIS
+dovecot \- Dovecot configuration file
+.SH FILES
+.na
+.B hkdovecot.emf
+\- Dovecot configuration file
+.ad
+.SH EXTENSIONS
+.na
+.B dovecot.conf
+\- Dovecot configuration file (\fC/etc/dovecot.conf\fR)
+.ad
+.SH "MAJOR MODE"
+The Dovecot configuration file 
+.Ht major-mode 2
+is "\fBdovecot\fR"; a configuration file major mode may be set as follows:
+.CS
+# -*- dovecot -*-
+# This is a Dovecot configuration file.
+\&...
+.CE 0
+.SH DESCRIPTION
+The \fBDovecot\fR file type template provides simple highlighting of the
+Dovecot configuration files \fCdovecot.conf\fR.
+.IP \fBHilighting\fR
+The  hilighting  features  allow  commands,  variables  and  operators  of the
+language to be differentiated and rendered in different colors.
+.IP
+Comments  may be formatted  using  \fC\*eo\fR,  which  reformats  the comments
+according  to  the  current  fill  paragraph.
+.IP "\fBShort Cuts\fR"
+The short cut keys used within the buffer are: \fB\*eh\fR \- Key binding help
+information.
+.IP
+\fB\*eh\fR \- Key binding help information.
+.br
+\fB\*cc \*cc\fR \- Comment out the current line.
+.br
+\fB\*cc \*cd\fR \- Uncomment the current line.
+.br
+\fB\*cc \*ce\fR \- Comment to the end of the line with hash (#).
+.br
+\fB\*cc \*co\fR \- Format a comment
+.SH "SEE ALSO"
+.na
+.Hl "Supported File Types" FileTypes -
+.ad
+.FH
