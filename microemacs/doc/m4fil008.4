@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m4fil008.4,v 2.7 2026/02/21 19:40:47 jon Exp $
+.Id $Id: m4fil008.4,v 2.7 2026/12/16 20:27:48 jon Exp $
 .Im MicroEmacs macro;directive|miscellaneousOperators
 .so me.tni
 .TH !if 4
@@ -82,7 +82,7 @@ easier to understand then that last explanation....)
         insert-string "(SAY 'stay here Sara')\\n"
     !endif
 !else
-    set-variable %conditions @ml"Atmosphere conditions outside? "
+    set-variable %conditions @ml "Atmosphere conditions outside? "
     !if &sequal %conditions "safe"
         insert-string &cat "Go outside......" "\\n"
         insert-string "lock the door\\n"
