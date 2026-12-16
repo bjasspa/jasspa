@@ -135,11 +135,10 @@ jobs:
           cd .\microemacs
           $env:MEVER=$(.\bin\windows100-intel32\mec -p @dev/ver.emf)
           cd .\dev\mesingle
-          mkdir -Path bin\windows100-intel32
-          ..\..\bin\windows100-intel32\mec.exe -p "@./mesgen" -f -p ..\..\bin\windows100-intel32-msvc18s\mec.exe -t ..\..\bin\windows100-intel32\tfs.exe -o bin\windows100-intel32\mesc.exe
+          ..\..\bin\windows100-intel32\mec.exe -p "@./mesgen" -f -p ..\..\bin\windows100-intel32-msvc18s\mec.exe -t ..\..\bin\windows100-intel32\tfs.exe -o mesc.exe
           Copy-Item -Path ..\..\LICENSE -Destination .
           Copy-Item -Path ..\..\readme.txt -Destination .
-          Compress-Archive -Path bin,LICENSE,readme.txt -DestinationPath ..\..\..\downloads\Jasspa_MicroEmacs_${env:MEVER}_abin_windows_intel_mesc
+          Compress-Archive -Path mesc.exe,LICENSE,readme.txt -DestinationPath ..\..\..\downloads\Jasspa_MicroEmacs_${env:MEVER}_AppImage_windows_intel_mesc
 
       - name: Compile windows-intel static mew
         shell: pwsh
@@ -156,9 +155,8 @@ jobs:
           cd .\microemacs
           $env:MEVER=$(.\bin\windows100-intel32\mec -p @dev/ver.emf)
           cd .\dev\mesingle
-          Remove-Item bin\windows100-intel32\mesc.exe
-          ..\..\bin\windows100-intel32\mec.exe -p "@./mesgen" -f -p ..\..\bin\windows100-intel32-msvc18s\mew.exe -t ..\..\bin\windows100-intel32\tfs.exe -o bin\windows100-intel32\mesw.exe
-          Compress-Archive -Path bin,LICENSE,readme.txt -DestinationPath ..\..\..\downloads\Jasspa_MicroEmacs_${env:MEVER}_abin_windows_intel_mesw
+          ..\..\bin\windows100-intel32\mec.exe -p "@./mesgen" -f -p ..\..\bin\windows100-intel32-msvc18s\mew.exe -t ..\..\bin\windows100-intel32\tfs.exe -o mesw.exe
+          Compress-Archive -Path mesw.exe,LICENSE,readme.txt -DestinationPath ..\..\..\downloads\Jasspa_MicroEmacs_${env:MEVER}_AppImage_windows_intel_mesw
 
       - name: Upload windows-intel downloads
         uses: actions/upload-artifact@v6

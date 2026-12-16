@@ -110,11 +110,10 @@ jobs:
         cd .\microemacs
         $env:MEVER=$(.\windows100-intel32\mec -p @dev/ver.emf)
         cd .\dev\mesingle
-        mkdir -Path bin\cygwin-intel64
-        ..\..\windows100-intel32\mec.exe -p "@./mesgen" -f -p ..\..\bin\cygwin3-intel64\mec.exe -t ..\..\windows100-intel32\tfs.exe -o bin\cygwin-intel64\mesc.exe
+        ..\..\windows100-intel32\mec.exe -p "@./mesgen" -f -p ..\..\bin\cygwin3-intel64\mec.exe -t ..\..\windows100-intel32\tfs.exe -o mesc.exe
         Copy-Item -Path ..\..\LICENSE -Destination .
         Copy-Item -Path ..\..\readme.txt -Destination .
-        Compress-Archive -Path bin,LICENSE,readme.txt -DestinationPath ..\..\..\downloads\Jasspa_MicroEmacs_${env:MEVER}_abin_cygwin_intel_mesc
+        Compress-Archive -Path mesc.exe,LICENSE,readme.txt -DestinationPath ..\..\..\downloads\Jasspa_MicroEmacs_${env:MEVER}_AppImage_cygwin_intel_mesc
 
     - name: Create cygwin-intel mesw
       shell: pwsh
@@ -122,11 +121,10 @@ jobs:
         cd .\microemacs
         $env:MEVER=$(.\windows100-intel32\mec -p @dev/ver.emf)
         cd .\dev\mesingle
-        Remove-Item bin\cygwin-intel64\mesc.exe
-        ..\..\windows100-intel32\mec.exe -p "@./mesgen" -f -p ..\..\bin\cygwin3-intel64\mew.exe -t ..\..\windows100-intel32\tfs.exe -o bin\cygwin-intel64\mesw.exe
+        ..\..\windows100-intel32\mec.exe -p "@./mesgen" -f -p ..\..\bin\cygwin3-intel64\mew.exe -t ..\..\windows100-intel32\tfs.exe -o mesw.exe
         Copy-Item -Path ..\..\LICENSE -Destination .
         Copy-Item -Path ..\..\readme.txt -Destination .
-        Compress-Archive -Path bin,LICENSE,readme.txt -DestinationPath ..\..\..\downloads\Jasspa_MicroEmacs_${env:MEVER}_abin_cygwin_intel_mesw
+        Compress-Archive -Path mesw.exe,LICENSE,readme.txt -DestinationPath ..\..\..\downloads\Jasspa_MicroEmacs_${env:MEVER}_AppImage_cygwin_intel_mesw
 
     - name: Create cygwin-intel openssl download
       shell: pwsh

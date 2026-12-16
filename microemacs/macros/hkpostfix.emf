@@ -1,0 +1,273 @@
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    Postfix file hook. Invoked when a dovcot file is loaded
+; Authors:     Jon Green
+;
+; Note:        postfix files are /etc/postfix/main.cf/master.cf
+; Note:        Install hook using the following major mode definition (me.emf)
+;              5 major-mode "postfix" "aliases main.cf master.cf"
+;
+; Note:        Major mode setting is
+;              # -*- postfix -*-
+;
+define-macro fhook-postfix
+  set-variable $buffer-mask "luh1"
+  @# buffer-init
+  buffer-init-hooks
+!emacro
+
+; buffer-init variables
+set-variable .fhook-postfix.setup &reg "/history/fhook/postfix" "ghiopx"
+set-variable .fhook-postfix.setup-mask "aeghikmoptux"
+set-variable .fhook-postfix.comment "|#||#|# | #|r|"
+
+!if &and &sin "h" .fhook-postfix.setup &band .hilight.flags 0x02
+  !if &not &exist .hilight.postfix "ERROR"
+      set-variable .hilight.postfix    &pinc .hilight.next 1
+      set-variable .hilight.postfixStr &pinc .hilight.next 1
+      set-variable .hilight.postfixVar &pinc .hilight.next 1
+  !endif
+
+  0 hilight  .hilight.postfix 1               $global-scheme
+  ; Comments
+  hilight .hilight.postfix 2   "#"            .scheme.comment
+  ; Todo comment
+  hilight .hilight.postfix 2   "#\\s*todo"    .scheme.error
+  ; String
+  hilight .hilight.postfix 0x880 "\"" .hilight.postfixStr .scheme.string
+  ; String hilighting
+  0 hilight .hilight.postfixStr 0             .scheme.string
+  hilight .hilight.postfixStr 4    "`" "`" "" .scheme.operator
+  hilight .hilight.postfixStr 0    "\\\\."    .scheme.string
+  hilight .hilight.postfixStr 0x80 "\""       .hilight.postfix .scheme.string
+  ; Keywords - there are too many so use first word only
+  hilight .hilight.postfix 1   "2bounce_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "access_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "address_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "alias_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "allow_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "alternate_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "always_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "anvil_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "append_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "application_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "authorized_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "backwards_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "berkeley_db_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "best_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "biff" .scheme.keyword
+  hilight .hilight.postfix 1   "body_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "bounce_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "broken_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "canonical_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "cleanup_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "command_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "compatibility_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "config_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "confirm_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "connection_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "content_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "cyrus_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "daemon_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "data_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "debug_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "debugger_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "default_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "defer_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "delay_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "deliver_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "destination_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "detect_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "disable_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "dns_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "dnsblog_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "dnssec_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "domain_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "dont_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "double_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "duplicate_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "empty_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "enable_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "error_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "execution_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "expand_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "export_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "extract_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "fallback_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "fast_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "fault_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "flush_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "force_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "fork_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "forward_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "frozen_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "full_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "hash_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "header_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "helpful_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "home_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "hopcount_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "html_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "ignore_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "import_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "in_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "inet_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "initial_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "internal_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "invalid_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "ipc_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "known_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "line_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "lmdb_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "lmtp_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "local_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "luser_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "mail_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "mailbox_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "maillog_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "mailq_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "manpage_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "maps_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "masquerade_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "master_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "max_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "maximal_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "message_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "meta_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "milter_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "mime_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "minimal_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "multi_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "mydestination" .scheme.keyword
+  hilight .hilight.postfix 1   "mydomain" .scheme.keyword
+  hilight .hilight.postfix 1   "myhostname" .scheme.keyword
+  hilight .hilight.postfix 1   "mynetworks" .scheme.keyword
+  hilight .hilight.postfix 1   "mynetworks_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "myorigin" .scheme.keyword
+  hilight .hilight.postfix 1   "newaliases_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "non_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "notify_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "openssl_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "owner_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "parent_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "permit_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "pickup_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "pipe_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "plaintext_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "postlift_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "postlog_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "postlogd_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "postmulti_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "postscreen_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "prepend_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "process_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "propagate_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "proxy_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "proxymap_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "proxywrite_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "qmgr_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "qmqpd_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "queue_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "rbl_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "readme_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "receive_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "recipient_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "reject_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "relay_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "relayhost" .scheme.keyword
+  hilight .hilight.postfix 1   "relocated_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "remote_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "require_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "requiretls_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "reset_owner_alias" .scheme.keyword
+  hilight .hilight.postfix 1   "resolve_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "respectful_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "rewrite_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "sample_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "send_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "sender_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "sendmail_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "service_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "setgid_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "shlib_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "show_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "showq_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "smtp_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "smtpd_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "smtputf8_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "socketmap_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "soft_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "stale_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "stress" .scheme.keyword
+  hilight .hilight.postfix 1   "strict_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "sun_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "swap_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "syslog_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "tcp_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "tls_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "tlsmgr_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "tlsproxy_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "trace_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "transport_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "trigger_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "undisclosed_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "unknown_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "unverified_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "use_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "verp_\\w+" .scheme.keyword
+  hilight .hilight.postfix 1   "virtual_\\w+" .scheme.keyword
+  ; Variable hilighting
+  hilight .hilight.postfix 4     "\\$" "\\}\\W" "" .scheme.variable
+  hilight .hilight.postfix 0x80  "\\${"       .hilight.postfixVar .scheme.variable
+  ; Variables $name or ${name}
+  hilight .hilight.postfix 1   "\\$(\\w+)" .scheme.variable
+  hilight .hilight.postfix 1   "\\$[_a-zA-Z0-9]+" .scheme.variable
+  ; Variables
+  hilight .hilight.postfix 1   "true" .scheme.variable
+  hilight .hilight.postfix 1   "false" .scheme.variable
+  hilight .hilight.postfix 1   "enable" .scheme.variable
+  hilight .hilight.postfix 1   "disable" .scheme.variable
+  hilight .hilight.postfix 1   "yes" .scheme.variable
+  hilight .hilight.postfix 1   "no" .scheme.variable
+  hilight .hilight.postfix 1   "start" .scheme.variable
+  hilight .hilight.postfix 1   "stop" .scheme.variable
+  hilight .hilight.postfix 1   "ignore" .scheme.variable
+  hilight .hilight.postfix 1   "default" .scheme.variable
+  hilight .hilight.postfix 1   "all" .scheme.variable
+  hilight .hilight.postfix 1   "ipv6" .scheme.variable
+  hilight .hilight.postfix 1   "ipv4" .scheme.variable
+  ; Number n
+  hilight .hilight.postfix 1   "\\d+\\s" .scheme.variable
+  ; Number n.n
+  hilight .hilight.postfix 1   "\\d+.\\d+\\s" .scheme.variable
+  ; Weeks, Days, hours, seconds
+  hilight .hilight.postfix 1   "\\d+[wdhms]\\s" .scheme.variable
+  ; Version number n.n.n
+  hilight .hilight.postfix 1   "\\d+\\.\\d+\\.\\d+" .scheme.variable
+  ; IPv4 Address 255.255.255.255, 255.255.255.255/255 and 255.255.255.255:255
+  hilight .hilight.postfix 1   "\\d+\\.\\d+\\.\\d+\\.\\d+/\\d+" .scheme.variable
+  hilight .hilight.postfix 1   "\\d+\\.\\d+\\.\\d+\\.\\d+:\\d+" .scheme.variable
+  hilight .hilight.postfix 1   "\\d+\\.\\d+\\.\\d+\\.\\d+\\s" .scheme.variable
+  ; Operators =
+  hilight .hilight.postfix 1   "=" .scheme.operator
+  ; Postfix variable hilighting
+  0 hilight  .hilight.postfixVar 0                   .scheme.variable
+  hilight .hilight.postfixVar 0    ":"               $global-scheme
+  hilight .hilight.postfixVar 0    "\\?"             $global-scheme
+  hilight .hilight.postfixVar 0    "=="              $global-scheme
+  hilight .hilight.postfixVar 0    "!="              $global-scheme
+  hilight .hilight.postfixVar 0    "\\?"             $global-scheme
+  hilight .hilight.postfixVar 0    "<"               $global-scheme
+  hilight .hilight.postfixVar 0    ">"               $global-scheme
+  hilight .hilight.postfixVar 0    "\\$\\$"          $global-scheme
+  hilight .hilight.postfixVar 4    "\"" "\"" ""      .scheme.string
+  hilight .hilight.postfixVar 4    "\\${" "}" ""     .scheme.variable
+  hilight .hilight.postfixVar 4    "{" "}" ""        .scheme.variable
+  hilight .hilight.postfixVar 4    "\\$(" ")" ""     .scheme.variable
+  hilight .hilight.postfixVar 0x80 "}"  .hilight.sh    .scheme.variable
+!endif
+
+buffer-init-fhook "postfix"

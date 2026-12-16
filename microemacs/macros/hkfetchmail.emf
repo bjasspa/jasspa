@@ -1,0 +1,160 @@
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    fetchmail file hook. Invoked when a dovcot file is loaded
+; Authors:     Jon Green
+;
+; Note:        Config file is typically fetchmail.rc
+; Note:        Install hook using the following major mode definition (me.emf)
+;              5 major-mode "fetchmail" ".fetchmailrc fetchmailrc"
+;
+; Note:        Major mode setting is
+;              # -*- fetchmail -*-
+;
+define-macro fhook-fetchmail
+  set-variable $buffer-mask "luh1"
+  @# buffer-init
+  buffer-init-hooks
+!emacro
+
+; buffer-init variables
+set-variable .fhook-fetchmail.setup &reg "/history/fhook/fetchmail" "ghiopx"
+set-variable .fhook-fetchmail.setup-mask "aeghikmoptux"
+set-variable .fhook-fetchmail.comment "|#||#|# | #|r|"
+
+!if &and &sin "h" .fhook-fetchmail.setup &band .hilight.flags 0x02
+  !if &not &exist .hilight.fetchmail "ERROR"
+      set-variable .hilight.fetchmail    &pinc .hilight.next 1
+      set-variable .hilight.fetchmailStr &pinc .hilight.next 1
+  !endif
+
+  0 hilight  .hilight.fetchmail 1               $global-scheme
+  ; Comments
+  hilight .hilight.fetchmail 2   "#"            .scheme.comment
+  ; Todo comment
+  hilight .hilight.fetchmail 2   "#\\s*todo"    .scheme.error
+  ; String
+  hilight .hilight.fetchmail 0x880 "\"" .hilight.fetchmailStr .scheme.string
+  ; String hilighting
+  0 hilight .hilight.fetchmailStr 0             .scheme.string
+  hilight .hilight.fetchmailStr 4    "`" "`" "" .scheme.operator
+  hilight .hilight.fetchmailStr 0    "\\\\."    .scheme.string
+  hilight .hilight.fetchmailStr 0x80 "\""       .hilight.fetchmail .scheme.string
+  ; Keywords
+  hilight .hilight.fetchmail 1   "aka" .scheme.keyword
+  hilight .hilight.fetchmail 1   "antispam" .scheme.keyword
+  hilight .hilight.fetchmail 1   "auth" .scheme.keyword
+  hilight .hilight.fetchmail 1   "authenticate" .scheme.keyword
+  hilight .hilight.fetchmail 1   "bad-header" .scheme.keyword
+  hilight .hilight.fetchmail 1   "batchlimit" .scheme.keyword
+  hilight .hilight.fetchmail 1   "bouncemail" .scheme.keyword
+  hilight .hilight.fetchmail 1   "bsmtp" .scheme.keyword
+  hilight .hilight.fetchmail 1   "checkalias" .scheme.keyword
+  hilight .hilight.fetchmail 1   "daemon" .scheme.keyword
+  hilight .hilight.fetchmail 1   "dns" .scheme.keyword
+  hilight .hilight.fetchmail 1   "dropdelivered" .scheme.keyword
+  hilight .hilight.fetchmail 1   "dropstatus" .scheme.keyword
+  hilight .hilight.fetchmail 1   "envelope" .scheme.keyword
+  hilight .hilight.fetchmail 1   "esmtpname" .scheme.keyword
+  hilight .hilight.fetchmail 1   "esmtppassword" .scheme.keyword
+  hilight .hilight.fetchmail 1   "expunge" .scheme.keyword
+  hilight .hilight.fetchmail 1   "fastuidl" .scheme.keyword
+  hilight .hilight.fetchmail 1   "fetchall" .scheme.keyword
+  hilight .hilight.fetchmail 1   "fetchdomains" .scheme.keyword
+  hilight .hilight.fetchmail 1   "fetchlimit" .scheme.keyword
+  hilight .hilight.fetchmail 1   "fetchsizelimit" .scheme.keyword
+  hilight .hilight.fetchmail 1   "flush" .scheme.keyword
+  hilight .hilight.fetchmail 1   "folder" .scheme.keyword
+  hilight .hilight.fetchmail 1   "forceidle" .scheme.keyword
+  hilight .hilight.fetchmail 1   "forcer" .scheme.keyword
+  hilight .hilight.fetchmail 1   "here" .scheme.keyword
+  hilight .hilight.fetchmail 1   "idfile" .scheme.keyword
+  hilight .hilight.fetchmail 1   "idle" .scheme.keyword
+  hilight .hilight.fetchmail 1   "idletimeout" .scheme.keyword
+  hilight .hilight.fetchmail 1   "interface" .scheme.keyword
+  hilight .hilight.fetchmail 1   "interval" .scheme.keyword
+  hilight .hilight.fetchmail 1   "is" .scheme.keyword
+  hilight .hilight.fetchmail 1   "keep" .scheme.keyword
+  hilight .hilight.fetchmail 1   "limit" .scheme.keyword
+  hilight .hilight.fetchmail 1   "limitflush" .scheme.keyword
+  hilight .hilight.fetchmail 1   "local" .scheme.keyword
+  hilight .hilight.fetchmail 1   "localdomains" .scheme.keyword
+  hilight .hilight.fetchmail 1   "logfile" .scheme.keyword
+  hilight .hilight.fetchmail 1   "mda" .scheme.keyword
+  hilight .hilight.fetchmail 1   "mimedecode" .scheme.keyword
+  hilight .hilight.fetchmail 1   "monitor" .scheme.keyword
+  hilight .hilight.fetchmail 1   "no" .scheme.keyword
+  hilight .hilight.fetchmail 1   "pass" .scheme.keyword
+  hilight .hilight.fetchmail 1   "pass8bits" .scheme.keyword
+  hilight .hilight.fetchmail 1   "password" .scheme.keyword
+  hilight .hilight.fetchmail 1   "pidfile" .scheme.keyword
+  hilight .hilight.fetchmail 1   "plugin" .scheme.keyword
+  hilight .hilight.fetchmail 1   "plugout" .scheme.keyword
+  hilight .hilight.fetchmail 1   "poll" .scheme.keyword
+  hilight .hilight.fetchmail 1   "port" .scheme.keyword
+  hilight .hilight.fetchmail 1   "postconnect" .scheme.keyword
+  hilight .hilight.fetchmail 1   "postmaster" .scheme.keyword
+  hilight .hilight.fetchmail 1   "preconnect" .scheme.keyword
+  hilight .hilight.fetchmail 1   "principal" .scheme.keyword
+  hilight .hilight.fetchmail 1   "properties" .scheme.keyword
+  hilight .hilight.fetchmail 1   "properties" .scheme.keyword
+  hilight .hilight.fetchmail 1   "proto" .scheme.keyword
+  hilight .hilight.fetchmail 1   "protocol" .scheme.keyword
+  hilight .hilight.fetchmail 1   "qvirtual" .scheme.keyword
+  hilight .hilight.fetchmail 1   "rewrite" .scheme.keyword
+  hilight .hilight.fetchmail 1   "service" .scheme.keyword
+  hilight .hilight.fetchmail 1   "set" .scheme.keyword
+  hilight .hilight.fetchmail 1   "smtpaddress" .scheme.keyword
+  hilight .hilight.fetchmail 1   "smtphost" .scheme.keyword
+  hilight .hilight.fetchmail 1   "smtpname" .scheme.keyword
+  hilight .hilight.fetchmail 1   "softbounce" .scheme.keyword
+  hilight .hilight.fetchmail 1   "spambounce" .scheme.keyword
+  hilight .hilight.fetchmail 1   "ssl" .scheme.keyword
+  hilight .hilight.fetchmail 1   "sslcert" .scheme.keyword
+  hilight .hilight.fetchmail 1   "sslcertck" .scheme.keyword
+  hilight .hilight.fetchmail 1   "sslcertfile" .scheme.keyword
+  hilight .hilight.fetchmail 1   "sslcertpath" .scheme.keyword
+  hilight .hilight.fetchmail 1   "sslfingerprint" .scheme.keyword
+  hilight .hilight.fetchmail 1   "sslkey" .scheme.keyword
+  hilight .hilight.fetchmail 1   "sslproto" .scheme.keyword
+  hilight .hilight.fetchmail 1   "striper" .scheme.keyword
+  hilight .hilight.fetchmail 1   "syslog" .scheme.keyword
+  hilight .hilight.fetchmail 1   "timeout" .scheme.keyword
+  hilight .hilight.fetchmail 1   "to" .scheme.keyword
+  hilight .hilight.fetchmail 1   "tracepolls" .scheme.keyword
+  hilight .hilight.fetchmail 1   "uidl" .scheme.keyword
+  hilight .hilight.fetchmail 1   "user" .scheme.keyword
+  hilight .hilight.fetchmail 1   "username" .scheme.keyword
+  hilight .hilight.fetchmail 1   "via" .scheme.keyword
+  hilight .hilight.fetchmail 1   "warnings" .scheme.keyword
+  ; Protocols
+  hilight .hilight.fetchmail 1   "auto" .scheme.prepro
+  hilight .hilight.fetchmail 1   "pop2" .scheme.prepro
+  hilight .hilight.fetchmail 1   "pop3" .scheme.prepro
+  hilight .hilight.fetchmail 1   "sdps" .scheme.prepro
+  hilight .hilight.fetchmail 1   "imap" .scheme.prepro
+  hilight .hilight.fetchmail 1   "apop" .scheme.prepro
+  hilight .hilight.fetchmail 1   "kpop" .scheme.prepro
+  ; Authentication types
+  hilight .hilight.fetchmail 1   "kerberos" .scheme.prepro
+  hilight .hilight.fetchmail 1   "kerberos_v4" .scheme.prepro
+  hilight .hilight.fetchmail 1   "kerberos_v5" .scheme.prepro
+  hilight .hilight.fetchmail 1   "gssapi" .scheme.prepro
+  hilight .hilight.fetchmail 1   "cram-md5" .scheme.prepro
+  hilight .hilight.fetchmail 1   "otp" .scheme.prepro
+  hilight .hilight.fetchmail 1   "msn" .scheme.prepro
+  hilight .hilight.fetchmail 1   "ntlm" .scheme.prepro
+  hilight .hilight.fetchmail 1   "implicit" .scheme.prepro
+  hilight .hilight.fetchmail 1   "external" .scheme.prepro
+  ; Number n
+  hilight .hilight.fetchmail 1   "\\d+\\s" .scheme.variable
+  ; Variables i.e $user
+  hilight .hilight.fetchmail 1   "%\\a" .scheme.variable
+  hilight .hilight.fetchmail 1   "\\$\\m*" .scheme.variable
+  ; Operators = 
+  hilight .hilight.fetchmail 1   "=" .scheme.operator
+!endif
+
+buffer-init-fhook "fetchmail"

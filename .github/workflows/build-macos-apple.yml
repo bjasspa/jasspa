@@ -64,21 +64,19 @@ jobs:
         run: |
           export MEVER=`./microemacs/bin/macos26-apple64/mec -p @microemacs/dev/ver.emf`
           cd ./microemacs/dev/mesingle
-          rm -rf bin
-          mkdir -p bin/macos26-apple64
-          ../../bin/macos26-apple64/mec -p "@./mesgen" -f -p ../../bin/macos26-apple64/mec -t ../../bin/macos26-apple64/tfs -o bin/macos26-apple64/mesc
+          rm -f mesc
+          ../../bin/macos26-apple64/mec -p "@./mesgen" -f -p ../../bin/macos26-apple64/mec -t ../../bin/macos26-apple64/tfs -o mesc
           cp ../../LICENSE ./
           cp ../../readme.txt ./
-          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_abin_macos_apple_mesc bin LICENSE readme.txt
+          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_AppImage_macos_apple_mesc mesc LICENSE readme.txt
 
       - name: Create macos-apple mesw
         run: |
           export MEVER=`./microemacs/bin/macos26-apple64/mec -p @microemacs/dev/ver.emf`
           cd ./microemacs/dev/mesingle
-          rm -rf bin
-          mkdir -p bin/macos26-apple64
-          ../../bin/macos26-apple64/mec -p "@./mesgen" -f -p ../../bin/macos26-apple64/mew -t ../../bin/macos26-apple64/tfs -o bin/macos26-apple64/mesw
-          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_abin_macos_apple_mesw bin LICENSE readme.txt
+          rm -f mesw
+          ../../bin/macos26-apple64/mec -p "@./mesgen" -f -p ../../bin/macos26-apple64/mew -t ../../bin/macos26-apple64/tfs -o mesw
+          zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_AppImage_macos_apple_mesw mesw LICENSE readme.txt
 
       - name: Compile macos-apple MicroEmacs.app
         run: |
