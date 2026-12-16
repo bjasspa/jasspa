@@ -42,10 +42,11 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkcpp.emf	hkcs.emf	hkcss.emf	hkcygwin.emf	\
 	hkc3.emf	hkd.emf		hkdart.emf	\
 	hkdiff.emf	hkdirlst.emf	hkdirtre.emf	\
-	hkdoc.emf	hkdot.emf	\
+	hkdoc.emf	hkdot.emf	hkdovecot.emf	\
 	hkehf.emf	hkemf.emf	hkerf.emf	hkerlang.emf	\
 	hkeuphor.emf	\
-	hkf.emf		hkfvwm.emf	hkgo.emf	hkgroovy.emf	\
+	hkf.emf		hkfetchmail.emf	hkfvwm.emf	\
+	hkgo.emf	hkgroovy.emf	\
 	hkfusion.emf	hkhaxe.emf	hkhask.emf	hkhtml.emf	\
 	hkidl.emf	hkimake.emf	hkinfo.emf	hkini.emf	\
 	hkipipe.emf	hkiss.emf	\
@@ -57,8 +58,8 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkmereg.emf	hkmeta.emf	hkmhg.emf	hkmod2.emf	\
 	hknim.emf	hknroff.emf	hkoctave.emf	\
 	hkpascal.emf	hkperl.emf	hkpf.emf 	hkphp.emf	\
-	hkphps.emf	hkplsql.emf	hkps1.emf	hkpseudo.emf	\
-	hkpsf.emf	hkpuml.emf	hkpython.emf	\
+	hkphps.emf	hkplsql.emf	hkpostfix.emf	hkps1.emf	\
+	hkpseudo.emf	hkpsf.emf	hkpuml.emf	hkpython.emf	\
 	hkr.emf		hkrbin.emf	hkrd.emf	\
 	hkruby.emf	hkrul.emf	hkrust.emf	hkscala.emf	\
 	hksamba.emf	hkscheme.emf	hksgml.emf	hksh.emf	\
