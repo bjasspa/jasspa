@@ -126,7 +126,7 @@ define-macro fhook-ehf
       !done
     !endif
     beginning-of-buffer
-    !force replace-string "\\(\CC\\([B-z]\\)[^\CC\n]*\\)\n\\( *\\)" "\\1\CCA\n\\3\CC\\2"
+    !force replace-string "\\(\CC\\([B-Z]\\)[^\CC\n]*\\)\n\\( *\\)" "\\1\CCA\n\\3\CC\\2"
     beginning-of-buffer
     !force replace-string "\\(\CEm[^\CE\n]*\\)\n\\( +\\)" "\\1\CEn\n\\2\CEn"
     beginning-of-buffer
