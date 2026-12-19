@@ -186,7 +186,8 @@ define-macro man
     set-variable #l0 &lef #l0 &sub #l2 1
     !iif &seq $platform "sunos"  set-variable #l1 &cat "-s " #l1
   !endif
-  !iif &sub $MANWIDTH &set #l3 &con &les 140 &set #l3 &con &gre 70 $window-width 70 $window-width 140 #l3  set-variable $MANWIDTH #l3
+  set-variable #l4 &sub $window-width 1
+  !iif &sub $MANWIDTH &set #l3 &con &les 140 &set #l3 &con &gre 70 #l4 70 #l4 140 #l3  set-variable $MANWIDTH #l3
   0 pipe-shell-command &spr "%s %s %s" %man-com #l1 #l0 &cat "*Man on " #l9
   -1 buffer-mode "view"
   set-mark
