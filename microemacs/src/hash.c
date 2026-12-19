@@ -1,7 +1,7 @@
 /* -*- c -*-
  *
  * JASSPA MicroEmacs - www.jasspa.com
- * spell.c - Spell checking routines.
+ * hash.c - Hash generation routines.
  *
  * Copyright (C) 2023-2024 JASSPA (www.jasspa.com)
  *
