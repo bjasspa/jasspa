@@ -802,7 +802,8 @@ loaded; it gives only those not set their defaults.
 .Ht list-variables 2 .
 They are:
 .IP \fB.ai-chat.base-url\fR
-The API address, \fChttps://api.openai.com/v1\fR by default.
+The API address, \fChttps://api.openai.com/v1\fR by default. A \fC/\fR at its end
+is ignored.
 .IP \fB.ai-chat.api\fR
 \fCchat\fR (the default) for the chat completions API, or \fCresponses\fR for
 OpenAI's responses API, which is asked not to store the reply. With either the

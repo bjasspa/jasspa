@@ -92,6 +92,15 @@
   set-variable #p9 &con &and $result &not &seq $OPENAI_API_KEY "ERROR" $OPENAI_API_KEY ""
 !emacro
 
+; set #p9 to the API address .ai-chat.base-url without the spaces round it or the slashes it ends
+; with, as each request adds a path starting with one
+0 define-macro ai-base-url
+  set-variable #p9 &trb .ai-chat.base-url
+  !while &seq &rig #p9 &sub &len #p9 1 "/"
+    set-variable #p9 &lef #p9 &sub &len #p9 1
+  !done
+!emacro
+
 ; $result is 1 when URL @1 is on OpenAI's own server, api.openai.com or a name under it. The host
 ; is compared, so a name such as api.openai.com.example or a path holding it does not count
 0 define-macro ai-openai-url
@@ -4577,7 +4586,8 @@ define-macro ai-chat
   ; the request keeps its own server and profile, the settings in use may change for another chat
   ; before it is done
   set-variable .ai-send.req-path &con .ai-send.req-resp "/responses" "/chat/completions"
-  set-variable .ai-send.req-url &cat .ai-chat.base-url .ai-send.req-path
+  ai-base-url
+  set-variable .ai-send.req-url &cat #l9 .ai-send.req-path
   set-variable .ai-send.req-timeout .ai-chat.timeout
   ; the role line keeps the model, effort and profile, which ai-chat-open takes back
   set-variable .ai-send.reply-info &cat .ai-send.model &con &len .ai-send.effort &spr ", %s effort" .ai-send.effort ""
@@ -4747,7 +4757,8 @@ define-macro ai-preview
   set-variable #l7 &con &len .ai-chat.model .ai-chat.model "not set"
   !iif &len .ai-chat.effort  set-variable #l7 &spr "%s, %s effort" #l7 .ai-chat.effort
   insert-string &spr "Model %s, profile %s\n" #l7 .ai-set-profile.current
-  insert-string &spr "To %s%s\n" .ai-chat.base-url &con #l6 "/responses" "/chat/completions"
+  ai-base-url
+  insert-string &spr "To %s%s\n" #l9 &con #l6 "/responses" "/chat/completions"
   insert-string &spr "About %s tokens, %d characters%s\n" #l5 #l4 &con #l2 &spr ", %d attachment%s" #l2 &con &equ #l2 1 "" "s" ""
   !iif .ai-chat.tools  insert-string &spr "The tools read_file, search_files and list_files, up to %d rounds\n" .ai-chat.tool-rounds
   !iif &len &trb .ai-chat.extra-json  insert-string &spr "Extra JSON %s\n" &trb .ai-chat.extra-json
@@ -9048,7 +9059,9 @@ define-macro ai-cancel
   set-variable #p9 0
   !force set-variable #l8 @1
   !iif &not $status  set-variable #l8 0
-  !if &and &not #l8 &and &seq .ai-set-model.models-url .ai-chat.base-url &exi ":*ai-models*:"
+  ai-base-url
+  set-variable #l6 #l9
+  !if &and &not #l8 &and &seq .ai-set-model.models-url #l6 &exi ":*ai-models*:"
     find-buffer "*ai-models*"
     end-of-buffer
     set-variable #p9 &sub $window-line 1
@@ -9063,13 +9076,13 @@ define-macro ai-cancel
   ; #l1 to #l4 keep the user's HTTP variables
   ai-http-vars-set #l7 ""
   set-variable $result "none"
-  !force insert-file &cat .ai-chat.base-url "/models"
+  !force insert-file &cat #l6 "/models"
   set-variable #l7 $result
   ai-http-vars-restore
   ; why there is no list, which ai-set-model shows
   !if &seq #l7 "none"
   !elif &les #l7 0
-    ai-http-why #l7 .ai-chat.base-url
+    ai-http-why #l7 #l6
     set-variable .ai-set-model.list-error #l9
   !elif &not &equ #l7 200
     beginning-of-buffer
@@ -9115,7 +9128,7 @@ define-macro ai-cancel
     !iif &seq @wc "\n"  forward-delete-char
   !endif
   find-buffer #l0
-  !iif #p9  set-variable .ai-set-model.models-url .ai-chat.base-url
+  !iif #p9  set-variable .ai-set-model.models-url #l6
 !emacro
 
 ; choose the model, from the server's list when it gives one. An argument fetches the list again
