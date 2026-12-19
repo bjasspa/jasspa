@@ -12,7 +12,7 @@
 .\" Created By: Jon Green
 .\" Created   : Mon May 24 17:48:03 1999
 .\"
-.Id $Id: me.nrs,v 2.58 2026/12/18 13:03:10 jon Exp $
+.Id $Id: me.nrs,v 2.58 2026/12/19 17:55:34 jon Exp $
 .Im MicroEmacs
 .so me.tni
 .\" me is a link burnt into executable (bind.c)
@@ -2033,16 +2033,14 @@ with support for compound words.
 .BU
 Improved 
 .Hl Markdown markdown 9
-.BR md-view (3) 
-and 
-.BR md-process (3), 
+.Ht md-view 3 
 including the rendering of tables.
 .BU
 Fixed issues with auto indentation in the shell major mode
 .Ht sh 9 .
 .BU
 Fixed issues with 
-.B delete-file 2 ,
+.Ht delete-file 3 ,
 file deletion in directory listings and symbolic links.
 .BU
 Improved Windows rendering performance and faster loading of mostly
@@ -2052,10 +2050,12 @@ macOS improvements: native OS menus, a prompt about modified buffers on quit,
 logout or shutdown, fixes for high CPU use, and SSL fixes including use of the
 system root certificate store.
 .BU
-Support for \fIAppImage\fC builds for Linux (\fCx86_64\fR and \fCaarch64\fR),
+Support for \fIAppImage\fR builds for Linux (\fCx86_64\fR and \fCaarch64\fR),
 plus build fixes for musl/Alpine, OpenSSL 4, \s-1MSYS2\s0 and Cygwin.
 .BU
 Updated the \s-1PDF\s0 manual and made many documentation fixes.
+.BU
+Resolved issues with prev/next linking in help pages.
 .BE
 .\"
 .B "Release - 1st November 2026"

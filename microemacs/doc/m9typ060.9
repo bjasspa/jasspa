@@ -7,17 +7,17 @@
 .\"  Created By    : Detlef Groth
 .\"  Created       : Tue Jul 29 21:00:00 2025
 .\"
-.Id $Id: m9typ060.9,v 1.2 2026/08/26 08:46:21 jon Exp $
+.Id $Id: m9typ060.9,v 1.2 2026/12/19 16:37:39 jon Exp $
 .Im MicroEmacs filetype
 .so me.tni
 .TH markdown 9
-.XI markdown - "Markdown Markup File"
-.XI rmarkdown - "R-Markdown Markup File"
-.XI quarkdown - "Quarkdown Markup File"
-.XI md - "Markdown Markup File"
-.XI qd - "Quarkdown Markup File"
-.XI rmd - "R-Markdown Markup File"
-.XI mdview 3 - "Browser for Markdown Files"
+.XI markdown - "Markdown Markup file"
+.XI rmarkdown - "R-Markdown Markup file"
+.XI quarkdown - "Quarkdown Markup file"
+.XI md - "Markdown Markup file"
+.XI qd - "Quarkdown Markup file"
+.XI rmd - "R-Markdown Markup file"
+.XI md-view 3 "Browser for Markdown files"
 .SH SYNOPSIS
 md \- Markdown Markup File.
 .SH FILES
@@ -46,15 +46,16 @@ md \- Markdown Markup File.
 .ad
 .SH DESCRIPTION
 The \fBMarkdown\fR file hook provides a editing  environment for Markdown
-files. The file hook  provides  highlighting,  folding  of  section,  document
+files. The file hook  provides  highlighting,  folding  of a section,  document
 outline using  item-list and  abbreviations.  Fenced code blocks within triple
-backticks can be highlighted  using the declared code block language.  Further
-the \fBmdview\fR  macros allows to browse a set of related Markdown files in an
-interactive way.
+backticks can be highlighted  using the declared code block language. 
+.PP
+The \fBmd-view\fR macro allows the user to browse a set of related Markdown
+files in an interactive way.
 .PP
 File  recognition  is performed  using the standard file  extension  \fB.md\fR,
 \fB.tmd\fR,  \fB.rmd\fR or \fB.qd\fR. The \fB.qd\fR file extension is reserved
-for Quarkdown  files which  provided a few more  highlightings  for quaurkdown
+for Quarkdown  files which  provides a few more  highlights  for quaurkdown
 commands at the beginning of a line starting with a dot. 
 .IP "\fBAbbreviations\fR"
 The  installation  comes with a default  abbreviation  file for Markdown code  editing
@@ -93,10 +94,10 @@ The short cut keys used within the buffer are:
 .br
 \fB\*e f6\fR \- close list items
 .IP "\fBCode Chunk Highlighting\fR"
-Inside  code  chunks  as  well  syntax  hilghlighting  for  a few  programming
-languages  like Tcl (tcl), R (r), GraphViz Dot (dot), Python (py), SQL (sql),  MicroEmacs  macro code (emf)or
-Javascript (js) is available. Here an example which should be highlighted within a
-Markdown file using the R file hook:
+Inside code chunks as well syntax high-lighting for a few programming
+languages like Tcl (tcl), R (r), GraphViz Dot (dot), Python (py), SQL (sql),
+MicroEmacs macro code (emf) or Javascript (js) is available. Here an example
+which should be highlighted within a Markdown file using the R file hook:
 .RS
 .CS
 ```{r}
@@ -107,14 +108,13 @@ test = function () {
 ```
 .CE 0
 .RE
-.IP "\fBmdview macro\fR"
-\fBmdview\fR  provides a mechanism to display a set of related  Markdown files
-in a folder in an interactive  way within \*(mS. On invoking  \fBmdview\fR  if
-the user is not currently editing a Markdown file the user is prompted for the
-name of a Makrdown file to display:
-.IP
-\fCOpen file:\fR
-.IP
+.IP "\fBmd-view\fR"
+The \fBmd-view\fR command provides a mechanism to display a set of related
+Markdown files in a folder in an interactive way within \*(mS. On invoking
+\fBmd-view\fR if the user is not currently editing a Markdown file the user is
+prompted for the name of a Markdown file to display:
+.RS
+.IP "\fCOpen file:\fR"
 The command the loads the Markdown file and calls the  
 .Ht mdview 3f
 macro, entering browse mode for the file.
@@ -124,6 +124,7 @@ either moving the cursor to the link and pressing return or double clicking on
 it with the left mouse button. \*(mS will then attempt to load and display the
 selected  Markdown  file. If the file does not yet exists the user is asked to
 create a new file.
+.RE
 .SH "SEE ALSO"
 .na
 .Ht abbrev-list 3 ,
