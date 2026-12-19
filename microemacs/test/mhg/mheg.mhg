@@ -1,45 +1,5 @@
-// -!- mhg -!- //////////////////////////////////////////////////////////////
-//
-//  			Copyright 1999 Division Ltd.
-//			      All Rights Reserved
-//
-//
-//  System        : 
-//  Module        : 
-//  Object Name   : $RCSfile: mheg.mhg,v $
-//  Revision      : $Revision: 1.1 $
-//  Date          : $Date: 2005-12-15 22:36:40 $
-//  Author        : $Author: bill $
-//  Created By    : Steven Phillips
-//  Created       : Wed Mar 24 07:10:59 1999
-//  Last Modified : <240399.0714>
-//
-//  Description	
-//
-//  Notes
-//
-//  History
-//	
-//  $Log: not supported by cvs2svn $
-//  Revision 1.1  2005/02/18 22:57:20  jon
-//  Imported Steves test directory and added some more.
-//
-//  Revision 1.1.1.1  2000/07/14 22:05:25  Phillips
-//  Import
-//
-//
-/////////////////////////////////////////////////////////////////////////////
-//
-//  Copyright (c) 1999 Division Ltd.
-// 
-//  All Rights Reserved.
-// 
-// This  document  may  not, in  whole  or in  part, be  copied,  photocopied,
-// reproduced,  translated,  or  reduced to any  electronic  medium or machine
-// readable form without prior written consent from Division Ltd.
-//
-//////////////////////////////////////////////////////////////////////////////
-
+// -!- mhg -!- 
+// MHEG
 {:Scene
 	( 'DSM://performance/350702.misc/scene1.mhg' 0 )
 	:Items (
