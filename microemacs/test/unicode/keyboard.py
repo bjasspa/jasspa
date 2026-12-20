@@ -23,6 +23,7 @@ from screen import Mec, mecEnv  # noqa: E402
 
 TDIR = os.path.dirname(os.path.abspath(__file__))
 RUSSIAN = dict(zip('abcdefghijklmnopqrstuvwxyz', 'фисвуапршолдьтщзйкыегмцчня'))
+UKRAINIAN = dict(RUSSIAN, s='і')
 GREEK = dict(zip('abcdefghijklmnoprstuvwxyz', 'αβψδεφγηιξκλμνοπρστθωςχυζ'))
 
 passed = failed = 0
@@ -59,9 +60,11 @@ def headless(mec, macros, unicode):
     mac = ['define-macro start-up']
     if not unicode:
         mac += ['  execute-file "codepage"', '  code-page-define "cp1251"', '  set-char-mask "C" "cp1251"']
-    for kb in ('Russian', 'Greek'):
-        mac += ['  set-registry "/history/keyboard" "%s"' % kb, '  execute-file "keyboard"',
-                '  0 set-char-mask "k"', '  -2 ml-write &cat "R:%s=" $result' % kb]
+    # the registry has the XKB layout id, an old saved name (Russian) is changed to it
+    for kb, val in (('Russian', 'Russian'), ('Greek', 'gr'), ('Ukrainian', 'ua')):
+        mac += ['  set-registry "/history/keyboard" "%s"' % val, '  execute-file "keyboard"',
+                '  0 set-char-mask "k"', '  -2 ml-write &cat "R:%s=" $result' % kb,
+                '  -2 ml-write &cat "R:%sreg=" &reg "/history/keyboard" ""' % kb]
     # bad maps are rejected and leave no map, "" removes it
     for tag, bad in (('len', '044'), ('hex', '04x4a'), ('ascii', '0061b'), ('ctrl', '0444\\x01')):
         mac += ['  !force set-char-mask "k" "%s"' % bad, '  -2 ml-write &cat "R:bad%s=" $status' % tag]
@@ -83,9 +86,12 @@ def headless(mec, macros, unicode):
     got = dict(ll[ll.index('R:') + 2:].split('=', 1) for ll in log.split('\n') if 'R:' in ll and '=' in ll)
     shutil.rmtree(wdir, ignore_errors=True)
     check('russian map', parseMap(got.get('Russian')) == mapOf(RUSSIAN), repr(got.get('Russian')))
+    check('ukrainian map', parseMap(got.get('Ukrainian')) == mapOf(UKRAINIAN), repr(got.get('Ukrainian')))
     # an 8-bit build's code page (cp1251) has no Greek, so its map is empty
     want = mapOf(GREEK) if unicode else {}
     check('greek map', parseMap(got.get('Greek')) == want, repr(got.get('Greek')))
+    check('keyboard name saved as id', (got.get('Russianreg'), got.get('Greekreg')) == ('ru', 'gr'),
+          repr((got.get('Russianreg'), got.get('Greekreg'))))
     for tag in ('len', 'hex', 'ascii', 'ctrl'):
         check('bad map %s' % tag, got.get('bad' + tag) == '0', repr(got.get('bad' + tag)))
     check('map removed', got.get('cleared') == '[]', repr(got.get('cleared')))

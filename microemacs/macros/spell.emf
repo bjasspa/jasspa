@@ -598,9 +598,9 @@ set-variable .spell.check-wordo ""
 !emacro
 
 0 define-macro spell-set-language
-  set-variable #l0 &reg "/history/language" "Default"
+  set-variable #l0 &reg "/history/language" ""
   !if @#
-    set-variable #l1 $result
+    set-variable #l1 &lget .spell.lang-id &lfin .spell.lang-name $result
     set-registry "/history/language" #l1
     execute-file "language"
     !force spell-rules-init
@@ -614,6 +614,7 @@ set-variable .spell.check-wordo ""
     !endif
     add-spell-rule "#" &mul .spell.gscore 30
   !endif
+  set-variable #l0 &con &set #l2 &lfin .spell.lang-id #l0 &lget .spell.lang-name #l2 "Default"
   osd .osd.spell-chkl 65 "xMdmsfHt" .scheme.osd-entry &spr "%s%n" #l0 &sub 14 &len #l0 " " .osd.spell-chkg
   !if @#
     1 spell .spell.check-word

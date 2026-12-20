@@ -47,6 +47,16 @@ LANGS = [
       ('glasskål', 1), ('miljö-', 1), ('EU-rätten', 1), ('afghanstan', 0), ('antigen', 0), ('antigenet', 1),
       ('jarnvag', 0)],
      ('råaaruexporterande', 'råvaruexporterande')),
+    # Brazilian spellings, the pt_PT one is wrong
+    ('ptbr', 'latin_1', 'cp1252',
+     [('econômico', 1), ('ônibus', 1), ('tênis', 1), ('Ação', 1), ('guarda-chuva', 1), ('económico', 0)],
+     ('econômco', 'econômico')),
+    # Latin script words (and digits) are not checked but a mixed script one is (a Latin o), the
+    # stress mark is ignored, an apostrophe in any of its forms
+    ('ukua', 'koi8_u', 'cp1251',
+     [('слово', 1), ("м'ясо", 1), ('м’ясо', 1), ('інший', 1), ('Київ', 1), ('GitHub', 1), ('MP3', 1),
+      ('за́мок', 1), ('слoво', 0), ('мясо', 0)],
+     ('інщий', 'інший')),
     ('ruru', 'koi8_r', 'cp1251',
      [('мир', 1), ('слово', 1), ('Москва', 1), ('МОСКВА', 1), ('слова', 1), ('славo', 0)],
      ('слвоо', 'слово')),

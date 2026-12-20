@@ -1,7 +1,7 @@
 _______________________________________________________________________________
 
-   DICTIONNAIRES ORTHOGRAPHIQUES FRANÇAIS
-   version 7.0
+   DICTIONNAIRESÂ ORTHOGRAPHIQUESÂ FRANÃ‡AIS
+   version 7.7
 
    Olivier R.
    https://grammalecte.net/
@@ -10,58 +10,58 @@ _______________________________________________________________________________
      MPL : Mozilla Public License
      version 2.0  --  http://www.mozilla.org/MPL/2.0/
 
-   Ce dictionnaire ne peut fonctionner qu’avec un logiciel utilisant le
+   Ce dictionnaire ne peut fonctionner quâ€™avec un logiciel utilisant le
    correcteur Hunspell : OpenOffice.org 3.2+, Firefox 4+, Thunderbird 5+
 
    Principaux contributeurs :
    - Jean-Luc T. ;
    - Sylvain P. ;
    - Laurent Dubois ;
-   - Dominique Pellé ;
+   - Dominique PellÃ© ;
    - Pierre Poisson ;
    - Pierre-Yves ;
    - Pierre Choffardet ;
    - Leywen ;
-   - Romain Muller et Serge Bibauw, de l’association RENOUVO, grâce à qui
-     la nouvelle orthographe et ses anciennes variantes ont pu être établies ;
-   - Chantal Contant, pour ses recherches sur la réforme de 1990 ;
-   - Benoît Sagot, qui nous a autorisé à comparer notre lexique avec Lefff,
-     ce qui a mis en évidence des dizaines d’erreurs d’étiquetage grammatical ;
+   - Romain Muller et Serge Bibauw, de lâ€™association RENOUVO, grÃ¢ce Ã  qui
+     la nouvelle orthographe et ses anciennes variantes ont pu Ãªtre Ã©tablies ;
+   - Chantal Contant, pour ses recherches sur la rÃ©forme de 1990 ;
+   - BenoÃ®t Sagot, qui nous a autorisÃ© Ã  comparer notre lexique avec Lefff,
+     ce qui a mis en Ã©vidence des dizaines dâ€™erreurs dâ€™Ã©tiquetage grammatical ;
    - Philipp Burgess, pour la normalisation Unicode avec Hunspell.
 
-   Merci aussi à tous ceux qui ont apporté leur pierre à l’édifice.
+   Merci aussi Ã  tous ceux qui ont apportÃ© leur pierre Ã  lâ€™Ã©difice.
    https://grammalecte.net/members.php?prj=fr
 
-   Pour participer à l’amélioration du dictionnaire, allez sur :
+   Pour participer Ã  lâ€™amÃ©lioration du dictionnaire, allez sur :
    https://grammalecte.net/home.php?prj=fr
 
 _______________________________________________________________________________
 
-   À propos des différents dictionnaires français
+   Ã€ propos des diffÃ©rents dictionnaires franÃ§ais
 _______________________________________________________________________________
 
-   En 1990, le Conseil supérieur à la langue française et l’Académie française
-   ont proposé une réforme de l’orthographe qui concerne plusieurs milliers de
-   mots. L’emploi des nouvelles graphies n’est pas obligatoire. Les anciennes
-   comme les nouvelles sont considérées comme correctes.
+   En 1990, le Conseil supÃ©rieur Ã  la langue franÃ§aise et lâ€™AcadÃ©mie franÃ§aise
+   ont proposÃ© une rÃ©forme de lâ€™orthographe qui concerne plusieurs milliers de
+   mots. Lâ€™emploi des nouvelles graphies nâ€™est pas obligatoire. Les anciennes
+   comme les nouvelles sont considÃ©rÃ©es comme correctes.
 
-   Pour en savoir plus sur la réforme de 1990 :
+   Pour en savoir plus sur la rÃ©forme de 1990 :
    http://www.renouvo.org/regles.php
    http://www.orthographe-recommandee.info/
 
-   Malgré les rectifications modestes apportées par cette réforme, la nouvelle
-   orthographe suscite beaucoup de polémiques. Afin de satisfaire les exigences
-   de chacun, quatre dictionnaires existent, respectant différemment cette
-   réforme.
+   MalgrÃ© les rectifications modestes apportÃ©es par cette rÃ©forme, la nouvelle
+   orthographe suscite beaucoup de polÃ©miques. Afin de satisfaire les exigences
+   de chacun, quatre dictionnaires existent, respectant diffÃ©remment cette
+   rÃ©forme.
 
-    Dictionnaire “Classique”  [recommandé]
-        Ce dictionnaire propose l’orthographe usuelle du français, avec en sus
-        quelques graphies nouvelles rectifiant les incohérences passées.
+    Dictionnaire â€œClassiqueâ€  [recommandÃ©]
+        Ce dictionnaire propose lâ€™orthographe usuelle du franÃ§ais, avec en sus
+        quelques graphies nouvelles rectifiant les incohÃ©rences passÃ©es.
 
-    Dictionnaire “Réforme 1990”
-        Ce dictionnaire ne connaît que les graphies nouvelles des mots concernés
-        par la réforme de 1990.
+    Dictionnaire â€œRÃ©forme 1990â€
+        Ce dictionnaire ne connaÃ®t que les graphies nouvelles des mots concernÃ©s
+        par la rÃ©forme de 1990.
 
-    Dictionnaire “Toutes variantes”
+    Dictionnaire â€œToutes variantesâ€
         Ce dictionnaire contient les nouvelles et les anciennes graphies des
-        mots concernés par la réforme de 1990.
+        mots concernÃ©s par la rÃ©forme de 1990.

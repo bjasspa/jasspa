@@ -190,6 +190,11 @@ define-macro ispell-convert
     set-variable .mc "test"
     set-variable #l9 &slo &rep &rep &mid #l0 &len #l8 -4 "-" "" "_" ""
   !else
+    ; the language can be given as its name or id, the registry has the id
+    !if &not &lfin .spell.lang-id .sl
+      !iif &not &set #l2 &lfin .spell.lang-name .sl  -8 ml-write &spr "[Error: Unknown language - %s]" .sl
+      set-variable .sl &lget .spell.lang-id #l2
+    !endif
     !if &not &seq .ul .sl
       set-registry "/history/language" .sl
       execute-file "language"
@@ -411,8 +416,15 @@ define-macro ispell-convert
         set-variable #g1 #l5
         -8 ml-write &spr "[Error: Unexpected %sFX line]" #l1
       !else
+        ; hunspell drops a condition the strip already ends (SFX) or starts (PFX) with, the rule
+        ; then tests the whole strip, e.g. SFX aF cerner cernant er tests for cerner
+        set-variable #l0 &con &seq @s1 "0" "" @s1
+        set-variable #l7 &con &seq @s5 "." "" @s5
+        !if &gre &len #l0 &len &xrep #l7 "\\[[^]]*\\]" "."
+          set-variable #l7 &con &seq #l1 "S" &cat &lef #l0 &sub &len #l0 &len &xrep #l7 "\\[[^]]*\\]" "." #l7 &cat #l7 &rig #l0 &len &xrep #l7 "\\[[^]]*\\]" "."
+        !endif
         find-buffer "*isp-tmp"
-        insert-string &spr "%s add-spell-rule \"%s%s\" \"%s\" \"%s\" \"%s\" \"%s\"\n" #l4 &con &sin #l2 "\\\"" "\\" "" #l2 &con &seq @s5 "." "" @s5 &con &seq @s1 "0" "" @s1 &con &seq @s2 "0" "" @s2 &rig @s3 1
+        insert-string &spr "%s add-spell-rule \"%s%s\" \"%s\" \"%s\" \"%s\" \"%s\"\n" #l4 &con &sin #l2 "\\\"" "\\" "" #l2 #l7 #l0 &con &seq @s2 "0" "" @s2 &rig @s3 1
         find-buffer "*isp-aff"
       !endif
     !done

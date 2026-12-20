@@ -1,5 +1,5 @@
 ; Spell rules for MicroEmacs Portugues
-; Base on pt_PT for Hunspell (2024-03-03), see included readme and license files for more information
+; Base on pt_PT for Hunspell (2025-10-23), see included readme and license files for more information
 
 ; Rules used - list used by spell-edit-word
 set-variable .spell.rules "ABCDEFGHIJKLMNOPRSTVWXYZabcdefghijklmnopqrstuvwxyz"

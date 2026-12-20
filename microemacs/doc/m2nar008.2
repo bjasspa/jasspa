@@ -349,7 +349,9 @@ the
 .Ht add-spell-rule 2
 command to define the rules. The rule file should be named "\fClsr\fR\fI<lang-id>\fR\fC.emf\fR" where
 "\fI<lang-id>\fR" is the spelling language id, determined by the \fB.spell.language\fR variable set in the
-\fClanguage.emf\fR macro file.
+\fClanguage.emf\fR macro file. A new language is added to the \fB.spell.lang-id\fR, \fB.spell.lang-name\fR,
+\fB.spell.lang-type\fR and \fB.spell.lang-dict\fR lists in \fClanguage.emf\fR. The language chosen is saved as its
+id, so the name shown to the user can be changed.
 .PP
 The \fCspellutl.emf\fR macro file contains the command  \fBispell-convert\fR which will attempt to convert the aff and
 dic files and macros \fBspell-check-list\fR,  \fBspell-check-guess\fR and \fBispell-test\fR to aid conversion accuracy

@@ -176,7 +176,7 @@ def main():
             os.path.join(hdir, 'lsrruru.emf')) else b''
         check('ispell-convert %s rules in cp1251' % enc,
               '2 add-spell-rule "A" "о" "о" "а" ""'.encode('cp1251') in lsr, repr(lsr[-120:]))
-        run('set-registry "/history/language" "Russian"')
+        run('set-registry "/history/language" "ruru"')
         run('execute-file "language"')
         run('!force spell-rules-init', 5)
         for word, ok in (('слово', 1), ('слова', 1), ('миры', 1), ('немир', 1), ('дом', 1), ('дома', 0)):
@@ -196,7 +196,7 @@ def main():
     mm = Mec(mec, [], env=mecEnv(home, macros + ':' + hdir))
     mm.keys(b'\x07', 2.0)
     run('execute-file "spellutl"', 3)
-    line = run('1 ispell-convert "Deutsch" "%s"' % os.path.join(hdir, 'de.aff'), 15)
+    line = run('1 ispell-convert "dede" "%s"' % os.path.join(hdir, 'de.aff'), 15)
     while 'Save dictionary' in line:
         mm.keys(b'y', 3.0)
         line = ''.join(cc or '' for cc in mm.screen.cells[-1]).rstrip()
@@ -207,13 +207,20 @@ def main():
                  'add-spell-rule "+" "permit" "c"', 'add-spell-rule "+" "needaffix" "h"', 'add-spell-rule "+" "min" "2"',
                  '2 add-spell-rule "j" "" "" "" "xoc"'):
         check('ispell-convert compound rules %s' % want, want in lsr, repr(lsr[-300:]))
+    # the registry has the language id, an old saved name is changed to it
     run('set-registry "/history/language" "Deutsch"')
     run('execute-file "language"')
+    check('language name saved as id', get('&reg "/history/language" ""') == 'dede', repr(get('&reg "/history/language" ""')))
     run('!force spell-rules-init', 5)
     for word, want in (('Haustür', 'O'), ('Haustüren', 'O'), ('Haus', 'O'), ('tür', 'E'), ('wand', 'O'),
                        ('Nordhand', 'E'), ('Nordhanden', 'E'), ('EU', 'E')):
         run('!force 1 spell "%s"' % word)
         check('ispell-convert compound %s' % word, get('$result') == want + word, repr(get('$result')))
+    for old, lid in (('American', 'enus'), ('British', 'engb'), ('Portugues', 'ptpt'), ('Portugues (BR)', 'ptbr')):
+        run('set-registry "/history/language" "%s"' % old)
+        run('execute-file "language"')
+        check('language %s saved as %s' % (old, lid), get('&cat &reg "/history/language" "" &cat "|" .spell.language') == lid + '|' + lid,
+              repr(get('&cat &reg "/history/language" "" &cat "|" .spell.language')))
     mm.close()
     shutil.rmtree(home, ignore_errors=True)
     print('%d passed, %d failed' % (passed, failed))

@@ -38,7 +38,7 @@ set of spelling rules and dictionaries are required, however the current display
 mapping is required to enable \*(mS to convert between the two. By convention \*(mS uses the most appropriate Windows
 code page as its internal code page, e.g. Windows CP-1252 is the internal code page used for American,
 British, Finnish, French, German, Italian, Portuguese, Spanish and Swedish, CP-1250 for Polish, CP-1251 for Russian
-and CP-1253 for Greek. Windows code pages are used
+and Ukrainian, and CP-1253 for Greek. Windows code pages are used
 in preference to \*(iF code pages because they tend to have more characters available so have slightly better
 language coverage.
 .IP
@@ -172,8 +172,8 @@ Many different file types operate better with a different word character set, e.
 .Ht $buffer-mask 5 .
 In a Unicode build only \s-1ASCII\s0 characters can be added, see NOTES below.
 .IP "\fBk\fR"
-Keyboard character map. This flag is used to configure a mapping from a foreign non-latin keyboard (such as Greek or
-Russian) to Latin characters, setting the mapping correctly can greatly improve usability in \*(mS as changing keyboards is
+Keyboard character map. This flag is used to configure a mapping from a foreign non-latin keyboard (such as Greek,
+Russian or Ukrainian) to Latin characters, setting the mapping correctly can greatly improve usability in \*(mS as changing keyboards is
 required less frequently. The mapping is used by character input routines which first check the main key typed (e.g.
 the Cyrillic character) and if not bound or invalid \*(mS uses this keyboard mapping to translate the character into a
 Latin character. This allows the user to execute binding such as "\fCC-x k\fR" or responding to "\fC[y/n]\fR" prompts

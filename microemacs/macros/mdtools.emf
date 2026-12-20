@@ -8,9 +8,6 @@
 ; Synopsis:    Macros useful for Markdown
 ; Authors:     Detlef Groth & Steven Phillips
 ;
-!iif &not &exi fhook-md  execute-file "hkmd"
-!iif &not &exi meth-add-format  execute-file "meth"
-
 0 define-macro md-export-setup
   !if &exi %md-export-com
     !iif &or &sin "pandoc" %md-export-com &sin "lowdown" %md-export-com !return
@@ -727,3 +724,6 @@ set-variable .md-process.cl "AEDFE_F_DF__F___"
     @# md-table-render
   !done
 !emacro
+
+!iif &not &exi fhook-md  execute-file "hkmd"
+!iif &not &exi meth-add-format  execute-file "meth"

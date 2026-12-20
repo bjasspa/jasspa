@@ -77,6 +77,18 @@
  *         <base>S1(bs)S2(S1)S3(S1)
  *         <base>S1(bs)S2(S1)S3(S2)
  *
+ * Other differences from hunspell:
+ *
+ * e. A word in ALL CAPS is not accepted when the dictionary only has a mixed case form, e.g.
+ *    MCDONALD for McDonald, NACL for NaCl, CESSON-SÉVIGNÉ for Cesson-Sévigné and D'ABRAHAM for
+ *    d'Abraham (Francais elided proper nouns are the most common), hunspell accepts them.
+ *
+ * f. Hunspell's BREAK patterns are not supported, a hyphenated word is accepted if every part is a
+ *    word. Hunspell splits only at its patterns (default -, ^- and -$), each at the first or last
+ *    match so a part can be a hyphenated word (afastá-lo-ás); Portugues (BR) only splits at 64
+ *    patterns (^ex-, ^não-, -SP$ etc.), other hyphenated words must be in the dictionary, so ME
+ *    misses errors such as auto-estima (autoestima).
+ *
  */
 
 #define __SPELLC                        /* Define filename */
@@ -159,7 +171,7 @@ static meUByte meRuleRoles[SPELLRULE_COUNT];
 static meUByte guessMinScore[SPELLRULE_COUNT];
 static meUByte guessMinRule[SPELLRULE_COUNT];
 static meRegexClass *meRuleClassLst;
-static meUByte meRuleClassCnt;
+static meUShort meRuleClassCnt;
 static meUByte meRuleMax=1;
 
 /* Restrict base words to a maximum length of 127 chars, and affix flags to 63 (this could be quite
@@ -289,6 +301,10 @@ static meUInt   spellCodePageSum=0xffffffff;
 static meUInt   spellFormApos='\'';
 static meUInt   spellFormHyph='-';
 static meUByte  spellFormNfd=0;
+/* Chars dropped from a checked word, hunspell's IGNORE (the Ukrainian stress mark U+0301 has no
+ * precomposed letters so is otherwise a char the code page lacks), set by add-spell-rule "+" */
+static meUInt   spellIgnoreChr[8];
+static int      spellIgnoreCnt=0;
 
 #define toLatinLower(c)       (spellLowerTbl[(meUByte) (c)])
 #define toggleLatinCase(c)    (spellToggleTbl[(meUByte) (c)])
@@ -427,6 +443,11 @@ spellWordToBytes(meUByte *dd, const meUByte *ss, int max)
         ss += meUtf8Decode(ss,meUTF8_LEN_MAX,&uc);
         if(uc >= 0x80)
         {
+            for(ii=spellIgnoreCnt ; --ii >= 0 ; )
+                if(spellIgnoreChr[ii] == uc)
+                    break;
+            if(ii >= 0)
+                continue;
             if((uc >= 0x300) && meUniPropIsMark(meUniProps(uc)))
                 spellFormNfd = mark = 1;
             else if(spellFormNfd && (uc >= 0xc0) && (meUniNormalize(&uc,1,ns,0) > 1))
@@ -1172,6 +1193,9 @@ spellRuleAdd(int f, int n)
         maxScore = meSCORE_MAX;
         memset(spellCmpFlag,0,sizeof(spellCmpFlag));
         spellCmpMin = spellCMPMIN_DEFAULT;
+#if MEOPT_UNICODE
+        spellIgnoreCnt = 0;
+#endif
         if(meRuleClassCnt)
         {
             free(meRuleClassLst);
@@ -1229,6 +1253,29 @@ spellRuleAdd(int f, int n)
                 if((meGetString((meUByte *)"Compound option",MLNOSPACE,0,buff,meBUF_SIZE_MAX) <= 0) ||
                    (meGetString((meUByte *)"Value",MLNOSPACE,0,vv,meBUF_SIZE_MAX) <= 0))
                     return meABORT;
+                if(!meStrcmp(buff,"ignore"))
+                {
+                    /* 4 hex digit code points, a rules file is in the code page which lacks them.
+                     * Only a Unicode build can have such a char in a word */
+                    meUByte *ss=vv;
+                    meUInt uc;
+                    int cnt=0;
+                    for( ; *ss != '\0' ; ss += 4)
+                    {
+                        for(uc=0,ll=0 ; (ll < 4) && isXDigit(ss[ll]) ; ll++)
+                            uc = (uc << 4) | hexToNum(ss[ll]);
+                        if((ll < 4) || (cnt >= 8))
+                            return mlwrite(MWABORT,(meUByte *)"[Invalid ignore chars %s]",vv);
+#if MEOPT_UNICODE
+                        spellIgnoreChr[cnt] = uc;
+#endif
+                        cnt++;
+                    }
+#if MEOPT_UNICODE
+                    spellIgnoreCnt = cnt;
+#endif
+                    return meTRUE;
+                }
                 for(ll=0 ; (ll <= SPELLCMP_MIN) && meStrcmp(buff,spellCmpNames[ll]) ; ll++)
                     ;
                 if(ll > SPELLCMP_MIN)
@@ -1335,35 +1382,37 @@ spellRuleAdd(int f, int n)
                     else
                     {
                         meRegexClass rc;
+                        int ci;
                         ee[bb++] = ff|0x02;
                         meRegexClassClearAll(rc);
                         meRegexClassSet(rc,cc);
                         meRegexClassSet(rc,c2);
                         while(((cc = *ss++) != '\0') && (cc != ']'))
                             meRegexClassSet(rc,cc);
-                        if((ff = meRuleClassCnt))
+                        if((ci = meRuleClassCnt))
                         {
-                            while((--ff > 0) && meRegexClassCmp(rc,meRuleClassLst[ff]))
+                            while((--ci > 0) && meRegexClassCmp(rc,meRuleClassLst[ci]))
                                 ;
                         }
-                        if(!ff)
+                        if(!ci)
                         {
                             if((meRuleClassCnt & 0x1f) == 0)
                             {
-                                if(meRuleClassCnt > 0xc0)
+                                /* the index is stored as one byte of the ending, so 1 to 255 */
+                                if(meRuleClassCnt > 0xff)
                                     return mlwrite(MWABORT,(meUByte *)"[Spell rule - too many different char classes]");
                                 if((meRuleClassLst = meRealloc(meRuleClassLst,sizeof(meRegexClass)*(meRuleClassCnt+0x20))) == NULL)
                                     return meABORT;
                             }
                             /* don't use idx 0 as this would create a \0 terminater */
-                            if((ff = meRuleClassCnt++) == 0)
+                            if((ci = meRuleClassCnt++) == 0)
                             {
                                 meRuleClassCnt = 2;
-                                ff = 1;
+                                ci = 1;
                             }
-                            meRegexClassCpy(meRuleClassLst[ff],rc);
+                            meRegexClassCpy(meRuleClassLst[ci],rc);
                         }
-                        ee[bb++] = ff;
+                        ee[bb++] = (meUByte) ci;
                     }
                     if(cc == 0)
                         return mlwrite(MWABORT,(meUByte *)"[Spell rule - bad class in ending]");

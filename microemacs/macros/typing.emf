@@ -109,9 +109,18 @@
     set-variable :ks2 "___w___u___y___v___v___z___z___y___u___w___w___w"
     set-variable :ks3 "w___w___u___y___v___v___z___z___y___u___w"
     set-variable :ks4 "_____________________x"
-    !if &seq "Deutsch" &set #l1 &reg "/history/keyboard" ""
+    ; the keys of the layout's letters, \u escapes keep the file ASCII
+    !if &seq "de" &set #l1 &reg "/history/keyboard" ""
       set-variable :kb1 &rep :kb1 "Y" "Z"
       set-variable :kb3 &rep :kb3 "Z" "Y"
+    !elif &lfin "|fr|be|" #l1
+      set-variable :kb1 "____A___Z___E___R___T___Y___U___I___O___P___^___$_"
+      set-variable :kb2 &spr "_____Q___S___D___F___G___H___J___K___L___M___%s___%s_" "\u00D9" &con &seq #l1 "fr" "*" "\u00B5"
+      set-variable :kb3 &spr "__<___W___X___C___V___B___N___,___;___:___%s_" &con &seq #l1 "fr" "!" "="
+    !elif &seq #l1 "br"
+      set-variable :kb1 "____Q___W___E___R___T___Y___U___I___O___P___\u00B4___[_"
+      set-variable :kb2 "_____A___S___D___F___G___H___J___K___L___\u00C7___~___]_"
+      set-variable :kb3 "__\\___Z___X___C___V___B___N___M___,___.___;_"
     !endif
     set-variable #l1 &cat &lef $box-chars 1 " \\1 "
     insert-string "\n\n"

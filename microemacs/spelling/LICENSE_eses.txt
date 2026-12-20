@@ -1,11 +1,11 @@
 # Licencia
 
 El proyecto y los diccionarios se distribuyen bajo un triple esquema de
-licencias disjuntas: [GNU GPL versiÛn 3 o posterior](https://www.gnu.org/licenses/gpl-3.0.en.html), [GNU LGPL versiÛn 3 o
-posterior](https://www.gnu.org/licenses/lgpl-3.0.en.html) o [MPL versiÛn 1.1 o posterior](https://www.mozilla.org/en-US/MPL/1.1/).
-Puede seleccionar libremente bajo cu·l de estas licencias realizar· el uso.
+licencias disjuntas: [GNU GPL versi√≥n 3 o posterior](https://www.gnu.org/licenses/gpl-3.0.en.html), [GNU LGPL versi√≥n 3 o
+posterior](https://www.gnu.org/licenses/lgpl-3.0.en.html) o [MPL versi√≥n 1.1 o posterior](https://www.mozilla.org/en-US/MPL/1.1/).
+Puede seleccionar libremente bajo cu√°l de estas licencias realizar√° el uso.
 
-El detalle de cada licencia est· accesible en:
+El detalle de cada licencia est√° accesible en:
 
 - https://www.gnu.org/licenses/gpl-3.0.en.html
 - https://www.gnu.org/licenses/lgpl-3.0.en.html
@@ -17,9 +17,9 @@ y en los ficheros:
 - LICENSE/MPL-1.1.txt
 
 
-El diccionario de sinÛnimos se distribuye seg˙n lo auspiciado por la [GNU LGPL v2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.en.html).
+El diccionario de sin√≥nimos se distribuye seg√∫n lo auspiciado por la [GNU LGPL v2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.en.html).
 
-El detalle est· accesible:
+El detalle est√° accesible:
 
-- en la direcciÛn web  https://www.gnu.org/licenses/old-licenses/lgpl-2.1.en.html
+- en la direcci√≥n web  https://www.gnu.org/licenses/old-licenses/lgpl-2.1.en.html
 - y en el fichero LICENSE/LGPLv2.1.txt

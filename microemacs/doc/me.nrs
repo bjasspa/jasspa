@@ -12,7 +12,7 @@
 .\" Created By: Jon Green
 .\" Created   : Mon May 24 17:48:03 1999
 .\"
-.Id $Id: me.nrs,v 2.58 2026/12/19 17:55:34 jon Exp $
+.Id $Id: me.nrs,v 2.58 2026/12/20 17:02:18 jon Exp $
 .Im MicroEmacs
 .so me.tni
 .\" me is a link burnt into executable (bind.c)
@@ -2024,12 +2024,12 @@ has been removed, \fBGNU Emacs\fR and \fBNEdit\fR have been updated, \fBCUA\fR
 is split into full and minimal versions and a new nano emulation has been
 added.
 .BU
-Improved the spell-checker's speed and guess list, with better support for
-compound words and better handling of apostrophes, hyphens and accented
-characters.
+Improved the spell-checker's speed and guess list, with better support for compound words and better handling of
+apostrophes, hyphens and accented characters.
 .BU
-Added a spelling checker for Swedish and improved the German spelling checker
-with support for compound words.
+Updated and improved the German spelling checker with support for compound words and added support for Swedish,
+Portuguese (Brazilian) and Ukrainian. Updated English (UK), French, Polish, Portuguese & Spanish rules and
+dictionaries and changed language & keyboard names to be more standard. 
 .BU
 Improved 
 .Hl Markdown markdown 9

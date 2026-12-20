@@ -179,7 +179,8 @@ never as UTF-8, so the rules are read as written whatever the current code page 
 .PP
 \fBadd-spell-rule\fR "\fI+\fR" "\fIoption\fR" "\fIvalue\fR"
 .IP
-Sets a compound word option, as \fBhunspell\fR's affix file does, the \fIvalue\fR is a flag letter unless stated:
+Sets a compound word option or the chars to ignore, as \fBhunspell\fR's affix file does, the \fIvalue\fR is a flag
+letter unless stated:
 .RS
 .IP "\fBbegin\fR, \fBmiddle\fR, \fBend\fR"
 The flag of a word, or of an affix (in its sub-rules), that can be the first, a middle or the last part of a compound
@@ -193,6 +194,10 @@ The flag of an affix allowed inside a compound, a suffix on a part before the la
 The flag of a word only valid with an affix (\fINEEDAFFIX\fR).
 .IP "\fBmin\fR"
 The fewest letters of a part, a number, the default is 3 (\fICOMPOUNDMIN\fR).
+.IP "\fBignore\fR"
+Chars removed from a word before it is checked, given as 4 hex digit code points (up to 8) as the rules file
+is in the spelling code page which does not have them, e.g. "\fC0301\fR" for the stress mark written over
+Ukrainian vowels (\fIIGNORE\fR). Only a Unicode build can have such a char in a word.
 .RE
 .IP
 With a \fBbegin\fR and \fBend\fR flag set, a word that is not otherwise found is accepted if it splits into a first
