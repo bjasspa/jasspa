@@ -90,7 +90,7 @@ As of June 2026 there is a new native MacOS app version which does not require X
 
 ### Windows 
 
-There is an MSI installer available for Windows [here](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_installer_windows_intel.msi)
+There is an MSI installer available for Windows [here](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_installer_windows_intel.msi)
 or you can run the `microemacs-install.ps1` PowerShell installer script, run the following in a PowerShell:
 
 ```
@@ -118,7 +118,7 @@ entry in your start menu after installation.
 
 ### Single File Executables
 
-The MicroEmacs single file executables with macro files embedded come in two flavors:
+MicroEmacs single file executables with macro files embedded come in two flavors:
 
 - mesc - terminal version ('s' for single file, 'c' stands for console)
 - mesw - GUI version ('w' stands for window, which requires X11 on Linux, MacOS and Cygwin)
@@ -128,16 +128,16 @@ the executables into a folder belonging to your PATH variable.
 
 | Platform      | Console/Terminal | GUI (X11 on Linux/Mac) |
 |:-------------:|:----------------:|:----------------------:|
-| Linux intel   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_linux_intel_mesc.zip)   | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_linux_intel_mesw.zip)   |
-| Linux aarch   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_linux_aarch_mesc.zip)   | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_linux_aarch_mesw.zip)   |
-| MacOS apple   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_macos_apple_mesc.zip)   | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_macos_apple_mesw.zip)   |
-| MacOS intel   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_macos_intel_mesc.zip)   | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_macos_intel_mesw.zip)   |
-| Windows intel | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_windows_intel_mesc.zip) | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_windows_intel_mesw.zip) |
-| Windows arm   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_windows_arm_mesc.zip)   | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_windows_arm_mesw.zip)   |
-| Cygwin intel  | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_cygwin_intel_mesc.zip)  | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_cygwin_intel_mesw.zip)   |
-| MSYS2 intel   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101_abin_msyswin_intel_mesc.zip) | N/A  |
+| Linux intel   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_linux_intel_mesc.zip)   | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_linux_intel_mesw.zip)   |
+| Linux aarch   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_linux_aarch_mesc.zip)   | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_linux_aarch_mesw.zip)   |
+| MacOS apple   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_macos_apple_mesc.zip)   | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_macos_apple_mesw.zip)   |
+| MacOS intel   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_macos_intel_mesc.zip)   | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_macos_intel_mesw.zip)   |
+| Windows intel | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_windows_intel_mesc.zip) | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_windows_intel_mesw.zip) |
+| Windows arm   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_windows_arm_mesc.zip)   | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_windows_arm_mesw.zip)   |
+| Cygwin intel  | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_cygwin_intel_mesc.zip)  | [mesw](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_cygwin_intel_mesw.zip)   |
+| MSYS2 intel   | [mesc](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201_AppImage_msyswin_intel_mesc.zip) | N/A  |
 
-To test the integrity of the downloads you can use the [sha256 hash keys](https://github.com/bjasspa/jasspa/releases/download/me_20261101/Jasspa_MicroEmacs_20261101-sha256.txt)
+To test the integrity of the downloads you can use the [sha256 hash keys](https://github.com/bjasspa/jasspa/releases/download/me_20261201/Jasspa_MicroEmacs_20261201-sha256.txt)
 
 Then test the executable in your terminal:
 
