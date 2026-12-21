@@ -43,7 +43,7 @@ define-macro gentags-add-tag
   !if &not &sin "m" %tag-option
     beginning-of-buffer
     !force search-buffer "me" &spr "^%s\t" &xrep #l1 "[\\\\[*+.?^$]" "\\\\\\0"
-    !if &status
+    !if $status
       next-window
       !return
     !endif
