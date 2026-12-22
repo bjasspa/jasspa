@@ -52,10 +52,10 @@ define-macro mesingle-strip
   !force 0 delete-buffer "*mes-strip*"
   find-buffer "*mes-strip*"
   -1 buffer-mode "undo"
+  1 buffer-mode "magic"
   !force insert-file @1
   !iif &not $status  !abort
   beginning-of-buffer
-  set-variable #l0 0
   set-variable #l1 0
   !while &not &seq @wc ""
     beginning-of-line
@@ -64,24 +64,19 @@ define-macro mesingle-strip
       forward-line
     !elif &xseq @wl "[ \t]*\\(;.*\\)?"
       set-mark
-      !if #l0
-        forward-line
-        -1 kill-region
-      !else
-        end-of-line
-        -1 kill-region
-        forward-line
-      !endif
+      forward-line
+      -1 kill-region
     !else
-      !if #l0
-        !iif &xseq @wl "\\([ \t]+\\).*"  &len @s1 forward-delete-char
-        !iif &seq "!ema" &lef @wl 4  set-variable #l0 &sub #l0 1
-      !endif
-      !if &xseq @wl "[ \t]*\\(\\d+[ \t]+\\)?define-macro\\([ \t].*\\)?"
-        set-variable #l0 &add #l0 1
-      !elif &xseq @wl "[ \t]*\\(\\d+[ \t]+\\)?define-help\\([ \t].*\\)?"
-        set-variable #l1 1
-      !endif
+      !iif &xseq @wl "\\([ \t]+\\).*"  &len @s1 forward-delete-char
+      -1 replace-string "^\\(\\([^\n\"]\\|\"\\([^\n\"\\\\]\\|\\\\.\\)*\"\\)*?\\)\\(;.*\\)" "\\1"
+      !repeat
+        beginning-of-line
+        -1 replace-string "^\\(\\([^\n\"]\\|\"\\([^\n\"\\\\]\\|\\\\.\\)*\"\\)*?[ \t]\\)[ \t]+" "\\1"
+      !until &not &lget $result 1
+      end-of-line
+      backward-char
+      !iif &sin @wl " \t"  forward-delete-char 
+      set-variable #l1 &xseq @wl "\\(\\d+[ \t]\\)?define-help[ \t].*"
       forward-line
     !endif
   !done
