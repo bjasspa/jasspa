@@ -533,6 +533,19 @@ definitions in the order \fC1\fR to \fCn\fR to determine the comment style, as
 soon as a positive match is located then the comment is used without searching
 the remaining comments.
 .PP
+The default comment style is also used to create the header of a new file, see
+.Ht insert-template 3 .
+.SS "Content ID"
+\fB.fhook-XXX.file-cid\fR is the line, or lines, a new file of this type must
+start with, for example:
+.CS
+set-variable .fhook-sh.file-cid "#!/bin/sh"
+.CE
+It must be complete, with no trailing new line, and be recognised by a content-ID
+of the major mode. Most types should not define it as
+.Ht insert-template 3
+creates a "\fC-*- mode -*-\fR" comment for the files which need one.
+.PP
 The fields of the comment definition are defined as follows:
 .TP
 \fI<comment-start>\fR

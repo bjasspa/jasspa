@@ -18,7 +18,7 @@ define-macro fhook-js
 set-variable .fhook-js.setup &reg "/history/fhook/js" "bdfghnopx"
 set-variable .fhook-js.setup-mask "abdefghikmnoptux"
 set-variable .fhook-js.tags "jstags"
-set-variable .fhook-js.comment "|/*|*/|*| * | * |fr|"
+set-variable .fhook-js.comment "|/*| */|*| * | * |fr|"
 
 ; Set up the folding of functions
 set-variable .fhook-js.collapse-open   "^[ \t]*function[ \t]+[^\n{]*{[ \t]*$"

@@ -1,10 +1,12 @@
-// -!- D -!- 
-// Copyright (C) $YEAR$ $COMPANY_REF$.
-//
-// $COMPANY_LICENSE:75$
-//
-// Synopsis:    $CURSOR$
-// Authors:     $USER_NAME$
+$FILE_CID$
+$COMM_S$
+$COMM_M$ Copyright (C) $YEAR$ $COMPANY_REF$.
+$COMM_M$
+$COMM_M$ $COMPANY_LICENSE:75$
+$COMM_M$
+$COMM_M$ Synopsis:    $CURSOR$
+$COMM_M$ Authors:     $USER_NAME$
+$COMM_E$
 
 
 import std.stdio;

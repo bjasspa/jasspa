@@ -79,6 +79,7 @@ define-macro-file xrdb xrdb-scheme
 define-macro-file watch
 define-macro-file gdiff
 define-macro-file draw
+define-macro-file chdrtest ftest-c-header
 define-macro-file ftp
 ;
 ; Define list of supported major-modes, start with modes that define content-ids as the order is more important
@@ -89,6 +90,7 @@ define-macro-file ftp
 29 major-mode "r" ".r .rtk" "R/S-Plus" -1 "^#![ \t]*/.*Rscript" r-doc
 16 major-mode "\\1" -2 "-[*!]-[ \t]*\\([^ \t\n:;]+\\).*?-[*!]-"
 16 major-mode "\\1" -2 "-[*!]-[ \t]*mode:[ \t]*\\([^ \t\n:;]+\\).*?-[*!]-"
+21 major-mode "php" ".php .php3 .php4 .php5 .phtml .inc" -1 "^<\\?php\\>"
 21 major-mode "xml" ".xml .xsl .xul .xaml .svg" -1 "<\\?xml"
 5 major-mode "ada" ".ada .adb .ads"
 5 major-mode "adoc" ".tdoc .adoc .asciidoc"
@@ -109,7 +111,7 @@ define-macro-file ftp
 1 major-mode "c3"
 5 major-mode "cfml" ".cfm .cfml .cfc"
 5 major-mode "cobol" ".cbl"
-7 major-mode "cpp" "c++" ".cc .cpp .cxx .hh .hpp .hxx .rc"
+7 major-mode "cpp" "c++" ".cc .cpp .cxx .h .hh .hpp .hxx .rc"
 11 major-mode "cs" "csharp" "C#"
 1 major-mode "css"
 1 major-mode "d"
@@ -166,13 +168,12 @@ define-macro-file ftp
 5 major-mode "pascal" ".p .pas"
 5 major-mode "perl" ".pl .pm"
 5 major-mode "pf" "ipf.conf pf.conf"
-5 major-mode "php" ".php .php3 .php4 .php5 .phtml .inc"
 15 major-mode "phps" "" "" "PHP Script"
 13 major-mode "plsql" ".pls" "PL/SQL"
 5 major-mode "postfix" "aliases main.cf master.cf"
 15 major-mode "ps1" "powershell" ".ps1 .psm1" "PowerShell Script"
 1 major-mode "psf"
-7 major-mode "puml" "PlantUML" ".pml .puml"
+15 major-mode "puml" "plantuml" ".pml .puml" "PlantUML"
 5 major-mode "python" ".py" py-doc
 5 major-mode "rbin" ""
 1 major-mode "rd"

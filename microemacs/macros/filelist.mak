@@ -119,32 +119,16 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	xfind.emf	xmlutil.emf	xrdb.emf	\
 	zaurus.emf	zfile.emf
 # ETFS:sh =ls *.etf
-ETFS=	ada.etf		adoc.etf	asm.etf		asn1.etf	\
-	autoit.etf	awk.etf		bibtex.etf	bison.etf	\
-	c.etf		cfml.etf	cobol.etf	cpp.etf		\
-	cs.etf		c3.etf		d.etf		\
-	dart.etf	doc.etf		dot.etf		\
-	emf.etf		erlang.etf	euphor.etf	\
-	f.etf		f90.etf		fusion.etf	haxe.etf	\
-	hask.etf	\
-	h.etf		hpp.etf		html.etf	go.etf	\
-	idl.etf		imake.etf	\
-	java.etf	js.etf		jst.etf		julia.etf	\
-	groovy.etf	kotlin.etf	latex.etf	lua.etf		\
-	makefile.etf	md.etf		mhg.etf		mod2.etf	\
-	newcomp.etf	newuser.etf	nim.etf		\
-	nroff.etf	octave.etf	\
-	pascal.etf	perl.etf	php.etf		plsql.etf	\
-	ps1.etf		psf.etf		puml.etf	python.etf	\
-	qd.etf		\
-	rd.etf		rmd.etf		ruby.etf	rul.etf		\
-	rust.etf	\
-	scala.etf	sh.etf		spec.etf	sql.etf		\
-	swift.etf	\
-	tcl.etf		tcldoc.etf	ts.etf		typst.etf	\
-	vala.etf	vlang.etf	vhdl.etf	\
-	xml.etf		\
-	zig.etf
+ETFS=	adoc.etf	awk.etf		bibtex.etf	c3.etf		\
+	d.etf		dart.etf	default.etf	doc.etf		\
+	euphor.etf	f.etf		f90.etf		go.etf		\
+	h.etf		hpp.etf		html.etf	jst.etf		\
+	makefile.etf	md.etf		mod2.etf	\
+	newcomp.etf	newuser.etf	nroff.etf	\
+	pascal.etf	php.etf		psf.etf		python.etf	\
+	qd.etf		rd.etf		rmd.etf		rust.etf	\
+	spec.etf	tcldoc.etf	typst.etf	\
+	vala.etf	vlang.etf	zig.etf
 #EAFS:sh=ls *.eaf
 EAFS=	ada.eaf		adoc.eaf	asp.eaf		autoit.eaf	\
 	awk.eaf		\

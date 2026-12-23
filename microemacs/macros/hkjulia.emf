@@ -16,6 +16,7 @@ define-macro fhook-julia
 ; buffer-init variables
 set-variable .fhook-julia.setup &reg "/history/fhook/julia" "bdfghinopx"
 set-variable .fhook-julia.setup-mask "adefghikmnoptux"
+set-variable .fhook-julia.file-cid "#!/usr/bin/env julia"
 set-variable .fhook-julia.comment "|#=|=#|#|# | #|r|"
 
 ; Set up collapse for julia

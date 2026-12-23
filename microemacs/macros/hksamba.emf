@@ -15,7 +15,7 @@ define-macro fhook-samba
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-samba.setup &reg "/history/fhook/samba" "fghnopx"
+set-variable .fhook-samba.setup &reg "/history/fhook/samba" "fghopx"
 set-variable .fhook-samba.setup-mask "aefghkmnoptux"
 set-variable .fhook-samba.comment   "|#||#|# | #|r|"
 set-variable .fhook-samba.comment-1 "|;||;|; | ;|r|"

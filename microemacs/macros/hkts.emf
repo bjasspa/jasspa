@@ -18,7 +18,7 @@ define-macro fhook-ts
 ; buffer-init variables
 set-variable .fhook-ts.setup &reg "/history/fhook/ts" "bdfghnopx"
 set-variable .fhook-ts.setup-mask "abdefghikmnoptux"
-set-variable .fhook-ts.comment "|/*|*/|*| * | * |fr|"
+set-variable .fhook-ts.comment "|/*| */|*| * | * |fr|"
 
 ; Set up the folding of functions, classes, enums, types, interfaces ...
 set-variable .fhook-ts.collapse-open   "^[ \t]*\\(function\\|class\\|abstract class\\|enum\\|const\\|type\\|interface\\)[ \t]+.+{[ \t]*$"

@@ -17,6 +17,7 @@ define-macro fhook-awk
 ; buffer-init variables
 set-variable .fhook-awk.setup &reg "/history/fhook/awk" "bfghinopx"
 set-variable .fhook-awk.setup-mask "aeghikmoptux"
+set-variable .fhook-awk.file-cid "#!/usr/bin/awk -f"
 set-variable .fhook-awk.comment "|#||#|# | #|r|"
 ; Set up collapse for awk
 set-variable .fhook-awk.collapse-open  "^\\(function\\|BEGIN\\|END\\).+{"

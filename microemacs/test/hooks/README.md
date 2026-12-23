@@ -43,11 +43,13 @@ Strings holding the start of a comment, followed by more code, are also worth ha
 - Folding each body hides it and no other, unfolding restores the file. The same for `collapse-all`.
 - `restyle-buffer` does not change the file.
 - `.file-cid`, when the hook has one, selects the major-mode with an unknown file extension.
+- `test/hooks/run.sh new` also does the next check for every file type without a test file, as does running them all.
 - A new file gets a template, with every variable replaced. Once saved it loads in the same major-mode, and any
-  `-!- mode -!-` line in it selects that major-mode with an unknown extension.
+  `-!- mode -!-` line in it selects that major-mode with an unknown extension. The header must be hilighted as a comment
+  and have no trailing spaces.
 
 A feature the file uses but the hook lacks is a failure, as is the reverse. File types with no test file are
-listed but are not failures.
+listed but are not failures, only creating a new file is tested for them.
 
 Each file is tested in its own process. "test did not finish" means that process stopped early: a macro error, or
 ME prompting for something.

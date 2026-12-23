@@ -411,11 +411,54 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   &seq #l2 $HKT_MODE hkt-check @2 &spr "'%s' selects %s" #l0 &con &len #l2 #l2 "no major-mode"
 !emacro
 
+; the lines of the template header must be comments, start with the comment style and have no trailing space
+0 define-macro hkt-new-header
+  set-variable #l9 $buffer-bname
+  beginning-of-buffer
+  !force search-buffer "em" "\\<Copyright (C)"
+  !iif &not $status  !return
+  set-variable #l2 $window-line
+  hkt-tag
+  find-buffer "*hkt-tags*"
+  1 buffer-mode "magic"
+  !force &add #l2 1 goto-line
+  !force search-buffer "em" "\\<Copyright"
+  hkt-scheme
+  find-buffer #l9
+  &equ #l1 .scheme.comment hkt-check "new file, header" &spr "line %d is not hilighted as a comment: %s" #l2 @wl
+  beginning-of-buffer
+  !force search-buffer "em" "[ \t]$"
+  set-variable #l3 $status
+  !iif #l3  set-variable #l3 &not &sin "Synopsis:" @wl
+  &not #l3 hkt-check "new file, spaces" &spr "line %d has trailing spaces" $window-line
+  beginning-of-buffer
+!emacro
+
+; a new file with an unknown extension must be given a content-ID, unless the template has no header
+0 define-macro hkt-new-unknown
+  set-variable #l0 &cat $HKT_WORK "new/hktest.hkt"
+  !iif &not &seq "X" &stat "t" #l0  0 delete-file #l0
+  find-file #l0
+  !force major-mode $HKT_MODE
+  beginning-of-buffer
+  !force search-buffer "em" "\\<Copyright (C)"
+  set-variable #l1 $status
+  0 write-buffer #l0
+  !force 0 delete-buffer $buffer-bname
+  !iif &not #l1  !return
+  find-file #l0
+  &seq $buffer-major-mode $HKT_MODE hkt-check "new file, unknown extension" &spr "is reloaded as %s, it starts with '%s'" $buffer-major-mode @wl
+  !force 0 delete-buffer $buffer-bname
+!emacro
+
 ; What a user sees creating a file: ME selects the major-mode, or the user has to if the extension is shared, and
 ; the template must be complete and select the same major-mode when the file is next loaded.
 0 define-macro hkt-new
   set-variable #l0 &spr "%snew/%s" $HKT_WORK &rig $HKT_FILE &rsin "/" $HKT_FILE
+  ; could be left from another test, e.g. .h or .v
+  !iif &not &seq "X" &stat "t" #l0  0 delete-file #l0
   find-file #l0
+  set-variable .hkt.buffer $buffer-bname
   !if &not &seq $buffer-major-mode $HKT_MODE
     hkt-log &spr "NOTE a new file is %s, changing it to %s" $buffer-major-mode $HKT_MODE
     !force major-mode $HKT_MODE
@@ -433,6 +476,19 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   !force search-buffer "em" "\\$[A-Z][A-Z_]*\\(:[0-9]+\\)?\\$"
   set-variable #l5 $status
   &not #l5 hkt-check "new file, variables" &spr "%s is not replaced" &con #l5 @s0 ""
+  hkt-new-header
+  -2 major-mode
+  set-variable #l6 &seq $result &spr "\b%s\b" $HKT_MODE
+  0 major-mode $HKT_MODE
+  beginning-of-buffer
+  !force search-buffer "eM" &spr "-*- %s -*-" &lget $result 3
+  !if $status
+    &not #l6 hkt-check "new file, content-ID" "added when the file extension is enough"
+  !elif &not #l6
+    beginning-of-buffer
+    !force search-buffer "em" "\\<Copyright (C)"
+    !iif $status  0 hkt-check "new file, content-ID" "missing, the file extension is shared"
+  !endif
   beginning-of-buffer
   !force search-buffer "em" "-[*!]-.*-[*!]-"
   !if $status
@@ -444,9 +500,15 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   &seq $buffer-major-mode $HKT_MODE hkt-check "new file, reload" &spr "is now %s" $buffer-major-mode
   !force 0 delete-buffer $buffer-bname
   !iif &len #l3  hkt-cid #l3 "new file, content-ID"
+  hkt-new-unknown
 !emacro
 
 0 define-macro hkt-test-file
+  ; a file type without a test file, only test creating a new one
+  !if &seq "X" &stat "t" $HKT_FILE
+    hkt-new
+    !return
+  !endif
   hkt-load
   &seq $buffer-major-mode $HKT_MODE hkt-check "major-mode" &spr "file is loaded as %s" &con &len $buffer-major-mode $buffer-major-mode "none"
   !iif &not &seq $buffer-major-mode $HKT_MODE  !return
@@ -467,12 +529,20 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   hkt-new
 !emacro
 
+; <text>: output a result, first the file name if not already done
+0 define-macro hkt-out
+  !iif &len .hkt.head  -2 ml-write .hkt.head
+  set-variable .hkt.head ""
+  !iif &len @1  -2 ml-write &cat "   " @1
+!emacro
+
 ; <mode> <file>: test a file in its own process and add up the results
 0 define-macro hkt-run-file
   set-variable $HKT_MODE @1
   set-variable $HKT_FILE @2
   set-variable $HKT_OUT &cat $HKT_WORK "out.txt"
-  -2 ml-write &spr "== %s" &rig @2 &len $HKT_ROOT
+  set-variable .hkt.head &spr "== %s" &rig @2 &len $HKT_ROOT
+  !iif &not &sin " (new file)/" @2  hkt-out ""
   find-buffer "*hkt-out*"
   -1 buffer-mode "undo"
   beginning-of-buffer
@@ -490,12 +560,12 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
     set-variable #l0 @wl
     !if &seq &lef #l0 5 "PASS "
       set-variable .hkt.pass &add .hkt.pass 1
-      !iif &not &seq $HKT_VERBOSE "ERROR"  -2 ml-write &cat "   " #l0
+      !iif &not &seq $HKT_VERBOSE "ERROR"  hkt-out #l0
     !elif &seq &lef #l0 5 "FAIL "
       set-variable .hkt.fail &add .hkt.fail 1
-      -2 ml-write &cat "   " #l0
+      hkt-out #l0
     !elif &seq &lef #l0 5 "NOTE "
-      -2 ml-write &cat "   " #l0
+      hkt-out #l0
     !elif &seq #l0 "DONE"
       set-variable #l1 1
     !endif
@@ -503,7 +573,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   !until &not $status
   !if &not #l1
     set-variable .hkt.fail &add .hkt.fail 1
-    -2 ml-write "   FAIL test did not finish, the last result is the test before the one which stopped"
+    hkt-out "FAIL test did not finish, the last result is the test before the one which stopped"
   !endif
 !emacro
 
@@ -556,7 +626,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
       hkt-run-file #l7 &cat #l4 #l5
     !done
   !done
-  !if &seq $HKT_ONLY "ERROR"
+  !if &or &seq $HKT_ONLY "ERROR" &sin " new " &spr " %s " $HKT_ONLY
     set-variable #l0 &find "hkc" ".emf"
     hkt-files &cat &lef #l0 &rsin "/" #l0 "hk.*\\.emf"
     set-variable #l3 0
@@ -567,6 +637,14 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
       !if &not &or &lfi .hkt.done #l5 &lfi .hkt.no-file #l5
         set-variable #l4 &add #l4 1
         set-variable #l6 &spr "%s %s" #l6 #l5
+        ; use the first file extension or name of the mode, if it has one
+        !force 0 major-mode #l5
+        !if $status
+          set-variable #l7 &trb &lget $result 4
+          !iif &set #l8 &sin " " #l7  set-variable #l7 &lef #l7 &sub #l8 1
+          !iif &seq "." &lef #l7 1  set-variable #l7 &cat "hktest" #l7
+          !iif &not &or &seq "" #l7 &sin "*" #l7  hkt-run-file #l5 &spr "%s%s (new file)/%s" $HKT_ROOT #l5 #l7
+        !endif
       !endif
     !done
     !iif #l4  -2 ml-write &spr "== %d file types have no test file:%s" #l4 #l6

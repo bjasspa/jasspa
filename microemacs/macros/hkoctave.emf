@@ -16,6 +16,7 @@ define-macro fhook-octave
 ; buffer-init variables
 set-variable .fhook-octave.setup &reg "/history/fhook/octave" "bdfghinopx"
 set-variable .fhook-octave.setup-mask "adefghikmnoptux"
+set-variable .fhook-octave.file-cid "#!/usr/bin/octave -W"
 set-variable .fhook-octave.comment "|#{|#}|#|# | #|r|"
 
 ; Set up collapse for octave

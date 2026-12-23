@@ -32,13 +32,38 @@ and
 .PP
 \fBinsert-template\fR uses
 .Ht &find 4
-to locate and insert the required "\fItemplate\fR.etf" file. If successful, \fBinsert-template\fR then replaces the
+to locate and insert the required "\fItemplate\fR.etf" file. If the major mode of the buffer has no template of its own then
+"\fCdefault.etf\fR" is used, so most file types do not need one. A company or user "\fCdefault.etf\fR" can be used to change the
+header of all of these. If successful, \fBinsert-template\fR then replaces the
 following strings in the template:
 .IP \fC$ASCII_TIME$\fR
 To the current time. Inserts the output of
 .Ht ascii-time 3 .
 The default format of the time string may be changed by setting variable 
 .Ht %ascii-time 5 .
+.IP "\fC$COMM_S$\fR, \fC$COMM_M$\fR and \fC$COMM_E$\fR"
+To the start, middle and end of a comment, taken from the \fB.fhook-XXX.comment\fR variable of the major mode, see
+.Hl "File Hooks" fileHooks 2 .
+They can be used in any template. For example:
+.CS
+$COMM_S$
+$COMM_M$ Synopsis:    $CURSOR$
+$COMM_E$
+.CE
+.IP
+For C this gives:
+.CS
+/*
+ * Synopsis:
+ */
+.CE
+.IP
+Where comments are only to the end of the line, \fC$COMM_S$\fR and \fC$COMM_M$\fR are both the comment start, and
+\fC$COMM_E$\fR is as well if it is at the start of a line, otherwise it is removed. It is an error to use any of these when the
+major mode has no comment style.
+.IP \fC$COMPANY_LICENSE:\fI<width>\fC$\fR
+To the value of \fB%company-license\fR, or "All rights reserved." if it is not defined, wrapped to the given width with the
+start of the line repeated on each line.
 .IP \fC$COMPANY_NAME$\fR
 To the value of
 .Ht %company-name 5 ,
@@ -53,6 +78,13 @@ To the value of
 .Ht %company-url 5 ,
 or if not defined to an empty string (i.e. ""). \fB%company-url\fR is usually set up in the company setup file defined
 in User setup.
+.IP \fC$FILE_CID$\fR
+To the line needed at the top of the file for it to be recognised when it is next loaded. If the hook defines
+\fB.fhook-XXX.file-cid\fR, such as "\fC#!/bin/sh\fR", then that is always used. Otherwise a comment with the content-ID label of the
+major mode is used, e.g. "\fC// -*- go -*-\fR", but only if the file extension does not identify the major mode or is shared with
+another, see
+.Ht major-mode 2 .
+The line is removed when it is not needed.
 .IP \fC$FILE_NAME$\fR
 To the buffer name which is typically the buffer's file name without a path. A trailing "\fI<##>\fR" string (used to
 make the buffer name unique) is removed. 
@@ -73,7 +105,7 @@ The  numeric  argument  \fIn\fR is used to modify the default  behavior of the
 command, where the values are defined as follows:
 .IP "\fI0\fR \fBinsert-template\fR"
 Inserts the default template for the current file hook, for example if the current file is a \*(mS macros file the 
-hook will be \fCfhook-emf\fR so this will insert "\fCemf.etf\fR".
+hook will be \fCfhook-emf\fR so this will insert "\fCemf.etf\fR", or "\fCdefault.etf\fR" if there is not one.
 .IP "\fI0\fR \fBinsert-template\fR '\fC<template-name>\fR'"
 In this form "\fC<template-name>\fR" must be given in the execution line, i.e. will not be prompted for, and only the
 .Ht &find 4

@@ -14,6 +14,15 @@
 ;       Also recognise magic-string for C++ as:- "-!- cmode; c++ -!-" in
 ;       the first line.
 ;
+; Header files are shared with C++, a test on the content is only made for .h files as any other extension has been set up by the user
+define-macro ftest-c
+  !if &not &xis $buffer-bname ".*\\.h\\(<[0-9]+>\\)?~?"
+    set-variable .result 100
+  !else
+    ; ftest-cpp will return 10 if likely a C or 100 if C++, so C can trivially return 50.
+    set-variable .result 50
+  !endif
+!emacro
 define-macro fhook-c
   ; Is it an include h file or a c file?
   set-variable #l0 &con &isin ".h" $buffer-bname "h" "c"
@@ -535,7 +544,6 @@ set-variable .fhook-c.lint2 "\bclang-tidy\b\b\b\bclang-tidy %\"%f%\" -- -std=c99
 
 ; setup useful C fuctions to auto-load cmacros
 define-macro-file cmacros c-slashify c-deslashify c-hash-eval c-hash-define c-hash-undef c-hash-undo
-define-macro-file hkcpp fhook-cpp
 ;
 ;
 ; c to cpp file converter

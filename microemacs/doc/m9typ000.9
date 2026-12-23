@@ -30,14 +30,11 @@ C, C++ \- C and C++ programming language templates
 .B hkcpp.emf
 \- C++ programming language hook definition
 .sp 1
-.B c.etf
-\- C programming language template file
+.B default.etf
+\- Default template file, used for C and C++ source files
 .br
 .B h.etf
 \- C programming language header template file
-.br
-.B cpp.etf
-\- C++ programming language template file
 .br
 .B hpp.etf
 \- C++ programming language header template file
@@ -64,6 +61,11 @@ Recognized by GNU and MicroEmacs. Denotes a 'C' programming type file, may be us
 .IP "\fB-*- c++ -*-\fR"
 Recognized by GNU and MicroEmacs. Denotes a C++ programming type file, may be used in \fB.c\fR, \fB.def\fR and
 \fB.h\fR files.
+.LP
+A \fB.h\fR file without one of these is loaded as C++ if it contains C++ code, e.g. a class, namespace or template, and does not
+test whether \fC__cplusplus\fR is defined, otherwise it is loaded as C. A new \fB.h\fR file is C, use
+.Ht major-mode 2
+to change it to \fCcpp\fR before editing it and the template is replaced with the C++ one.
 .SH DESCRIPTION
 The \fBC\fR and \fBC++\fR file type templates offer the most sophisticated editing features within the \*(mS
 environment.

@@ -16,7 +16,7 @@ define-macro fhook-scala
 ; buffer-init variables
 set-variable .fhook-scala.setup &reg "/history/fhook/scala" "bdfghnopx"
 set-variable .fhook-scala.setup-mask "abdefghikmnoptux"
-set-variable .fhook-scala.comment "|/*|*/|*| * | * |fr|"
+set-variable .fhook-scala.comment "|/*| */|*| * | * |fr|"
 
 ; Set up the folding of functions
 set-variable .fhook-scala.collapse-open   "^[a-zA-Z].+{[ ]*$"

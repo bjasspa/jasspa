@@ -16,6 +16,7 @@ define-macro fhook-vala
 
 set-variable .fhook-vala.setup &reg "/history/fhook/vala" "bdfghinopTx"
 set-variable .fhook-vala.setup-mask "abdefghikmnoptux"
+set-variable .fhook-vala.file-cid "#!/usr/bin/env vala"
 set-variable .fhook-vala.comment "|/*| */|*| * | * |fr|"
 
 set-variable .fhook-vala.collapse-open  "^\\w.+{"

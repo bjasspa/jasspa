@@ -29,6 +29,80 @@
 !emacro
 set-variable .insert-template-rt.tl "\bFILE_NAME\bFILE_BASENAME\bFILE_NAME_UD\bASCII_TIME\bYEAR\bUSER_NAME\bCOMPANY_NAME\bCOMPANY_URL\bCOMPANY_REF\b"
 
+; -# insert-template-comm <mode> : Replace the $FILE_CID$ & $COMM_?$ variables in the next # lines. #p7 is changed by the
+; number of lines removed or added. Aborts with #p3 set to the error if a $COMM_?$ is used and the mode has no comment style.
+0 define-macro insert-template-comm
+  set-variable #l0 @1
+  set-variable #l1 &sub $window-line @#
+  set-variable #l9 &con &exi &set #l9 &spr ".fhook-%s.comment" #l0 &ind #l9 "|||||||"
+  !repeat
+    !force search-buffer "em" "\\$\\(FILE_CID\\|COMM_[SME]\\)\\$"
+    !iif &not $status  !return
+    !iif &not &les $window-line #l1  !return
+    set-variable #l2 @s1
+    &len @s0 backward-delete-char
+    set-variable #l3 &seq "" &trb &lef @wl $window-col
+    set-variable #l4 &seq "" &trb &rig @wl $window-col
+    !if &seq #l2 "FILE_CID"
+      !if &exi &set #l5 &spr ".fhook-%s.file-cid" #l0
+        set-variable #l5 &ind #l5
+      !else
+        ; only needed if the file name does not identify the major-mode, or not just this one
+        set-variable #l5 ""
+        -2 major-mode
+        !if &not &seq $result &spr "\b%s\b" #l0
+          0 major-mode #l0
+          set-variable #l2 &lget $result 3
+          !iif &and &len #l2 &len &set #l6 &trb &lget #l9 1  set-variable #l5 &trr &spr "%s -*- %s -*- %s" #l6 #l2 &trb &lget #l9 2
+        !endif
+      !endif
+      !if &len #l5
+        set-variable #l6 $window-eline
+        insert-string #l5
+        set-variable #l6 &sub $window-eline #l6
+        set-variable #l1 &add #l1 #l6
+        set-variable #p7 &sub #p7 #l6
+      !elif &and #l3 #l4
+        ; only variable on the line so remove the line
+        beginning-of-line
+        1 kill-line
+        -1 yank
+        set-variable #l1 &sub #l1 1
+        set-variable #p7 &add #p7 1
+      !endif
+      !continue
+    !endif
+    !if &seq "" &set #l5 &trb &lget #l9 1
+      set-variable #p3 &spr "[Error: Template uses $%s$ but %s has no comment style]" #l2 #l0
+      !abort
+    !endif
+    set-variable #l6 &trr &lget #l9 2
+    !if &seq #l2 "COMM_M"
+      ; the template has the space after the variable so drop it from the comment style
+      !if &len &set #l5 &lget #l9 4
+        !iif &seq " " &rig #l5 -1  set-variable #l5 &lef #l5 -1
+      !elif &len #l6
+        set-variable #l5 ""
+      !else
+        set-variable #l5 &trb &lget #l9 1
+      !endif
+    !elif &seq #l2 "COMM_E"
+      !if &len #l6
+        set-variable #l5 &con #l3 #l6 &trl #l6
+      !elif &not #l3
+        ; comments to the end of the line have nothing to close
+        set-variable #l5 ""
+      !endif
+    !endif
+    insert-string #l5
+    !if #l4
+      set-variable #l5 &len &trr @wl
+      end-of-line
+      !iif &gre $window-col #l5  &sub $window-col #l5 backward-delete-char
+    !endif
+  !until 0
+!emacro
+
 define-macro insert-template
   !iif &seq "" &set #l0 $buffer-major-mode  -8 ml-write "[Error: Invalid $buffer-fhook]"
   0 major-mode #l0
@@ -36,9 +110,12 @@ define-macro insert-template
   !force set-variable #l4 @1
   !if $status
     set-variable #l2 &con &seq ".etf" &rig #l4 -4 &lef #l4 -4 #l4
+    ; a hook with no template of its own uses the default
+    set-variable #l5 &or &not @# &seq #l2 #l0
     !iif @#  set-variable @# &seq "R" &stat t &set #l9 &spr "%s%s/%s.etf" $user-path #l0 #l2
     !if @#
-    !elif &seq "ERROR" &set #l9 &find #l2 ".etf"
+    !elif &not &seq "ERROR" &set #l9 &find #l2 ".etf"
+    !elif &or &not #l5 &seq "ERROR" &set #l9 &find "default" ".etf"
       -8 ml-write &spr "[Error: Failed to locate template file: %s.etf]" #l2
     !endif
   !elif &not @?
@@ -50,7 +127,7 @@ define-macro insert-template
     !done
     set-variable #l6 0
     !if &lfin #l3 #l0
-    !elif &set #l6 &seq "R" &stat t &set #l9 &spr "%s%s.etf" $user-path #l2
+    !elif &set #l6 &or &not &seq "ERROR" &set #l9 &find #l0 ".etf" &not &seq "ERROR" &set #l9 &find "default" ".etf"
       set-variable #l3 &lins #l3 0 &cat "0 " #l0
     !endif
     !iif &seq #l3 "|"  -8 ml-write &spr "[Error: No %s templates found in: %s%s]" #l8 $user-path #l0
@@ -64,7 +141,8 @@ define-macro insert-template
     set-variable $file-names &spr "%s%s/0*%d_.+\\.etf" $user-path #l0 @#
     !iif &seq "" &set #l9 $file-names  -8 ml-write &spr "[Error: %s template %d not found in: %s%s/]" #l8 @# $user-path #l0
     set-variable #l9 &cat $result #l9
-  !elif &seq "ERROR" &set #l9 &find #l0 ".etf"
+  !elif &not &seq "ERROR" &set #l9 &find #l0 ".etf"
+  !elif &seq "ERROR" &set #l9 &find "default" ".etf"
     -8 ml-write &spr "[Error: %s default template not found]" #l8
   !endif
   ; Remember if new buffer & current magic mode then add it if not set
@@ -81,7 +159,18 @@ define-macro insert-template
   -1 buffer-mode "magic"
   ascii-time
   set-variable #l3 &xrep &set #l0 $buffer-bname "<[0-9]+>$" ""
-  set-variable #l9 &spr "\b%s\b%s\b%s\b%s\b%s\b%s\b%s\b%s\b%s\b" #l3 &xrep #l3 "\\.[^.]*$" "" &sup &rep #l3 "." "_" #l9 &lef $time 4 &reg "/history/user-name" "<unknown>" &con &exi %company-name %company-name "$USER_NAME$" &con &exi %company-url %company-url "" &con &exi %company-url "$COMPANY_NAME$ ($COMPANY_URL$)" "$COMPANY_NAME$"
+  set-variable #l9 &spr "\b%s\b%s\b%s\b%s\b%s\b%s\b%s\b%s\b%s\b" #l3 &xrep #l3 "\\.[^.]*$" "" &sup &rep #l3 "." "_" #l9 &lef $time 4 &reg "/history/user-name" "<unknown>" &con &exi %company-name %company-name "$USER_NAME$" &con &exi %company-url %company-url "" &con &exi %company-ref %company-ref &con &exi %company-url "$COMPANY_NAME$ ($COMPANY_URL$)" "$COMPANY_NAME$"
+  set-variable $window-line #l8
+  !force #l7 insert-template-comm $buffer-major-mode
+  !if &not $status
+    set-variable $window-line #l8
+    set-mark
+    set-variable $window-line &sub #l8 #l7
+    -1 kill-region
+    &cond &rig #l1 1 1 -1 buffer-mode "magic"
+    &cond &lef #l1 1 1 -1 buffer-mode "edit"
+    -8 ml-write #l3
+  !endif
   set-variable $window-line #l8
   #l7 insert-template-rt
   set-variable $window-line &sub #l8 #l7
@@ -135,6 +224,8 @@ define-macro insert-template
     !iif &len &lget #l4 1  &sub $window-eline 1 replace-string "^" &rep &lget #l4 1 "\\" "\\\\"
     set-variable $window-line 1
     !iif &len &lget #l4 2  &sub $window-eline 1 replace-string "$" &rep &lget #l4 2 "\\" "\\\\"
+    set-variable $window-line 1
+    !force &sub 1 $window-eline replace-string "[ \t]+$" ""
     set-variable $window-line 1
     set-mark
     end-of-buffer

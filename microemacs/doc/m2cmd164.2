@@ -18,6 +18,8 @@ major-mode \- Declare or set a buffer major mode
 .br
 \fI-1\fR \fBmajor-mode\fR
 .br
+\fI-2\fR \fBmajor-mode\fR
+.br
 \fI0\fR \fBmajor-mode\fR \fIid\fR
 .br
 \fIn\fR \fBmajor-mode\fR \fIid\fR
@@ -54,6 +56,12 @@ the \fB$buffer-fhook\fR is executed for a buffer without an associated file, it 
 if the buffer is empty, this avoids
 .Hl "inserting new file templates" insert-template 3
 into buffers with content.
+.PP
+When an argument of \fI-2\fR is given, \fBmajor-mode\fR sets
+.Ht $result 5
+to a list of the major modes whose extension list matches the name of the current buffer, highest priority first, e.g.
+"\fC\\bverilg\\bvlang\\b\fR". The buffer's content is not used, the major mode of the buffer is not changed and no hooks are loaded.
+The list is empty, i.e. "\fC\\b\fR", if there are none.
 .PP
 \fBmajor-mode\fR, with a positive numeric argument \fIn\fR modifies the major mode settings, the \fIid\fR argument
 must be supplied and the effect of the numeric argument \fIn\fR bits are as follows:

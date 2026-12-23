@@ -169,6 +169,50 @@ checkExtent(meUByte *filename, int len, meUByte *sptr)
     }
 }
 
+/* Return the length of the buffer name to use with checkExtent */
+static int
+getExtentNameLen(meBuffer *bp)
+{
+    meUByte *bn, *sp;
+    int ii, ll, bnll;
+    
+    /* Find the length of the string to pass into check_extension.
+     * Check if its name has a <?> and/or a backup ~, if so reduce
+     * the length so '<?>' & '~'s not inc. */
+    sp = bp->name;
+    ll = (int) meStrlen(sp);
+    if((sp[ll-1] == '>') && (bp->fileName != NULL) && ((bn = getFileBaseName(bp->fileName)) != NULL) &&
+       ((bnll = (int) meStrlen(bn)) > 0) && (ll > bnll) && (sp[bnll] == '<')  && !meStrncmp(sp,bn,bnll))
+        ll = bnll;
+    if(sp[ll-1] == '~')
+        ll--;
+    if(ll)
+    {
+        meUByte cc = sp[ll-1];
+        if(cc == '~')
+        {
+            ll--;
+            if((ll > 2) && (sp[ll-1] == '~') && (sp[ll-2] == '.'))
+                ll -= 2;
+        }
+        else if(isDigit(cc))
+        {
+            ii = ll-2;
+            while(ii > 0)
+            {
+                cc = sp[ii--];
+                if(!isDigit(cc))
+                {
+                    if((cc == '~') && (sp[ii] == '.'))
+                        ll = ii;
+                    break;
+                }
+            }
+        }
+    }
+    return ll;
+}
+
 /*
  * findBufferContext - buffer context hook identification.
  *
@@ -303,43 +347,11 @@ setBufferContext(meBuffer *bp)
             bmm = mmRbin;
         else
         {
-            meUByte *bn, *sp;
-            int ll, bnll, bmms=0, pmmc=0;
+            meUByte *sp;
+            int ll, bmms=0, pmmc=0;
             
-            /* Find the length of the string to pass into check_extension.
-             * Check if its name has a <?> and/or a backup ~, if so reduce
-             * the length so '<?>' & '~'s not inc. */
             sp = bp->name;
-            ll = (int) meStrlen(sp);
-            if((sp[ll-1] == '>') && (bp->fileName != NULL) && ((bn = getFileBaseName(bp->fileName)) != NULL) &&
-               ((bnll = (int) meStrlen(bn)) > 0) && (ll > bnll) && (sp[bnll] == '<')  && !meStrncmp(sp,bn,bnll))
-                ll = bnll;
-            if(sp[ll-1] == '~')
-                ll--;
-            if(ll)
-            {
-                meUByte cc = sp[ll-1];
-                if(cc == '~')
-                {
-                    ll--;
-                    if((ll > 2) && (sp[ll-1] == '~') && (sp[ll-2] == '.'))
-                        ll -= 2;
-                }
-                else if(isDigit(cc))
-                {
-                    ii = ll-2;
-                    while(ii > 0)
-                    {
-                        cc = sp[ii--];
-                        if(!isDigit(cc))
-                        {
-                            if((cc == '~') && (sp[ii] == '.'))
-                                ll = ii;
-                            break;
-                        }
-                    }
-                }
-            }
+            ll = getExtentNameLen(bp);
             mm = majorModeHead;
             while(mm != NULL)
             {
@@ -425,6 +437,26 @@ majorMode(int f, int n)
                 sprintf((char *) cidr+f,", defined in hk%s.emf",mm->id);
             return mlwrite(MWSPEC,cidr);
         }
+    }
+    else if(n == -2)
+    {
+        /* list the major-modes whose extension list matches the buffer name, highest priority first */
+        meBuffer *bp=frameCur->windowCur->buffer;
+        int ll=getExtentNameLen(bp), ii, len=1;
+        
+        resultStr[0] = '\x08';
+        for(mm=majorModeHead ; mm != NULL ; mm=mm->next)
+        {
+            if((mm->extList != NULL) && checkExtent(bp->name,ll,mm->extList) &&
+               (len+(ii=(int) meStrlen(mm->id)) < meBUF_SIZE_MAX-2))
+            {
+                memcpy(resultStr+len,mm->id,ii);
+                len += ii;
+                resultStr[len++] = '\x08';
+            }
+        }
+        resultStr[len] = '\0';
+        return meTRUE;
     }
     else if(n < 0)
     {

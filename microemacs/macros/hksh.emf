@@ -33,6 +33,7 @@ define-macro fhook-sh
 ; buffer-init variables
 set-variable .fhook-sh.setup &reg "/history/fhook/sh" "bdfghionpx"
 set-variable .fhook-sh.setup-mask "adefghikmnoptux"
+set-variable .fhook-sh.file-cid "#!/bin/sh"
 set-variable .fhook-sh.comment "|#||#|# | #|r|"
 
 set-variable .fhook-sh.collapse-open  "^\\(function \\s*[-a-zA-Z0-9_]+\\|\\([-a-zA-Z0-9_]+\\)\\s*()\\)\\s*{\\s*"

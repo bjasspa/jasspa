@@ -17,6 +17,7 @@ define-macro fhook-dart
 
 set-variable .fhook-dart.setup &reg "/history/fhook/dart" "bdfghinopTx"
 set-variable .fhook-dart.setup-mask "abdefghikmnoptux"
+set-variable .fhook-dart.file-cid "#!/usr/bin/env dart"
 set-variable .fhook-dart.comment "|/*| */|*| * | * |fr|"
 
 set-variable .fhook-dart.collapse-open  "^\\w.+{"
