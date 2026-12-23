@@ -1,13 +1,15 @@
-# From header of en_GB.aff:
-# Affix file for British English Hunspell dictionary.
+ï»¿# Affix file for British English Hunspell dictionary.
 # Furthermore, suitable as a basis for Commonwealth and European English.
 # Built from scratch for MySpell. Released under LGPL.
 #
 # Sources used to verify the spelling of the words included in the dictionary by Marco:
-#   1) Oxford Dictionaries;    5) Merriam-Webster Dictionary (used with caution);
-#   2) Collins Dictionary;     6) Wiktionary (used with caution);
-#   3) Macmillan Dictionary;   7) Wikipedia (used with caution);
-#   4) Cambridge Dictionary;   8) Physical dictionaries.
+#   1) Oxford Dictionaries;
+#   2) Collins Dictionary;
+#   3) Cambridge Dictionary;
+#   4) Merriam-Webster Dictionary (used with caution âš );
+#   5) Wiktionary (used with caution âš );
+#   6) Wikipedia (used with caution âš );
+#   7) Physical dictionaries.
 #
 # Main difficulties developing this dictionary:
 #   1) Proper names;
@@ -15,7 +17,20 @@
 #   3) Plurals.
 #
 # David Bartlett, Andrew Brown, Marco A.G.Pinto.
-# V 3.2.9, 2024-02-01
+#
+#
+# Dictionary Information:
+# English variant: British
+#         Version: 4.0.1, 2025-04-01
+#        Encoding: UTF-8-BOM Unix (LF)
+#       -ise/-ize: -ise
+#        Comments: For specific -ise/-ize variants, some verbs, and words may be missing or incorrectly included.
+#
+# Maintainer: Marco A.G.Pinto
+#   Homepage: https://proofingtoolgui.org
+#     GitHub: https://github.com/marcoagpinto/aoo-mozilla-en-dict
+#     E-mail: marcoagpinto@sapo.pt
+#
 
 This dictionary was initially based on a subset of the
 original English wordlist created by Kevin Atkinson for
@@ -24,17 +39,17 @@ LGPL licence.
 
 It has been extensively updated by David Bartlett, Brian Kelk,
 Andrew Brown and Marco A.G.Pinto:
- — Numerous Americanisms/spellings have been removed;
- — Missing words have been added;
- — Many errors have been corrected;
- — Compound hyphenated words have been added where appropriate;
- — Thousands of proper/places names have been added;
- — Thousands of possessives have been added;
- — Thousands of plurals have been added;
- — Thousands of duplicates have been removed.
+ â€” Numerous Americanisms/spellings have been removed;
+ â€” Missing words have been added;
+ â€” Many errors have been corrected;
+ â€” Compound hyphenated words have been added where appropriate;
+ â€” Thousands of proper/places names have been added;
+ â€” Thousands of possessives have been added;
+ â€” Thousands of plurals have been added;
+ â€” Thousands of duplicates have been removed.
 
 Valuable inputs to this process were received from many other
-people — far too numerous to name. Serious thanks to all for
+people â€” far too numerous to name. Serious thanks to all for
 your greatly appreciated help.
 
 This wordlist is intended to be a good representation of
@@ -67,154 +82,175 @@ The morphological extension based on Wordlist POS and AGID data
 created by Kevin Atkinson and released on http://wordlist.sourceforge.net.
 
 Other fixes:
-
-OOo Issue 48060 — add numbers with affixes by COMPOUNDRULE (1st, 111th, 1990s etc.)
-OOo Issue 29112, 55498 — add NOSUGGEST flags to taboo words
+OOo Issue 48060 â€” add numbers with affixes by COMPOUNDRULE (1st, 111th, 1990s etc.)
+OOo Issue 29112, 55498 â€” add NOSUGGEST flags to taboo words
 New REP items (better suggestions for accented words and a few mistakes)
-OOo Issue 63541 — remove *dessicated
+OOo Issue 63541 â€” remove *dessicated
 
-2008-12-18:
-           — NOSUGGEST, NUMBER/COMPOUNDRULE patches (nemeth AT OOo)
+-------
+2025-02-23 (Marco A.G.Pinto)
+           - Unified the ZA and GB .AFF file.
 
-2010-03-09 (nemeth AT OOo):
-           — UTF-8 encoded dictionary:
-             — Fix em-dash problem of OOo 3.2 by BREAK
-             — Suggesting words with typographical apostrophes
-             — Recognising words with Unicode f ligatures
-             — Add phonetic suggestion (© 2000 Björn Jacke)
+2025-02-22 (Marco A.G.Pinto)
+           - Taken from ZA .AFF: #PHONEtic transformation rules for use with #PHONEtic.c.
 
-2013-08-25:
-           — GB forked by Marco A.G.Pinto
+2025-02-20 (Marco A.G.Pinto)
+           - New icon for Mozilla (GB) in 96Ã—96 and for LibreOffice/OpenOffice in 128Ã—128.
 
-2016-06-10:
-           — NOSUGGEST added to this clean version of the GB .AFF (Marco A.G.Pinto)
+2025-01-23 (Marco A.G.Pinto)
+           - Fixed/improved: flag â€œOâ€ and â€œWâ€.
 
-2016-06-21:
-           — COMPOUNDING added to this clean version of the GB .AFF (Áron Budea)
+2024-12-17:
+           - â€œREP si ciâ€ and merged/sorted REP GB/ZA (Shantanu Oak): https://bugs.documentfoundation.org/show_bug.cgi?id=152554 .
+           - Copied the ICONV and OCONV from ZA.
 
-2016-08-01:
-           — GB changelog is no longer included in the README file
-
-2016-09-11:
-           — .AFF + .DIC now use UNIX line endings
-
-2017-10-08:
-           — Mozilla: used <em:maxVersion>*</em:maxVersion> to work with all future
-             versions, except Thunderbird
-
-2017-12-16:
-           — Added to the .AFF:
-             ICONV 1
-             ICONV ’ '
-             Thanks to Jeroen Ooms
-
-2018-05-01:
-           — Andrew Ziem suggested a list of 328 names of famous people on Kevin's GitHub:
-             “These 328 name tokens were derived from the top 100 lists in Google Trends via
-             this repository (https://github.com/az0/google-trend-names). The geography was
-             set to US, and it spanned dates from 2004 to 2018.”
-
-2018-08-01:
-           — Slightly higher quality icon
-           — Added tons of drug names supplied by the user Andrew Ziem on Kevin's GitHub
-           — Fixed/improved flag “5”: “women's” was missing
-
-2018-06-01+:
-           — Added places from New Zealand/UK (England, Scotland, Wales & Northern Ireland):
-             On V2.61–2.64 I included tons of place names.
-             My scientist friend, Peter McGavin, told me that in NZ they use British, so I decided
-             to do something about it. I did the same for the UK. I searched on Wikipedia for “towns”,
-             “counties”, “villages”, “boroughs”, “suburbs”, etc. and based me on:
-              — https://en.wikipedia.org/wiki/List_of_towns_in_England;
-              — https://en.wikipedia.org/wiki/List_of_towns_in_New_Zealand;
-              — https://en.wikipedia.org/wiki/List_of_civil_parishes_in_England;
-              — https://en.wikipedia.org/wiki/List_of_civil_parishes_in_Scotland;
-              — https://en.wikipedia.org/wiki/List_of_places_in_Scotland;
-              — https://en.wikipedia.org/wiki/List_of_communities_in_Wales;
-              — https://en.wikipedia.org/wiki/Local_government_in_Wales;
-              — https://en.wikipedia.org/wiki/List_of_towns_and_villages_in_Northern_Ireland;
-              — https://en.wikipedia.org/wiki/Counties_of_Northern_Ireland;
-              — https://en.wikipedia.org/wiki/Category:Suburbs_in_New_Zealand;
-              — https://en.wikipedia.org/wiki/List_of_Church_of_Scotland_parishes.
-             Furthermore, added places sent to me by Peter C.:
-             © OpenStreetMap contributors: www.openstreetmap.org/copyright.
-             © The Clergy of the Church of England Database Project, 2005.
-
-2018-10-01:
-           — Added the cities from Australia by population:
-              — https://en.wikipedia.org/wiki/List_of_cities_in_Australia_by_population
-           — Added tons of cities from the US with a 10 000+ population.
-             This list was supplied by Michael Holroyd on Kevin Atkinson's GitHub.
-           — Added tons of possessives to nouns, thanks to Jörg Knobloch.
-2018-12-01:
-           — Added the cities from Canada:
-              — https://en.wikipedia.org/wiki/List_of_cities_in_Canada
-
-2019-02-01:
-           — Improved flag “5” thanks to the GitHub user Ding-adong:
-             Some “swomen's” and “women 's” entries were missing.
-           — Fixed flag “3”: -ists, -ists, -ist's 02192 -ist, -ists, -ist's.
-           — Improved flag “N”.
-
-2019-03-01:
-           — Added the LGPL_V3 License .txt into the Extension.
-           — Ding-adong added a flag “=” for suffixes: -lessness, -lessnesses, -lessness's.
-           — Ding-adong changed the prefix flag “O” to “^” since “O” was both prefix and suffix.
-           — Small fixes and enhancements on flags “z” and “O” by Ding-adong.
-
-2019-04-01:
-           — Improved flag “P” thanks to Ding-adong, giving also -nesses which
-             increased the wordlist in ~1800 valid words.
-
-2019-07-01+:
-           — Major clean-up of the .dic by removing thousands of duplicates, merging flags, adding
-             possessives and plurals.
-           — Improved flags: “i”, “n”, “N”, “O”, “W”, “Z”, “2” and “3”:
-              — Flag “2” increased the wordlist in ~400 valid words;
-              — Flag “i” increased the wordlist in ~200 valid words;
-              — Flag “n” increased the wordlist in ~1000 valid words.
-
-2019-11-01+:
-           — Added thousands of possessives and plurals.
-           — Improved flags: “1”, “3”, “N”, “O”, “W”.
-
-2020-11-01:
-           — Added the State and union territory capitals in India:
-              — https://en.wikipedia.org/wiki/List_of_state_and_union_territory_capitals_in_India
-
-2023-01-01:
-           — Sorted alphabetically the tags of the .aff, so the order of words in the wordlist changed.
-
-2023-02-02:
-           — Added flag “~” for “ish” ending words.
-           — Improved flag “J” (“ings” 02192 “ing's” and “ings”), increasing the wordlist in ~490 valid words.
-
-2023-02-14:
-           — Improved flag “W”.
-
-2023-03-01:
-           — Removed most of the possessives of plurals ending with “s”.
-
-2023-05-07:
-           — Improved flag “O”.
-
-2023-05-17:
-           — Improved flag “W”.
-
-2023-05-23:
-           — Improved flag “J”.
-
-2023-09-03:
-           — Improved flag “N”, increasing the wordlist in 596 valid words.
-
-2023-10-03:
-           — Improved flag “q”, increasing the wordlist in 126 valid words.
-
-2023-10-07:
-           — Improved flag “-”, increasing the wordlist in 128 valid words.
+2024-04-02:
+           â€” Improved flag â€œSâ€, increasing the wordlist in 13 valid words.
 
 2023-10-26:
-           — Improved flag “J”, increasing the wordlist in 70 valid words.
+           â€” Improved flag â€œJâ€, increasing the wordlist in 70 valid words.
+
+2023-10-07:
+           â€” Improved flag â€œ-â€, increasing the wordlist in 128 valid words.
+
+2023-10-03:
+           â€” Improved flag â€œqâ€, increasing the wordlist in 126 valid words.
+
+2023-09-03:
+           â€” Improved flag â€œNâ€, increasing the wordlist in 596 valid words.
+
+2023-05-23:
+           â€” Improved flag â€œJâ€.
+
+2023-05-17:
+           â€” Improved flag â€œWâ€.
+
+2023-05-07:
+           â€” Improved flag â€œOâ€.
+
+2023-03-01:
+           â€” Removed most of the possessives of plurals ending with â€œsâ€.
+
+2023-02-14:
+           â€” Improved flag â€œWâ€.
+
+2023-02-02:
+           â€” Added flag â€œ~â€ for â€œishâ€ ending words.
+           â€” Improved flag â€œJâ€ (â€œingsâ€ â†’ â€œing'sâ€ and â€œingsâ€), increasing the wordlist in ~490 valid words.
+
+2023-01-01:
+           â€” Sorted alphabetically the tags of the .aff, so the order of words in the wordlist changed.
+
+2020-11-01:
+           â€” Added the State and union territory capitals in India:
+              â€” https://en.wikipedia.org/wiki/List_of_state_and_union_territory_capitals_in_India
+
+2019-11-01+:
+           â€” Added thousands of possessives and plurals.
+           â€” Improved flags: â€œ1â€, â€œ3â€, â€œNâ€, â€œOâ€, â€œWâ€.
+
+2019-07-01+:
+           â€” Major clean-up of the .dic by removing thousands of duplicates, merging flags, adding
+             possessives and plurals.
+           â€” Improved flags: â€œiâ€, â€œnâ€, â€œNâ€, â€œOâ€, â€œWâ€, â€œZâ€, â€œ2â€ and â€œ3â€:
+              â€” Flag â€œ2â€ increased the wordlist in ~400 valid words;
+              â€” Flag â€œiâ€ increased the wordlist in ~200 valid words;
+              â€” Flag â€œnâ€ increased the wordlist in ~1000 valid words.
+
+2019-04-01:
+           â€” Improved flag â€œPâ€ thanks to Ding-adong, giving also -nesses which
+             increased the wordlist in ~1800 valid words.
+
+2019-03-01:
+           â€” Added the LGPL_V3 License .txt into the Extension.
+           â€” Ding-adong added a flag â€œ=â€ for suffixes: -lessness, -lessnesses, -lessness's.
+           â€” Ding-adong changed the prefix flag â€œOâ€ to â€œ^â€ since â€œOâ€ was both prefix and suffix.
+           â€” Small fixes and enhancements on flags â€œzâ€ and â€œOâ€ by Ding-adong.
+
+2019-02-01:
+           â€” Improved flag â€œ5â€ thanks to the GitHub user Ding-adong:
+             Some â€œswomen'sâ€ and â€œwomen'sâ€ entries were missing.
+           â€” Fixed flag â€œ3â€: -ists, -ists, -ist's â†’ -ist, -ists, -ist's.
+           â€” Improved flag â€œNâ€.
+
+2018-12-01:
+           â€” Added the cities from Canada:
+              â€” https://en.wikipedia.org/wiki/List_of_cities_in_Canada
+
+2018-10-01:
+           â€” Added the cities from Australia by population:
+              â€” https://en.wikipedia.org/wiki/List_of_cities_in_Australia_by_population
+           â€” Added tons of cities from the US with a 10 000+ population.
+             This list was supplied by Michael Holroyd on Kevin Atkinson's GitHub.
+           â€” Added tons of possessives to nouns, thanks to JÃ¶rg Knobloch.
+
+2018-06-01+:
+           â€” Added places from New Zealand/UK (England, Scotland, Wales & Northern Ireland):
+             On V2.61â€“2.64 I included tons of place names.
+             My scientist friend, Peter McGavin, told me that in NZ they use British, so I decided
+             to do something about it. I did the same for the UK. I searched on Wikipedia for â€œtownsâ€,
+             â€œcountiesâ€, â€œvillagesâ€, â€œboroughsâ€, â€œsuburbsâ€, etc. and based me on:
+              â€” https://en.wikipedia.org/wiki/List_of_towns_in_England;
+              â€” https://en.wikipedia.org/wiki/List_of_towns_in_New_Zealand;
+              â€” https://en.wikipedia.org/wiki/List_of_civil_parishes_in_England;
+              â€” https://en.wikipedia.org/wiki/List_of_civil_parishes_in_Scotland;
+              â€” https://en.wikipedia.org/wiki/List_of_places_in_Scotland;
+              â€” https://en.wikipedia.org/wiki/List_of_communities_in_Wales;
+              â€” https://en.wikipedia.org/wiki/Local_government_in_Wales;
+              â€” https://en.wikipedia.org/wiki/List_of_towns_and_villages_in_Northern_Ireland;
+              â€” https://en.wikipedia.org/wiki/Counties_of_Northern_Ireland;
+              â€” https://en.wikipedia.org/wiki/Category:Suburbs_in_New_Zealand;
+              â€” https://en.wikipedia.org/wiki/List_of_Church_of_Scotland_parishes.
+             Furthermore, added places sent to me by Peter C.:
+             Â© OpenStreetMap contributors: www.openstreetmap.org/copyright.
+             Â© The Clergy of the Church of England Database Project, 2005.
+
+2018-08-01:
+           â€” Slightly higher quality icon
+           â€” Added tons of drug names supplied by the user Andrew Ziem on Kevin's GitHub
+           â€” Fixed/improved flag â€œ5â€: â€œwomen'sâ€ was missing
+
+2018-05-01:
+           â€” Andrew Ziem suggested a list of 328 names of famous people on Kevin's GitHub:
+             â€œThese 328 name tokens were derived from the top 100 lists in Google Trends via
+             this repository (https://github.com/az0/google-trend-names). The geography was
+             set to US, and it spanned dates from 2004 to 2018.â€
+
+2017-12-16:
+           â€” Added to the .AFF:
+             ICONV 1
+             ICONV â€™ '
+             Thanks to Jeroen Ooms
+
+2017-10-08:
+           â€” Mozilla: used <em:maxVersion>*</em:maxVersion> to work with all future
+             versions, except Thunderbird
+
+2016-09-11:
+           â€” .AFF + .DIC now use UNIX line endings
+
+2016-08-01:
+           â€” GB changelog is no longer included in the README file
+
+2016-06-21:
+           â€” COMPOUNDING added to this clean version of the GB .AFF (Ãron Budea)
+
+2016-06-10:
+           â€” NOSUGGEST added to this clean version of the GB .AFF (Marco A.G.Pinto)
+
+2013-08-25:
+           â€” GB forked by Marco A.G.Pinto
+
+2010-03-09 (nemeth AT OOo):
+           â€” UTF-8 encoded dictionary:
+             â€” Fix em-dash problem of OOo 3.2 by BREAK
+             â€” Suggesting words with typographical apostrophes
+             â€” Recognising words with Unicode f ligatures
+             â€” Add phonetic suggestion (Â© 2000 BjÃ¶rn Jacke)
+
+2008-12-18:
+           â€” NOSUGGEST, NUMBER/COMPOUNDRULE patches (nemeth AT OOo)
+
 -------
 
 MARCO A.G.PINTO:
@@ -228,12 +264,11 @@ The dictionary icon in the Extension Manager was designed by Pedro Ribeiro Marqu
 The sources used to verify the spelling of the words I included in the dictionary:
  1) Oxford Dictionaries;
  2) Collins Dictionary;
- 3) Macmillan Dictionary;
- 4) Cambridge Dictionary;
- 5) Merriam-Webster Dictionary (used with caution 026a0);
- 6) Wiktionary (used with caution 026a0);
- 7) Wikipedia (used with caution 026a0);
- 8) Physical dictionaries.
+ 3) Cambridge Dictionary;
+ 4) Merriam-Webster Dictionary (used with caution âš );
+ 5) Wiktionary (used with caution âš );
+ 6) Wikipedia (used with caution âš );
+ 7) Physical dictionaries.
 
 Main difficulties developing this dictionary:
  1) Proper names;
@@ -250,9 +285,9 @@ https://proofingtoolgui.org
 FAQ:
 https://proofingtoolgui.org/faq.html
 
-FAQ (“movie”, “automobile”, “airplane”, “hardcover” and “bookstore”):
+FAQ (â€œmovieâ€, â€œautomobileâ€, â€œairplaneâ€, â€œhardcoverâ€ and â€œbookstoreâ€):
 https://proofingtoolgui.org/faq.html#7
-Notice: Due to complaints, “movie” was added on V2.57 since it is a widely used word.
+Notice: Due to complaints, â€œmovieâ€ was added on V2.57 since it is a widely used word.
 
 Changelog:
 https://proofingtoolgui.org/en_GB_CHANGES.txt

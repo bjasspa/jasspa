@@ -60,7 +60,9 @@ ends, several loads at once, `ipipe-kill`, killing the buffer while it loads, a 
 `ipipe-find-file` of a loading URL, that the `i` and `I` marks of every call hold the new text, and
 that a load saves the same bytes with the same line count, line ends, modes, encoding and file hook
 as `find-file` of the same URL, as text and in `binary` and `rbin` modes with chunks that split their
-lines.
+lines. Bytes held to detect the encoding are checked with pauses from `/parts`: the start of a first
+non-ASCII character cut by a pause waits for the rest instead of deciding on a code page, and held
+bytes come through intact when a local file is loaded during the pause and when the connection drops.
 
 ## Scripts
 
@@ -149,6 +151,7 @@ every connection. Paths take `n`, a line count (20), the lines are as `lines.php
 | Recv timeout | `/hold?s=5`, `%sock-recv-timeout` 2 | fails after 2s, "Timed out waiting to read" |
 | Ready while busy | `ipipe-find-file` of `/hold?s=1` then a 2.7s `find-file`, `%sock-send-timeout` 2 | `hold page ok`, the late timer finds the connect done |
 | Bytes | `/bytes?n=5000&chunk=7&delay=2`, in `binary` or `rbin` mode | 5000 bytes of every value, chunked 7 bytes at a time 2ms apart |
+| Parts | `/parts?p=616263c3\|a96465660a&gap=1500`, with `ipipe-find-file` | `abcdef` with `é` between `c` and `d`, read as UTF-8 although the `é` is split by the 1.5s pause; `close=1` drops the connection instead of the last chunk |
 | Cookie jar | `/setcookie[/path]?c=a%3D1\|b%3D2&to=URL`, bits 0x800 and 0x1000 | the `cookies` group: each `Set-Cookie` stored in or removed from `/cookies`, the page shows the `Cookie` header sent as `received: [...]`, `to` redirects |
 
 ## Apache config

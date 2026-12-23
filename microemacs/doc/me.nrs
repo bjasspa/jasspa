@@ -12,7 +12,7 @@
 .\" Created By: Jon Green
 .\" Created   : Mon May 24 17:48:03 1999
 .\"
-.Id $Id: me.nrs,v 2.58 2026/12/02 18:20:36 jon Exp $
+.Id $Id: me.nrs,v 2.58 2026/12/20 17:02:18 jon Exp $
 .Im MicroEmacs
 .so me.tni
 .\" me is a link burnt into executable (bind.c)
@@ -1968,6 +1968,95 @@ etc. are not as slick as they  could be,  certainly  under  Microsoft  Windows
 \*(mS  looks  positively  primitive!!  Regardless  of the  look, the goal of a
 common editor across all working platforms has been achieved!
 .SS "Development History"
+.\"
+.B "Release - 1st December 2026"
+.br
+Release date specified as 2026-12-01.
+.BS
+Added new major modes for the 
+.Hl "D language" d 9 ,
+.Hl Dovecot dovecot 9 , 
+.Hl Postfix postfix 9 ,
+.Hl Fetchmail fetchmail 9 ,
+and
+.Hl "IP Filter (PF)" pf 9 .
+.BU
+R-Sweave files (\fB.rnw\fR, \fB.snw\fR) are now handled as LaTeX.
+.BU
+Added new 
+.Ht ai-chat 3
+commands which hold a conversation about code with an AI model through an
+OpenAI compatible API, either \fBOpenAI\fR itself or a local server such as
+\fBOllama\fR, \fBLM Studio\fR or \fBllama.cpp\fR. The chat completions API is
+used by default, or OpenAI's responses API when \fC.ai-chat.api\fR is
+responses, which some newer models need. Supports profiles, saved chats, file
+attachments, edit blocks, diff review, tools and setting the model's reasoning
+effort.
+.BU
+New command 
+.Ht ipipe-find-file 2
+which loads http and https URLs in the
+background as a non-blocking ipipe. This makes it possible to embed agents
+and create slick interfaces to AI services.
+.BU
+Rewrote the HTTP client as a non-blocking state machine with a connection
+pool, improving performance. Added 
+.Ht %http-post-form 5
+for multipart forms,
+.Ht %http-post-file 5 
+now sends the file as the whole body and both can post a buffer. Added a
+cookie jar saved in the registry, and 
+.Ht find-file 2
+can store
+the reply headers and status in variables. The broken
+.B %http-proxy 
+has been removed.
+.BU
+Improved ipipe terminal support with regions, the alt screen, keypad mode and
+most of the tags needed for full xterm support.
+.BU
+Fixed the key binding table and added support for function keys with modifiers
+on \s-1UNIX\s0 terminals.
+.BU
+Updated the emulations: the defunct 
+.B "ME v3.8 emulation"
+has been removed, \fBGNU Emacs\fR and \fBNEdit\fR have been updated, \fBCUA\fR
+is split into full and minimal versions and a new nano emulation has been
+added.
+.BU
+Improved the spell-checker's speed and guess list, with better support for compound words and better handling of
+apostrophes, hyphens and accented characters.
+.BU
+Updated and improved the German spelling checker with support for compound words and added support for Swedish,
+Portuguese (Brazilian) and Ukrainian. Updated English (UK), French, Polish, Portuguese & Spanish rules and
+dictionaries and changed language & keyboard names to be more standard. 
+.BU
+Improved 
+.Hl Markdown markdown 9
+.Ht md-view 3 
+including the rendering of tables.
+.BU
+Fixed issues with auto indentation in the shell major mode
+.Ht sh 9 .
+.BU
+Fixed issues with 
+.Ht delete-file 3 ,
+file deletion in directory listings and symbolic links.
+.BU
+Improved Windows rendering performance and faster loading of mostly
+\s-1ASCII\s0 files.
+.BU
+macOS improvements: native OS menus, a prompt about modified buffers on quit,
+logout or shutdown, fixes for high CPU use, and SSL fixes including use of the
+system root certificate store.
+.BU
+Support for \fIAppImage\fR builds for Linux (\fCx86_64\fR and \fCaarch64\fR),
+plus build fixes for musl/Alpine, OpenSSL 4, \s-1MSYS2\s0 and Cygwin.
+.BU
+Updated the \s-1PDF\s0 manual and made many documentation fixes.
+.BU
+Resolved issues with prev/next linking in help pages.
+.BE
 .\"
 .B "Release - 1st November 2026"
 .br

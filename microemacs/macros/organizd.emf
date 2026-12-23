@@ -104,9 +104,7 @@ set-variable .org.bind-r2 "|1|1|1|1|"
   !elif &gre .org.day &lget .org.dinm .org.month
     !if &equ .org.month 2
       org-leap-year
-      !if &gre .org.day &add 28 #l9
-        !jump 3
-      !endif
+      !tjump &gre .org.day &add 28 #l9 2
     !else
       set-variable .org.day 1
       set-variable .org.month &add .org.month 1

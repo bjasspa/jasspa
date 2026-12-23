@@ -1,5 +1,5 @@
 ; Spell rules for MicroEmacs Spanish Espanol
-; Base on es_ES for Hunspell (2024-03-03), see included readme and license files for more information
+; Base on es_ES for Hunspell Ortografía 2.9 (2025-01-02), see included readme and license files for more information
 
 ; Rules used - list used by spell-edit-word
 set-variable .spell.rules "ABCDEFGHIJKLMNOPQRSTUXabcdefghijklmnopqrstuvwÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏĞÑÒÓÔÕÖØÙÚÛÜİŞßàáâãäñòóôõöøùú"

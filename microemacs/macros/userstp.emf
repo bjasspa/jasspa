@@ -1015,11 +1015,13 @@ osd .osd.user-gener 390 "MdtxmfH" .scheme.osd-ebtt &cat "Sho\Hw Modes  " &mid $w
     osd .osd.tmp 0 "Abs" 16 0 0 0
     set-variable #l0 0
     !while &not &seq "" &set #l1 &lget %keyboard-names &inc #l0 1
-      osd .osd.tmp 1 "i" #l1 #l0 "set-registry \"/history/keyboard\" &lget %keyboard-names @#"
+      osd .osd.tmp 1 "i" #l1 #l0 "set-registry \"/history/keyboard\" &lget %keyboard-value @#"
     !done
     osd .osd.tmp 1 "i" "<Not set>" #l0 "!force delete-registry \"/history/keyboard\""
+  !elif &set #l0 &lfind %keyboard-value &set #l1 &reg "/history/keyboard" ""
+    set-variable $result &lget %keyboard-names #l0
   !else
-    set-variable $result &reg "/history/keyboard" "<Not-set>"
+    set-variable $result &con &len #l1 #l1 "<Not-set>"
   !endif
 !emacro
 
@@ -1029,11 +1031,13 @@ osd .osd.user-gener 390 "MdtxmfH" .scheme.osd-ebtt &cat "Sho\Hw Modes  " &mid $w
     osd .osd.tmp 0 "Abs" 16 0 0 0
     set-variable #l0 0
     !while &not &seq "" &set #l1 &lget .spell.lang-name &inc #l0 1
-      osd .osd.tmp 1 "i" #l1 #l0 "set-registry \"/history/language\" &lget .spell.lang-name @#"
+      osd .osd.tmp 1 "i" #l1 #l0 "set-registry \"/history/language\" &lget .spell.lang-id @#"
     !done
     osd .osd.tmp 1 "i" "<Not set>" #l0 "!force delete-registry \"/history/language\""
+  !elif &set #l0 &lfin .spell.lang-id &set #l1 &reg "/history/language" ""
+    set-variable $result &lget .spell.lang-name #l0
   !else
-    set-variable $result &reg "/history/language" "<Not-set>"
+    set-variable $result &con &len #l1 #l1 "<Not-set>"
   !endif
 !emacro
 

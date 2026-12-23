@@ -1,18 +1,6 @@
-OrtografÌa: 2.8
-SeparaciÛn: 0.2
-SinÛnimos: 24/02/2013
-
-Puede notificar fallos o mejoras a travÈs de https://github.com/sbosio/rla-es/issues
-
-Esta extensiÛn provee de herramientas de asistencia a la escritura (revisiÛn
-ortogr·fica, separaciÛn sil·bica y sinÛnimos) para es_AR es_BO es_CL es_CO
-es_CR es_CU es_DO es_EC es_ES es_GQ es_GT es_HN es_MX es_NI es_PA es_PE es_PH
-es_PR es_PY es_SV es_US es_UY es_VE.
-
-
   ****************************************************************************
   **                                                                        **
-  **          Diccionario para correcciÛn ortogr·fica en espaÒol de         **
+  **          Diccionario para correcci√≥n ortogr√°fica en espa√±ol de         **
   **                      LibreOffice/Apache OpenOffice                     **
   **                                                                        **
   ****************************************************************************
@@ -21,13 +9,13 @@ Para: __LOCALES__
 
   ****************************************************************************
 
-                                  VersiÛn __VERSION__
+                                  Versi√≥n __VERSION__
 
 SUMARIO
 
 1. AUTOR
 2. LICENCIA
-3. COLABORACI”N
+3. COLABORACI√ìN
 4. AGRADECIMIENTOS
 
 
@@ -36,52 +24,52 @@ SUMARIO
    Este diccionario ha sido desarrollado inicialmente por Santiago Bosio;
 quien actualmente coordina el desarrollo de todos los diccionarios localizados.
 
-   El diccionario es un desarrollo completamente nuevo, y NO EST¡ BASADO en el
-trabajo de Jes˙s Carretero y Santiago RodrÌguez, ni en la versiÛn adaptada al
+   El diccionario es un desarrollo completamente nuevo, y NO EST√Å BASADO en el
+trabajo de Jes√∫s Carretero y Santiago Rodr√≠guez, ni en la versi√≥n adaptada al
 formato de MySpell por Richard Holt.
 
 2. LICENCIA
 
-   Este diccionario para correcciÛn ortogr·fica, integrado por el fichero
+   Este diccionario para correcci√≥n ortogr√°fica, integrado por el fichero
 de afijos y la lista de palabras (__LOCALE__[.aff|.dic]) se distribuye
-bajo un triple esquema de licencias disjuntas: GNU GPL versiÛn 3 o posterior,
-GNU LGPL versiÛn 3 o posterior, Û MPL versiÛn 1.1 o posterior. Puede
-seleccionar libremente bajo cu·l de estas licencias utilizar· este diccionario.
-En el fichero LICENSE.md encontr· m·s detalles.
+bajo un triple esquema de licencias disjuntas: GNU GPL versi√≥n 3 o posterior,
+GNU LGPL versi√≥n 3 o posterior, √≥ MPL versi√≥n 1.1 o posterior. Puede
+seleccionar libremente bajo cu√°l de estas licencias utilizar√° este diccionario.
+En el fichero LICENSE.md encontr√° m√°s detalles.
 
-3. COLABORACI”N
+3. COLABORACI√ìN
 
    Este diccionario es resultado del trabajo colaborativo de muchas personas.
-La buena noticia es que °usted tambiÈn puede participar!
+La buena noticia es que ¬°usted tambi√©n puede participar!
 
-   øTiene dudas o sugerencias? øDesearÌa ver palabras agregadas, o que se
-realizaran correcciones? Consulte las indicaciones tÈcnicas publicadas en
+   ¬øTiene dudas o sugerencias? ¬øDesear√≠a ver palabras agregadas, o que se
+realizaran correcciones? Consulte las indicaciones t√©cnicas publicadas en
 CONTRIBUTING.md. Estaremos encantados de atenderle.
 
 4. AGRADECIMIENTOS
 
    Hay varias personas que han colaborado con aportes o sugerencias a la
-creaciÛn de este diccionario. Se agradece especialmente a:
+creaci√≥n de este diccionario. Se agradece especialmente a:
 
    - Richard Holt.
    - Marcelo Garrone.
    - Kevin Hendricks.
    - Juan Rey Saura.
-   - Carlos D·vila.
-   - Rom·n Gelbort.
+   - Carlos D√°vila.
+   - Rom√°n Gelbort.
    - J. Eduardo Moreno.
-   - Gonzalo Higuera DÌaz.
-   - Ricardo Palomares MartÌnez.
+   - Gonzalo Higuera D√≠az.
+   - Ricardo Palomares Mart√≠nez.
    - Sergio Medina.
    - Ismael Olea.
    - Alejandro Moreno.
    - Alexandro Colorado.
-   - AndrÈs S·nchez.
-   - Juan Rafael Fern·ndez GarcÌa.
+   - Andr√©s S√°nchez.
+   - Juan Rafael Fern√°ndez Garc√≠a.
    - eksperimental.
    - Ezequiel (ezeperez26).
    - KNTRO.
    - Ricardo Berlasso.
    - Edward Villegas-Pulgarin (cosmocalibur)
-   - y a todos los integrantes de la comunidad en espaÒol que proponen mejoras
+   - y a todos los integrantes de la comunidad en espa√±ol que proponen mejoras
      a este diccionario.

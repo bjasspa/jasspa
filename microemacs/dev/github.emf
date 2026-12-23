@@ -119,10 +119,19 @@ define-macro github-build-action
   !iif &len #l3  set-variable #l3 &spr ",\"inputs\":{%s}" #l3
   github-api-call &cat #l1 "/dispatches" "" &spr "{\"ref\":\"%s\"%s}" .git.hub-brn #l3
   30000 ml-write &spr "[Action %s dispatched... ]" #l0
-  ml-write &spr "[Action %s dispatched... Getting ID]" #l0
-  github-api-json "Get run ID" &spr "%s/runs?created=%%3e%%3d%s&head_sha=%s" #l1 &rep .git.hub-date "-" "%2d" #l9
-  !iif &or &not &seq "#" &lef &set #l2 &reg "/json/ghaj/total_count" "" 1 &les &rig #l2 1 1  -8 ml-write &spr "[Github %s Error: Unexpected total_count %s]" #l0 #l2
-  !iif &or &not &seq "#" &lef &set #l2 &reg "/json/ghaj/workflow_runs/0/id" "" 1 &les &set #l5 &rig #l2 1 1  -8 ml-write &spr "[Github %s Error: Unexpected run id %s]" #l0 #l2
+  set-variable #l4 1
+  !repeat
+    ml-write &spr "[Action %s dispatched... Getting ID - attempt %d]" #l0 #l4
+    github-api-json "Get run ID" &spr "%s/runs?created=%%3e%%3d%s&head_sha=%s" #l1 &rep .git.hub-date "-" "%2d" #l9
+    !if &or &not &seq "#" &lef &set #l2 &reg "/json/ghaj/total_count" "" 1 &les &rig #l2 1 1
+      10000 ml-write &spr "[Github %s Error: Unexpected total_count %s - attempt %d]" #l0 #l2 #l4
+    !elif &or &not &seq "#" &lef &set #l2 &reg "/json/ghaj/workflow_runs/0/id" "" 1 &les &set #l5 &rig #l2 1 1
+      10000 ml-write &spr "[Github %s Error: Unexpected run id %s - attempt %d]" #l0 #l2 #l4
+    !else
+      !break
+    !endif
+    !iif &gre &inc #l4 1 5  !abort
+  !done
   set-variable #p9 #l5
   10000 ml-write &spr "[Action %s run %s state %s... ]" #l0 #l5 &rig &reg "/json/ghaj/workflow_runs/0/status" "#<not set>" 1
   set-variable #l2 0

@@ -119,9 +119,11 @@ INSTALLATION
           ls_frfr.zip - French rules and dictionary. 
           ls_itit.zip - Italian rules and dictionary. 
           ls_plpl.zip - Polish rules and dictionary. 
-          ls_ptpt.zip - Portuguese rules and dictionary. 
+          ls_ptbr.zip - Portuguese (Brazil) rules and dictionary. 
+          ls_ptpt.zip - Portuguese (Portugal) rules and dictionary. 
           ls_ruru.zip - Russian rules and dictionary. 
           ls_svse.zip - Swedish rules and dictionary. 
+          ls_ukua.zip - Ukrainian rules and dictionary. 
 
           ls_dede.tar.gz - German rules and dictionary. 
           ls_elgr.tar.gz - Greek rules and dictionary. 
@@ -132,9 +134,11 @@ INSTALLATION
           ls_frfr.tar.gz - French rules and dictionary. 
           ls_itit.tar.gz - Italian rules and dictionary. 
           ls_plpl.tar.gz - Polish rules and dictionary. 
-          ls_ptpt.tar.gz - Portuguese rules and dictionary. 
+          ls_ptbr.tar.gz - Portuguese (Brazil) rules and dictionary.
+          ls_ptpt.tar.gz - Portuguese (Portugal) rules and dictionary. 
           ls_ruru.tar.gz - Russian rules and dictionary. 
-          ls_svse.tar.gz - Swedish rules and dictionary. 
+          ls_svse.tar.gz - Swedish rules and dictionary.
+          ls_ukua.tar.gz - Ukrainian rules and dictionary. 
 
           NOTE: The binary versions of the executables held on the site include
           the platform name as part  of the executable name  i.e. me for DOS is

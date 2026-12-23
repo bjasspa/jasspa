@@ -3175,8 +3175,12 @@ ffReadChunk(meIo *io, meBuffer *bp, int len, int mode)
                 else
                 {
                     int valid=0, invalid=0;
-                    ffDecideEncoding(fs,(int) (fe-fs),&valid,&invalid);
-                    io->encoding = ((valid > 0) && (invalid == 0)) ? meENCODING_UTF8:meENCODING_LEGACY;
+                    /* a flush holding only the start of that byte's character has nothing to go on yet, it
+                     * waits for the rest rather than take the byte for a code page's */
+                    if(ffDecideEncoding(fs,(int) (fe-fs),&valid,&invalid) && (valid == 0) && (invalid == 0))
+                        ss = (int) (fe-fs);
+                    else
+                        io->encoding = ((valid > 0) && (invalid == 0)) ? meENCODING_UTF8:meENCODING_LEGACY;
                 }
             }
         }
@@ -3571,6 +3575,8 @@ ffUrlIpipeBody(meUrlLoad *ld, int how)
     if(how == meURL_FLUSH)
     {
         ld->flush = 0;
+        /* the held bytes go back to the start of ffbuf first, other loads and reads use it meanwhile */
+        ffReadChunkBuffer(io,&ll);
         if(ffReadChunk(io,bp,0,meCHUNK_FLUSH) < 0)
             ffUrlIpipeEnd(ld,meSOCKRES_REQUEST,1);
         return;
@@ -3602,6 +3608,8 @@ ffUrlIpipeBody(meUrlLoad *ld, int how)
     /* the end, or a failure which keeps what was read */
     if(io->length == -1)
         io->length = -2;
+    /* a failed read logs its error in ffbuf, over the held bytes */
+    ffReadChunkBuffer(io,&ll);
     ffReadChunk(io,bp,0,meCHUNK_END);
     if(nn == 0)
         ffUrlIpipeEnd(ld,ld->status,0);

@@ -602,6 +602,40 @@ set-variable .httest-load.busy ""
   find-buffer "*scratch*"
 !emacro
 
+; httest-ibytes "name" "url" "file" "clobber" - an ipipe-find-file load of url must save the bytes of %httest-tmp/file. If clobber is
+; "1" a local file is loaded 200ms in, which uses ffbuf while the load waits
+0 define-macro httest-ibytes
+  set-variable .httest-load.calls 0
+  set-variable .httest-load.ended 0
+  set-variable .httest-load.want 1
+  set-variable .httest-load.order ""
+  set-variable .httest-load.result ""
+  httest-start @2 ""
+  set-variable .httest-load.fbname .httest-load.bname
+  !iif &seq @4 "1"  200 create-callback httest-ibytes-clobber
+  httest-iwait
+  set-variable #l4 ""
+  !if .httest-iwait.timedout
+    set-variable #l4 "timed out"
+  !else
+    find-buffer .httest-load.fbname
+    -1 buffer-mode "view"
+    !force 0 write-buffer &cat "file:" &cat %httest-tmp "/async.out"
+    shell-command &spr "cmp -s %s/async.out %s/%s" %httest-tmp %httest-tmp @3
+    !iif &not &equ $result 0  set-variable #l4 &spr "the saved bytes differ, result %s" .httest-load.result
+  !endif
+  httest-report @1 #l4
+  !iif &not &seq #l4 ""  httest-dump
+  !force 0 delete-buffer .httest-load.fbname
+  find-buffer "*scratch*"
+!emacro
+
+0 define-macro httest-ibytes-clobber
+  find-file &cat %httest-dir "/test/http/rawserver.php"
+  !force 0 delete-buffer $buffer-bname
+  find-buffer "*scratch*"
+!emacro
+
 define-macro httest-ipipe
   set-variable #l9 &cat &cat "http://" %httest-host "/metest/"
   set-variable #l8 &cat &cat "http://" %httest-raw "/"
@@ -761,6 +795,11 @@ define-macro httest-ipipe
   httest-isame "ipipe same rbin trickle" &cat #l8 "trickle?n=30" "&s=1"
   httest-isame "ipipe same rbin exact lines" &cat #l8 "bytes?n=2048&chunk=1024" "&s=1"
   set-variable .httest-start.mode 0
+  ; held to detect the encoding: the start of a first non-ASCII character cut by a pause waits for its rest, and held
+  ; bytes survive ffbuf being used by a load during the pause and a failed read's error message
+  httest-isame "ipipe same cut first character" &cat #l8 "parts?p=616263c3|a96465660a&gap=1500" "&s=1"
+  httest-ibytes "ipipe held bytes, ffbuf used meanwhile" &cat #l8 "parts?p=78c3a9790a|656e640a&gap=1500" "held-reused.out" "1"
+  httest-ibytes "ipipe held bytes, failed read" &cat #l8 "parts?p=78c3a9790a&close=1" "held-failed.out" ""
 !emacro
 
 ; httest-hdrvars-cb - a $buffer-ipipe recording :http-x-multi at the call which first has the header stage

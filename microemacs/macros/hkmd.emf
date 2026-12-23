@@ -1,13 +1,11 @@
 ; -!- emf -!-
-;
+; 
 ; Copyright (C) 2020-2025 JASSPA (www.jasspa.com)
-;
-; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
-; copying information.
-;
-; Synopsis:   Markdown file hook (https://www.markdownguide.org/)
-;             Quarkdown support (https://quarkdown.com/)
-; Authors:    Detlef Groth, Steven Phillips
+; 
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and copying information.
+; 
+; Synopsis: Markdown file hook (https://www.markdownguide.org/) Quarkdown support (https://quarkdown.com/) Authors:
+; Detlef Groth, Steven Phillips
 ;
 define-macro fhook-md
   ; quarkdown check
@@ -169,7 +167,11 @@ set-variable .fhook-md.item-list-r3 "H2 \CCb\\1\CCA"
       hilight .hilight.md 0x0a0 &spr "```{\\.%s}" #l1 &ind &cat ".hilight." #l0 .scheme.hide
       hilight .hilight.md 0x0a0 &spr "```{%s[, ][^}]+}" #l1 &ind &cat ".hilight." #l0 .scheme.hide
       hilight .hilight.md 0x0a0 &spr "```{\\.%s[, ][^}]+}" #l1 &ind &cat ".hilight." #l0 .scheme.hide
-      hilight &ind &cat ".hilight." #l0 0x080 "^```" .hilight.md .scheme.hide
+      ; the block ends at a line starting with backticks, which may be indented by up to 3 spaces.
+      hilight &ind &cat ".hilight." #l0 0x180 "```" .hilight.md .scheme.hide
+      hilight &ind &cat ".hilight." #l0 0x180 " ```" .hilight.md .scheme.hide
+      hilight &ind &cat ".hilight." #l0 0x180 "  ```" .hilight.md .scheme.hide
+      hilight &ind &cat ".hilight." #l0 0x180 "   ```" .hilight.md .scheme.hide
     !endif
   !emacro
   md-add-file-support "tcl" "tcl"

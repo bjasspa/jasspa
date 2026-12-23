@@ -22,6 +22,9 @@ printf 'hello world\n' > "$home/p-lf.txt"
 printf 'hello world\r\n' > "$home/p-crlf.txt"
 printf 'hello world' > "$home/p-none.txt"
 printf 'hello\n\n' > "$home/p-two.txt"
+# the bytes an ipipe-find-file load of rawserver.php's /parts must save
+printf 'x\303\251y\nend\n' > "$home/held-reused.out"
+printf 'x\303\251y\n' > "$home/held-failed.out"
 
 raw=
 rawaddr=${HTTEST_RAW:-127.0.0.1:8080}

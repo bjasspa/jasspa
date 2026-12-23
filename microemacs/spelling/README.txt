@@ -18,9 +18,11 @@ ls_fifi - Finnish spell rules and dictionary.
 ls_frfr - French spell rules and dictionary.
 ls_itit - Italian spell rules and dictionary.
 ls_plpl - Polish spell rules and dictionary.
-ls_ptpt - Portuguese spell rules and dictionary.
+ls_ptbr - Portuguese (Brazil) spell rules and dictionary.
+ls_ptpt - Portuguese (Portugal) spell rules and dictionary.
 ls_ruru - Russian spell rules and dictionary.
 ls_svse - Swedish spell rules and dictionary.
+ls_ukua - Ukrainian spell rules and dictionary.
 
 The files  contained  within a  spelling  archive  use the naming
 convention:

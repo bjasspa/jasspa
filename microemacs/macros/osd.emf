@@ -659,7 +659,7 @@ osd 21 130  ""  "T\Hyping"     f Typing
 !emacro
 0 define-macro me-find-file
   !if &seq "me.ehf" &set #l1 $result
-    osd-pinstall "hlpehf" "Online Help"
+    osd-pinstall "help_ehf" "Online Help"
     !iif &seq "ERROR" &set $result &find "me" ".ehf"  !abort
   !elif &lfin "|libssl|libcry|" &lef &set #l1 $result 6
     !if &seq "R" &stat t &set #l0 &cat $user-path &set #l3 &spr "bin/%s%s-%s%s/%s" &lget $build 1 &lget $build 2 &lget $build 3 &lget $build 4 #l1

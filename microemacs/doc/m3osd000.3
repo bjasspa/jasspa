@@ -136,7 +136,8 @@ for more information on favorites.
 Configures  \*(mS to the user's  keyboard.  Accent  character  generation keys
 present on foreign  keyboards  cannot be  automatically  supported  on Windows
 platforms.  \*(mS must be  informed of the  keyboard  being used to  correctly
-interpret the keys. If a required keyboard is not supported please see
+interpret the keys. The keyboards are named as on Linux (e.g. "\fCEnglish (UK)\fR", "\fCPortuguese (Brazil)\fR")
+and need not match the \fBLanguage\fR. If a required keyboard is not supported please see
 .Hl FAQ38 faq38 0f
 on how to setup the keyboard, also see
 .Hl "Locale Support" localeSupport 2 .
@@ -158,7 +159,7 @@ this option was removed on Oct 2001.  Instead a personal  dictionary  for each
 language is automatically  created for you, any words or auto-corrected  words
 will be  added to the  current  language's  personal  dictionary.  The name of
 dictionary is "\fClsp\fR\fI<lang-id>\fR\fC.edf\fR"  where "\fI<lang-id>\fR" is
-the 4 letter \*(mS  language name (e.g.  "\fCenus\fR"  for  American),  simply
+the 4 letter \*(mS  language id (e.g.  "\fCenus\fR"  for  English (US)),  simply
 rename any existing personal dictionary to this new name.
 .IP "\fCAuto Save Dictionaries\fR"
 Enables  auto-saving of any changed  dictionaries on exit. If this is disabled

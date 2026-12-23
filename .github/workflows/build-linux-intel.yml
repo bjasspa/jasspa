@@ -114,7 +114,7 @@ jobs:
           cp ../../readme.txt ./
           zip -r ../../../downloads/Jasspa_MicroEmacs_${MEVER}_help_ehf macros LICENSE readme.txt
           cd ..
-          ../bin/linux6-intel64/tfs ../../packages/Jasspa_MicroEmacs_${MEVER}_hlpehf.tfs tfs
+          ../bin/linux6-intel64/tfs ../../packages/Jasspa_MicroEmacs_${MEVER}_help_ehf.tfs tfs
 
       - name: Generate macros
         run: |

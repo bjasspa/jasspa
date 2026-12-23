@@ -66,7 +66,7 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   ; Variables.
   hilight .hilight.sh 4     "\\$" "\\}\\W" "" .scheme.variable
   hilight .hilight.sh 0x80  "\\${" .hilight.shV .scheme.variable
-  hilight .hilight.sh 4     "\\$(" ")\\s" ""  .scheme.variable
+  hilight .hilight.sh 4     "\\$(" ")" ""     .scheme.variable
   hilight .hilight.sh 0     "\\$\\?"          .scheme.variable
   hilight .hilight.sh 0     "\\$#"            .scheme.variable
   hilight .hilight.sh 0     "\\$\\$"          .scheme.variable
@@ -102,6 +102,7 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   hilight .hilight.sh 1     "mkdir"           .scheme.keyword
   hilight .hilight.sh 1     "mv"              .scheme.keyword
   hilight .hilight.sh 1     "newgrp"          .scheme.keyword
+  hilight .hilight.sh 1     "printf"          .scheme.keyword
   hilight .hilight.sh 1     "pwd"             .scheme.keyword
   hilight .hilight.sh 1     "rm"              .scheme.keyword
   hilight .hilight.sh 1     "rmdir"           .scheme.keyword
