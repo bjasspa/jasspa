@@ -1950,6 +1950,16 @@ hash_skip:
                                 lns = ch;
                                 if((ch == '"') && (lc != '\\') && (comCont <= 0))
                                     inq ^= 1;
+                                else if((ch == '\'') && !inq && (comCont <= 0) && !isAlphaNum(lc))
+                                {
+                                    /* skip a '...' string as it could contain a "//". An apostrophe in a comment started on
+                                     * a previous line, or a digit separator (1'000), also gets here so must not be skipped */
+                                    meUByte *es=ss, cc;
+                                    while(((cc=*es) != '\0') && (cc != '\''))
+                                        es += ((cc == '\\') && (es[1] != '\0')) ? 2:1;
+                                    if(cc != '\0')
+                                        ss = es+1;
+                                }
                                 else if((ch == '*') && (lc == '/') && !inq)
                                 {
                                     /* change ch from '*' to another bogus char, this stops / * / / /

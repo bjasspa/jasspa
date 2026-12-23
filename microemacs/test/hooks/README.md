@@ -1,0 +1,53 @@
+# File type hook tests
+
+Tests how well `macros/hk*.emf` supports each file type, using small test files kept in `test/<major-mode>/`.
+
+    test/hooks/run.sh [-v] [mode ...]          Linux, macOS
+    test\hooks\run.bat [-v] [mode ...]         Windows, set MEC to the mec.exe
+
+With no modes everything is tested. `-v` also lists the checks which pass. `MEC` selects the binary. The exit
+status is 0 when everything passes, 1 when something fails and 2 when the tests could not be run.
+
+## Adding a test file
+
+Name it `test/<major-mode>/hktest.<ext>`, or `hktest_<what>.<ext>` when more than one is needed. A type
+recognised by file name goes in a sub-directory, e.g. `test/apache/hktest/httpd.conf`. Nothing needs registering:
+any `hktest` file found is tested, and it is an error if there is no `hk<major-mode>.emf` for it.
+
+The file must be valid for the language and be correctly indented. What gets tested depends on the names used in
+it, all lower case. Anything may follow the names shown, so they can be kept unique:
+
+| Name | Meaning |
+|------|---------|
+| `hktest_comment`      | in a comment |
+| `hktest_comment_cont` | in the same comment, on a later line |
+| `hktest_string`       | in a string |
+| `hktest_code`         | in neither, and not in the item list |
+| `hktest_func_x`       | a function, must be in the item list |
+| `hktest_item_x`       | anything else which must be in the item list |
+| `hktest_body_x`       | in the body of something which folds, a different name in each |
+| `hktest_indent`       | in a comment, the file type has auto indent |
+
+There must be a `hktest_code` between two comments, otherwise a comment which is not ended would go unnoticed.
+Strings holding the start of a comment, followed by more code, are also worth having.
+
+## What is checked
+
+- The file loads in the major-mode of its directory.
+- Each name is hilighted as a comment, a string or neither. This prints the buffer with a printer driver which
+  writes out the scheme numbers, so it tests the hilighting rules but not the drawing of them to the screen.
+- The start, middle and end of `.comment` are each used by a comment in the file. The file is known to be valid, so
+  this finds a wrong comment style even when the hilighting has the same mistake.
+- `comment-line` on a line of code makes it a comment, `uncomment-line` restores it.
+- The item list has the functions and items, on the right lines.
+- Folding each body hides it and no other, unfolding restores the file. The same for `collapse-all`.
+- `restyle-buffer` does not change the file.
+- `.file-cid`, when the hook has one, selects the major-mode with an unknown file extension.
+- A new file gets a template, with every variable replaced. Once saved it loads in the same major-mode, and any
+  `-!- mode -!-` line in it selects that major-mode with an unknown extension.
+
+A feature the file uses but the hook lacks is a failure, as is the reverse. File types with no test file are
+listed but are not failures.
+
+Each file is tested in its own process. "test did not finish" means that process stopped early: a macro error, or
+ME prompting for something.

@@ -31,7 +31,7 @@ set-variable .fhook-vlang.setup-mask "abdefghikmnoptux"
 set-variable .fhook-vlang.comment "|/*| */|*| * | * |fr|"
 set-variable .fhook-vlang.tab-width 4
 
-set-variable .fhook-vlang.collapse-open  "^fn"
+set-variable .fhook-vlang.collapse-open  "^\\(pub[\t ]+\\)?fn"
 set-variable .fhook-vlang.collapse-close "^}"
 set-variable .fhook-vlang.collapse-mclose "1"
 set-variable .fhook-vlang.collapse-mnext "-1"
@@ -144,6 +144,7 @@ set-variable .fhook-vlang.item-list-r5 "meth \CCb\\1.\\2\CCA"
   indent .hilight.vlang e "\"" "\"" "\\"
   indent .hilight.vlang b "\\[" "]"
   indent .hilight.vlang b "(" ")"
+  indent .hilight.vlang b "/\\}\\*" "\\*/"
 !endif
 
 ; setup file-* tools

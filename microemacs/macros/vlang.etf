@@ -1,4 +1,4 @@
-// -!- v-lang -!-
+// -!- vlang -!-
 module main
 
 fn main() {

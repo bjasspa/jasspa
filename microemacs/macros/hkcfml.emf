@@ -15,7 +15,7 @@ define-macro fhook-cfml
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-cfml.setup &reg "/history/fhook/cfm" "cdfghinopsx"
+set-variable .fhook-cfml.setup &reg "/history/fhook/cfml" "cdfghinopsx"
 set-variable .fhook-cfml.setup-mask "acdefghikmnopstux"
 set-variable .fhook-cfml.command-flag  "|"
 set-variable .fhook-cfml.command-name  "|"
@@ -24,11 +24,12 @@ set-variable .fhook-cfml.command-kbind "|"
 set-variable .fhook-cfml.command-desc  "|"
 set-variable .fhook-cfml.indent-width  2
 
-; load in cfm script & the html core
+; load in cfml script & the html core
 !iif &not &exist fhook-cfms  execute-file "hkcfms"
 execute-file "htmlcore" "cfml"
+set-variable .fhook-cfml.comment "|<!---|--->| |    | ||"
 
-; add cfm functions to item-list
+; add cfml functions to item-list
 set-variable .fhook-cfml.item-list-s5 "^[ \t]*function[ \t]+\\(\\w[1-9A-Za-z_']*\\)"
 set-variable .fhook-cfml.item-list-r5 "Func \CCb\\1\CCA"
 
@@ -56,7 +57,7 @@ set-variable .fhook-cfml.item-list-r5 "Func \CCb\\1\CCA"
 
 !if &not &and &sin "h" .fhook-cfml.setup &band .hilight.flags 0x02
 !elif &exist .hilight.cfmscript
-  ; now setup cfm hilighting to use cfmscript hilighting
+  ; now setup cfml hilighting to use cfmscript hilighting
   ; Coldfusion embedded variables may occur in HTML etc.
   hilight .hilight.cfml 4 "#" "#" ""             .scheme.variable
   ; Jump to the new <cf...> tags scheme
@@ -193,7 +194,7 @@ set-variable .fhook-cfml.item-list-r5 "Func \CCb\\1\CCA"
   indent .hilight.cfml w "</cfscript>" -t .hilight.cfml
   
   ; picking up the </script> seems wrong, but the look-back cfmtag can incorrectly
-  ; identify javascript as cfm, this limits the damage (hopefully)
+  ; identify javascript as cfml, this limits the damage (hopefully)
   indent .hilight.cfmscript w "</script>" -t .hilight.cfml
   
   ; Quick lookback items

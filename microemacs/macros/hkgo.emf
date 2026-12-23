@@ -16,7 +16,10 @@ define-macro fhook-go
 ; buffer-init variables
 set-variable .fhook-go.setup &reg "/history/fhook/go" "bdfghinopTx"
 set-variable .fhook-go.setup-mask "abdefghikmnoptux"
-set-variable .fhook-go.comment "|/*| */|*| * | * |fr|"
+; gofmt indents with a hard tab
+set-variable .fhook-go.indent-width 8
+set-variable .fhook-go.comment "|//||/|// | //|r|"
+set-variable .fhook-go.comment-1 "|/*| */|*| * | * |f|"
 
 set-variable .fhook-go.collapse-open  "^func"
 set-variable .fhook-go.collapse-close "^}"
@@ -110,6 +113,7 @@ set-variable .fhook-go.item-list-r3 "type \CCb\\1\CCA"
   indent .hilight.go e "\"" "\"" "\\"
   indent .hilight.go b "\\[" "]"
   indent .hilight.go b "(" ")"
+  indent .hilight.go b "/\\}\\*" "\\*/"
 !endif
 
 ; setup file-* tools

@@ -44,10 +44,10 @@ set-variable .fhook-cfms.item-list-r1 "Func \CCb\\1\CCA"
   ; General variables.
   hilight #l1 4 "#" "#" "\\"                  .scheme.variable
   ; Client variables
-  hilight #l1 1 "client\.\\w+"                .scheme.variable
+  hilight #l1 1 "client\\.\\w+"               .scheme.variable
   ; Server variables
-  hilight #l1 1 "server\.coldfusuion\.\\w+"   .scheme.variable
-  hilight #l1 1 "server\.os\.\\w+"            .scheme.variable
+  hilight #l1 1 "server\\.coldfusion\\.\\w+"  .scheme.variable
+  hilight #l1 1 "server\\.os\\.\\w+"          .scheme.variable
   ; Application variables
   hilight #l1 1 "application.\\w+"            .scheme.variable
   ; Session variables
@@ -275,25 +275,25 @@ set-variable .fhook-cfms.item-list-r1 "Func \CCb\\1\CCA"
   ; Operators
   hilight #l1 1 "and"                         .scheme.operator
   hilight #l1 1 "contains"                    .scheme.operator
-  hilight #l1 1 "does\s+not\s+contain"        .scheme.operator
+  hilight #l1 1 "does\\s+not\\s+contain"      .scheme.operator
   hilight #l1 1 "eq"                          .scheme.operator
   hilight #l1 1 "equal"                       .scheme.operator
   hilight #l1 1 "eqv"                         .scheme.operator
-  hilight #l1 1 "greater\s+than"              .scheme.operator
-  hilight #l1 1 "greater\s+than\s+or\s+equal" .scheme.operator
+  hilight #l1 1 "greater\\s+than"              .scheme.operator
+  hilight #l1 1 "greater\\s+than\\s+or\\s+equal" .scheme.operator
   hilight #l1 1 "gt"                          .scheme.operator
   hilight #l1 1 "gte"                         .scheme.operator
   hilight #l1 1 "imp"                         .scheme.operator
   hilight #l1 1 "is"                          .scheme.operator
-  hilight #l1 1 "is\s+not"                    .scheme.operator
-  hilight #l1 1 "less\s+than"                 .scheme.operator
-  hilight #l1 1 "less\s+than\s+or\s+equal"    .scheme.operator
+  hilight #l1 1 "is\\s+not"                   .scheme.operator
+  hilight #l1 1 "less\\s+than"                .scheme.operator
+  hilight #l1 1 "less\\s+than\\s+or\\s+equal" .scheme.operator
   hilight #l1 1 "lt"                          .scheme.operator
   hilight #l1 1 "lte"                         .scheme.operator
   hilight #l1 1 "mod"                         .scheme.operator
   hilight #l1 1 "neq"                         .scheme.operator
   hilight #l1 1 "not"                         .scheme.operator
-  hilight #l1 1 "not\s+equal"                 .scheme.operator
+  hilight #l1 1 "not\\s+equal"                .scheme.operator
   hilight #l1 1 "or"                          .scheme.operator
   hilight #l1 1 "xor"                         .scheme.operator
   ; Pre-pro

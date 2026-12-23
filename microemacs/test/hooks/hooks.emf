@@ -1,0 +1,588 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    File type hook (hk*.emf) test rig, see README.md
+;
+; Run by run.sh or run.bat. Without $HKT_FILE this finds the test files and runs itself again for
+; each of them, as loading one hook can change the hilighting of another. With it, that file is tested.
+;
+execute-file "me"
+; item-list-create is not auto loaded
+execute-file "itemlist"
+
+; namespace for the .hkt.* variables
+0 define-macro hkt
+!emacro
+; hooks which are not for editing a file type
+set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lists|man|mdview|mereg|rbin|tlsosd|tools|"
+
+; hkt-log <text>: add a line to the result file
+0 define-macro hkt-log
+  set-variable #l0 $buffer-bname
+  set-variable #l1 @1
+  find-buffer "*hkt-log*"
+  beginning-of-buffer
+  set-mark
+  end-of-buffer
+  -1 kill-region
+  insert-string &cat #l1 "\n"
+  0 append-buffer $HKT_OUT
+  find-buffer #l0
+!emacro
+
+; <n> hkt-check <name> <detail>: log a pass when n is non-zero, else a fail
+0 define-macro hkt-check
+  !if @#
+    hkt-log &spr "PASS %s" @1
+  !else
+    hkt-log &spr "FAIL %s: %s" @1 @2
+  !endif
+!emacro
+
+; load a clean copy of the test file
+0 define-macro hkt-load
+  !if &exi .hkt.buffer
+    find-buffer .hkt.buffer
+    -1 buffer-mode "edit"
+    !force 0 delete-buffer .hkt.buffer
+  !endif
+  find-file $HKT_FILE
+  set-variable .hkt.buffer $buffer-bname
+!emacro
+
+; set #p1 to the first line which differs from the original, 0 if none, and #p2 to its text
+0 define-macro hkt-diff
+  set-variable #l0 $window-line
+  set-variable #p1 0
+  set-variable #l3 0
+  !repeat
+    set-variable #l3 &add #l3 1
+    find-buffer .hkt.buffer
+    !force #l3 goto-line
+    set-variable #l4 &not &equ $window-line #l3
+    set-variable #l1 @wl
+    find-buffer "*hkt-orig*"
+    !force #l3 goto-line
+    set-variable #l5 &not &equ $window-line #l3
+    !iif &and #l4 #l5  !break
+    !if &or &or #l4 #l5 &not &seq #l1 @wl
+      set-variable #p1 #l3
+      set-variable #p2 #l1
+      !break
+    !endif
+  !until 0
+  find-buffer .hkt.buffer
+  set-variable $window-line #l0
+!emacro
+
+; print the buffer to *hkt-tags* with a \x05<scheme>\x06 tag at each hilight change. The printer uses the
+; same hilighter as the display, so this gives the token ends without needing a screen.
+0 define-macro hkt-tag
+  end-of-buffer
+  set-variable #l0 $window-line
+  set-registry "/print" "hktest"
+  set-registry "/print/setup" 1
+  set-registry "/print/dest" 0
+  set-registry "/print/flags" 0x100
+  set-registry "/print/buffer" "*hkt-tags*"
+  set-registry "/print/scheme-flags" 2
+  set-registry "/print/scheme-order" "F"
+  set-registry "/print/start" ""
+  set-registry "/print/start/F" "\x05%p1%d\x06"
+  set-registry "/print/eol" "\n"
+  set-registry "/print/strip" 1
+  set-registry "/print/paper-x" 1000
+  set-registry "/print/paper-y" &add #l0 10
+  set-registry "/print/cols" 1
+  set-registry "/print/rows" 1
+  0 print-scheme
+  set-variable #l0 0
+  !while &les #l0 .scheme.next
+    print-color #l0 0 0 0
+    print-scheme #l0 #l0 0 0
+    set-variable #l0 &add #l0 1
+  !done
+  print-buffer
+!emacro
+
+; set #p1 to the scheme of the marker the cursor in *hkt-tags* has just been moved past
+0 define-macro hkt-scheme
+  set-variable #p1 $global-scheme
+  !iif &xse &lef @wl $window-col ".*\x05\\([0-9]+\\)\x06[^\x05]*"  set-variable #p1 @s1
+!emacro
+
+; every marker must be hilighted as its name says
+0 define-macro hkt-hilight
+  hkt-load
+  hkt-tag
+  find-buffer "*hkt-tags*"
+  1 buffer-mode "magic"
+  beginning-of-buffer
+  find-buffer .hkt.buffer
+  beginning-of-buffer
+  set-variable #l8 0
+  set-variable #l9 1
+  set-variable #l7 ""
+  !repeat
+    !force search-buffer "em" "\\<hktest_[a-z]+[a-z0-9_]*"
+    !iif &not $status  !break
+    set-variable #l0 @s0
+    set-variable #l2 $window-line
+    set-variable #l8 &add #l8 1
+    set-variable #l4 0
+    !while &len &set #l3 &lget "|comment_cont|comment|indent|string|code|func|item|body|" &inc #l4 1
+      !iif &sin &cat "hktest_" #l3 #l0  !break
+    !done
+    !if &not &len #l3
+      set-variable #l9 0
+      0 hkt-check "test file" &spr "line %d, unknown marker %s" #l2 #l0
+      !continue
+    !endif
+    ; a comment directly after another would hide the first one not being ended
+    !if &and &seq #l3 "comment" &seq #l7 "comment"
+      set-variable #l9 0
+      0 hkt-check "test file" &spr "line %d, %s has no hktest_code between it and the last comment" #l2 #l0
+    !elif &and &seq #l3 "comment_cont" &not &seq #l7 "comment"
+      set-variable #l9 0
+      0 hkt-check "test file" &spr "line %d, %s does not follow a comment" #l2 #l0
+    !endif
+    !if &or &seq #l3 "comment_cont" &seq #l3 "indent"
+      set-variable #l3 "comment"
+    !endif
+    set-variable #l7 #l3
+    find-buffer "*hkt-tags*"
+    !force search-buffer "em" &spr "%s\\>" #l0
+    !if &not $status
+      set-variable #l9 0
+      0 hkt-check "hilight" &spr "line %d, %s is split or missing in the hilighted text" #l2 #l0
+      find-buffer .hkt.buffer
+      !break
+    !endif
+    hkt-scheme
+    find-buffer .hkt.buffer
+    set-variable #l4 &equ #l1 .scheme.comment
+    set-variable #l5 &or &equ #l1 .scheme.string &equ #l1 .scheme.quote
+    !if &seq #l3 "comment"
+      set-variable #l6 #l4
+    !elif &seq #l3 "string"
+      set-variable #l6 #l5
+    !else
+      set-variable #l6 &not &or #l4 #l5
+    !endif
+    !if &not #l6
+      set-variable #l9 0
+      0 hkt-check "hilight" &spr "line %d, %s is hilighted as %s" #l2 #l0 &con #l4 "a comment" &con #l5 "a string" &spr "scheme %s" #l1
+    !endif
+  !until 0
+  !if &not #l8
+    0 hkt-check "test file" "no hktest_ markers found"
+  !elif #l9
+    1 hkt-check &spr "hilight, %d markers" #l8
+  !endif
+!emacro
+
+; The test file is known to be valid, so the parts of .comment must be found in its comments. Comparing with the
+; hilighting instead would miss both being wrong.
+0 define-macro hkt-comment-style
+  hkt-load
+  !force search-buffer "em" "\\<hktest_comment"
+  !iif &not $status  !return
+  set-variable #l0 &ind &spr ".fhook-%s.comment" $HKT_MODE
+  !if &seq "" &set #l1 &trb &lget #l0 1
+    0 hkt-check "comment style" "the file has comments but the hook has no .comment"
+    !return
+  !endif
+  set-variable #l2 &trb &lget #l0 2
+  set-variable #l3 &con &len #l2 &trb &lget #l0 4 ""
+  set-variable #l4 0
+  set-variable #l5 0
+  set-variable #l6 0
+  set-variable #l7 0
+  beginning-of-buffer
+  !repeat
+    !force search-buffer "em" "\\<hktest_comment[a-z0-9_]*"
+    !iif &not $status  !break
+    set-variable #l8 &lef @wl &sub $window-col &len @s0
+    !if &xse @s0 "hktest_comment_cont.*"
+      set-variable #l7 1
+      !iif &seq #l3 &lef &trl #l8 &len #l3  set-variable #l6 1
+    !else
+      !iif &sin #l1 #l8  set-variable #l4 1
+    !endif
+    !iif &sin #l2 &rig @wl $window-col  set-variable #l5 1
+  !until 0
+  #l4 hkt-check "comment style, start" &spr ".comment starts with '%s', no comment in the file does" #l1
+  !if &len #l2
+    #l5 hkt-check "comment style, end" &spr ".comment ends with '%s', no comment in the file does" #l2
+    !if &and #l4 &len #l3
+      !if #l7
+        #l6 hkt-check "comment style, middle" &spr ".comment has '%s' on the middle lines, no comment in the file does" #l3
+      !else
+        0 hkt-check "test file" "needs a multi-line comment, with a hktest_comment_cont line"
+      !endif
+    !endif
+  !endif
+!emacro
+
+; commenting out a line of code must hilight it as a comment, uncommenting must restore it
+0 define-macro hkt-comment-line
+  !iif &seq "" &trb &lget &ind &spr ".fhook-%s.comment" $HKT_MODE 1  !return
+  hkt-load
+  !repeat
+    !force search-buffer "em" "\\<hktest_code[a-z0-9_]*"
+    !iif &not $status  !return
+    set-variable #l0 @s0
+  !until &not &or &sin "hktest_comment" @wl &sin "hktest_string" @wl
+  set-variable #l2 $window-line
+  set-variable #l3 @wl
+  !force 1 comment-line
+  !if &not $status
+    0 hkt-check "comment-line" "command failed"
+    !return
+  !endif
+  hkt-tag
+  find-buffer "*hkt-tags*"
+  1 buffer-mode "magic"
+  ; the name could be used on earlier lines, the first line of the output is only the start tag
+  &add #l2 1 goto-line
+  !force search-buffer "em" &spr "%s\\>" #l0
+  hkt-scheme
+  find-buffer .hkt.buffer
+  &equ #l1 .scheme.comment hkt-check "comment-line" &spr "line %d is not hilighted as a comment once commented out" #l2
+  #l2 goto-line
+  !force 1 uncomment-line
+  #l2 goto-line
+  &seq @wl #l3 hkt-check "uncomment-line" &spr "line %d is not restored, it is now '%s'" #l2 @wl
+!emacro
+
+; every hktest_func_* and hktest_item_* must be listed, with the right line, and no hktest_code
+0 define-macro hkt-items
+  hkt-load
+  set-variable #l7 "|"
+  set-variable #l8 0
+  set-variable #l9 1
+  !force search-buffer "em" "\\<hktest_\\(func\\|item\\)_"
+  set-variable #l0 $status
+  set-variable #l1 &exi &spr ".fhook-%s.item-list-s1" $HKT_MODE
+  !iif &not &or #l0 #l1  !return
+  !if &not #l1
+    0 hkt-check "item list" "the file has items but the hook has no item list"
+    !return
+  !elif &not #l0
+    0 hkt-check "test file" "the hook has an item list but the file has no hktest_func_* or hktest_item_*"
+    !return
+  !endif
+  beginning-of-buffer
+  item-list-create "*hkt-items*"
+  find-buffer "*hkt-items*"
+  1 buffer-mode "magic"
+  find-buffer .hkt.buffer
+  beginning-of-buffer
+  !repeat
+    !force search-buffer "em" "\\<hktest_\\(func\\|item\\)_[a-z0-9_]+"
+    !iif &not $status  !break
+    set-variable #l0 @s0
+    ; the first use of a name is taken as its definition
+    !iif &lfi #l7 #l0  !continue
+    set-variable #l7 &spr "%s%s|" #l7 #l0
+    set-variable #l2 $window-line
+    set-variable #l8 &add #l8 1
+    find-buffer "*hkt-items*"
+    beginning-of-buffer
+    !force search-buffer "em" &spr "^\CEH *%d\CE.*%s\\>" #l2 #l0
+    set-variable #l3 $status
+    find-buffer .hkt.buffer
+    !if &not #l3
+      set-variable #l9 0
+      0 hkt-check "item list" &spr "line %d, %s is not listed" #l2 #l0
+    !endif
+  !until 0
+  find-buffer "*hkt-items*"
+  beginning-of-buffer
+  !force search-buffer "em" "hktest_\\(code\\|body\\|comment\\|string\\)[a-z0-9_]*"
+  !if $status
+    set-variable #l9 0
+    0 hkt-check "item list" &spr "%s should not be listed" @s0
+  !endif
+  find-buffer .hkt.buffer
+  !iif #l9  1 hkt-check &spr "item list, %d items" #l8
+!emacro
+
+; set #p1 to the list of hktest_body_* names which can be seen
+0 define-macro hkt-bodies
+  set-variable #l1 $window-line
+  set-variable #l0 "|"
+  beginning-of-buffer
+  !repeat
+    !force search-buffer "em" "\\<hktest_body_[a-z0-9_]+"
+    !iif &not $status  !break
+    !iif &not &lfi #l0 @s0  set-variable #l0 &spr "%s%s|" #l0 @s0
+  !until 0
+  set-variable $window-line #l1
+  set-variable #p1 #l0
+!emacro
+
+; folding from inside a function must hide its hktest_body_x and no other body, unfolding must restore the file
+0 define-macro hkt-fold
+  hkt-load
+  hkt-bodies
+  set-variable #l6 #l1
+  set-variable #l0 &exi &spr ".fhook-%s.collapse-open" $HKT_MODE
+  !if &seq #l6 "|"
+    !iif #l0  0 hkt-check "test file" "the hook has folding but the file has no hktest_body_*"
+    !return
+  !elif &not #l0
+    0 hkt-check "fold" "the file has function bodies but the hook has no folding"
+    !return
+  !endif
+  set-variable #l9 1
+  set-variable #l8 0
+  !while &len &set #l0 &lget #l6 &inc #l8 1
+    hkt-load
+    search-buffer "em" &spr "\\<%s\\>" #l0
+    set-variable #l3 $window-line
+    !force collapse-current
+    !if &not $status
+      set-variable #l9 0
+      0 hkt-check "fold" &spr "line %d, collapse-current failed in the function of %s" #l3 #l0
+      !continue
+    !endif
+    hkt-bodies
+    !if &not &seq #l1 &rep #l6 &spr "|%s|" #l0 "|"
+      set-variable #l9 0
+      0 hkt-check "fold" &spr "line %d, folding %s leaves %s visible" #l3 #l0 #l1
+    !endif
+    !force 1 narrow-buffer
+    hkt-diff
+    !if #l1
+      set-variable #l9 0
+      0 hkt-check "fold" &spr "line %d, unfolding %s changed line %d" #l3 #l0 #l1
+    !endif
+  !done
+  hkt-load
+  !force collapse-all
+  hkt-bodies
+  !if &not &seq #l1 "|"
+    set-variable #l9 0
+    0 hkt-check "fold" &spr "collapse-all leaves %s visible" #l1
+  !endif
+  !force collapse-all
+  hkt-diff
+  !if #l1
+    set-variable #l9 0
+    0 hkt-check "fold" &spr "collapse-all and back changed line %d" #l1
+  !endif
+  !iif #l9  1 hkt-check &spr "fold, %d functions" &llen #l6
+!emacro
+
+; re-indenting a correctly indented file must not change it
+0 define-macro hkt-indent
+  hkt-load
+  !force search-buffer "em" "\\<hktest_indent"
+  set-variable #l0 $status
+  !if &not $buffer-indent
+    !iif #l0  0 hkt-check "indent" "the file has hktest_indent but the hook has no auto indent"
+    !return
+  !elif &not #l0
+    0 hkt-check "test file" "the hook has auto indent but the file has no hktest_indent"
+    !return
+  !endif
+  !force restyle-buffer
+  set-variable #l3 $status
+  hkt-diff
+  &and #l3 &not #l1 hkt-check "indent" &spr "line %d is re-indented to '%s'" #l1 &rep #l2 "\t" "\\t"
+!emacro
+
+; <line> with an unknown extension must select the major-mode
+0 define-macro hkt-cid
+  set-variable #l0 @1
+  set-variable #l1 &cat $HKT_WORK "cid.hkt"
+  find-buffer "*hkt-cid*"
+  insert-string &cat #l0 "\n"
+  0 write-buffer #l1
+  !force 0 delete-buffer $buffer-bname
+  find-file #l1
+  set-variable #l2 $buffer-major-mode
+  !force 0 delete-buffer $buffer-bname
+  &seq #l2 $HKT_MODE hkt-check @2 &spr "'%s' selects %s" #l0 &con &len #l2 #l2 "no major-mode"
+!emacro
+
+; What a user sees creating a file: ME selects the major-mode, or the user has to if the extension is shared, and
+; the template must be complete and select the same major-mode when the file is next loaded.
+0 define-macro hkt-new
+  set-variable #l0 &spr "%snew/%s" $HKT_WORK &rig $HKT_FILE &rsin "/" $HKT_FILE
+  find-file #l0
+  !if &not &seq $buffer-major-mode $HKT_MODE
+    hkt-log &spr "NOTE a new file is %s, changing it to %s" $buffer-major-mode $HKT_MODE
+    !force major-mode $HKT_MODE
+    &seq $buffer-major-mode $HKT_MODE hkt-check "new file, set major-mode" &spr "is still %s" $buffer-major-mode
+  !endif
+  set-variable #l3 ""
+  end-of-buffer
+  set-variable #l4 &or &gre $window-line 1 &gre $window-col 0
+  !if &sin "n" &ind &spr ".fhook-%s.setup" $HKT_MODE
+    #l4 hkt-check "new file, template" "templates are enabled but nothing was inserted"
+  !endif
+  !iif &not #l4  !return
+  1 buffer-mode "magic"
+  beginning-of-buffer
+  !force search-buffer "em" "\\$[A-Z][A-Z_]*\\(:[0-9]+\\)?\\$"
+  set-variable #l5 $status
+  &not #l5 hkt-check "new file, variables" &spr "%s is not replaced" &con #l5 @s0 ""
+  beginning-of-buffer
+  !force search-buffer "em" "-[*!]-.*-[*!]-"
+  !if $status
+    !iif &les $window-line 4  set-variable #l3 @wl
+  !endif
+  0 write-buffer #l0
+  !force 0 delete-buffer $buffer-bname
+  find-file #l0
+  &seq $buffer-major-mode $HKT_MODE hkt-check "new file, reload" &spr "is now %s" $buffer-major-mode
+  !force 0 delete-buffer $buffer-bname
+  !iif &len #l3  hkt-cid #l3 "new file, content-ID"
+!emacro
+
+0 define-macro hkt-test-file
+  hkt-load
+  &seq $buffer-major-mode $HKT_MODE hkt-check "major-mode" &spr "file is loaded as %s" &con &len $buffer-major-mode $buffer-major-mode "none"
+  !iif &not &seq $buffer-major-mode $HKT_MODE  !return
+  beginning-of-buffer
+  set-mark
+  end-of-buffer
+  copy-region
+  find-buffer "*hkt-orig*"
+  yank
+  -1 yank
+  hkt-hilight
+  hkt-comment-style
+  hkt-comment-line
+  hkt-items
+  hkt-fold
+  hkt-indent
+  !iif &exi &set #l0 &spr ".fhook-%s.file-cid" $HKT_MODE  hkt-cid &ind #l0 "file-cid"
+  hkt-new
+!emacro
+
+; <mode> <file>: test a file in its own process and add up the results
+0 define-macro hkt-run-file
+  set-variable $HKT_MODE @1
+  set-variable $HKT_FILE @2
+  set-variable $HKT_OUT &cat $HKT_WORK "out.txt"
+  -2 ml-write &spr "== %s" &rig @2 &len $HKT_ROOT
+  find-buffer "*hkt-out*"
+  -1 buffer-mode "undo"
+  beginning-of-buffer
+  set-mark
+  end-of-buffer
+  -1 kill-region
+  0 write-buffer $HKT_OUT
+  !force 0 delete-buffer $buffer-bname
+  !force 0 pipe-shell-command $HKT_CMD "*hkt-cmd*"
+  find-buffer "*hkt-out*"
+  !force insert-file $HKT_OUT
+  beginning-of-buffer
+  set-variable #l1 0
+  !repeat
+    set-variable #l0 @wl
+    !if &seq &lef #l0 5 "PASS "
+      set-variable .hkt.pass &add .hkt.pass 1
+      !iif &not &seq $HKT_VERBOSE "ERROR"  -2 ml-write &cat "   " #l0
+    !elif &seq &lef #l0 5 "FAIL "
+      set-variable .hkt.fail &add .hkt.fail 1
+      -2 ml-write &cat "   " #l0
+    !elif &seq &lef #l0 5 "NOTE "
+      -2 ml-write &cat "   " #l0
+    !elif &seq #l0 "DONE"
+      set-variable #l1 1
+    !endif
+    !force forward-line
+  !until &not $status
+  !if &not #l1
+    set-variable .hkt.fail &add .hkt.fail 1
+    -2 ml-write "   FAIL test did not finish, the last result is the test before the one which stopped"
+  !endif
+!emacro
+
+; <path>: set #p1 to the list of files and #p2 to the list of directories which match
+0 define-macro hkt-files
+  set-variable #l0 "|"
+  set-variable #l1 "|"
+  set-variable $file-names @1
+  !while &len &set #l2 $file-names
+    !if &or &seq &lef #l2 1 "." &seq &rig #l2 -1 "~"
+    !elif &seq &rig #l2 -1 "/"
+      set-variable #l1 &cat &cat #l1 &lef #l2 -1 "|"
+    !else
+      set-variable #l0 &cat &cat #l0 #l2 "|"
+    !endif
+  !done
+  set-variable #p1 #l0
+  set-variable #p2 #l1
+!emacro
+
+0 define-macro hkt-run-all
+  set-variable .hkt.pass 0
+  set-variable .hkt.fail 0
+  set-variable .hkt.done "|"
+  hkt-files &cat $HKT_ROOT ".*"
+  set-variable #l9 #l2
+  set-variable #l8 0
+  !while &len &set #l7 &lget #l9 &inc #l8 1
+    !iif &not &or &seq $HKT_ONLY "ERROR" &sin &spr " %s " #l7 &spr " %s " $HKT_ONLY  !continue
+    hkt-files &spr "%s%s/hktest.*" $HKT_ROOT #l7
+    set-variable #l6 #l1
+    set-variable #l4 &spr "%s%s/" $HKT_ROOT #l7
+    ; files recognised by name, not by extension, are in a hktest sub-directory
+    !if &lfi #l2 "hktest"
+      hkt-files &spr "%shktest/.*" #l4
+      set-variable #l3 0
+      !while &len &set #l5 &lget #l1 &inc #l3 1
+        set-variable #l6 &spr "%shktest/%s|" #l6 #l5
+      !done
+    !endif
+    !iif &seq #l6 "|"  !continue
+    !if &seq "ERROR" &find &cat "hk" #l7 ".emf"
+      set-variable .hkt.fail &add .hkt.fail 1
+      -2 ml-write &spr "== %s\n   FAIL there are test files but no hk%s.emf" #l7 #l7
+      !continue
+    !endif
+    set-variable .hkt.done &spr "%s%s|" .hkt.done #l7
+    set-variable #l3 0
+    !while &len &set #l5 &lget #l6 &inc #l3 1
+      hkt-run-file #l7 &cat #l4 #l5
+    !done
+  !done
+  !if &seq $HKT_ONLY "ERROR"
+    set-variable #l0 &find "hkc" ".emf"
+    hkt-files &cat &lef #l0 &rsin "/" #l0 "hk.*\\.emf"
+    set-variable #l3 0
+    set-variable #l4 0
+    set-variable #l6 ""
+    !while &len &set #l5 &lget #l1 &inc #l3 1
+      set-variable #l5 &mid #l5 2 &sub &len #l5 6
+      !if &not &or &lfi .hkt.done #l5 &lfi .hkt.no-file #l5
+        set-variable #l4 &add #l4 1
+        set-variable #l6 &spr "%s %s" #l6 #l5
+      !endif
+    !done
+    !iif #l4  -2 ml-write &spr "== %d file types have no test file:%s" #l4 #l6
+  !endif
+  -2 ml-write &spr "== %d passed, %d failed" .hkt.pass .hkt.fail
+!emacro
+
+define-macro start-up
+  !if &seq $HKT_FILE "ERROR"
+    !force !force hkt-run-all
+    !iif &not $status  4 exit-emacs 2
+    4 exit-emacs &con .hkt.fail 1 0
+  !endif
+  ; function names and constants are only hilighted when enabled
+  set-variable .hilight.flags 0x0f
+  !force hkt-test-file
+  !iif $status  hkt-log "DONE"
+  4 exit-emacs 0
+!emacro

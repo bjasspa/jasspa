@@ -26,11 +26,13 @@ set-variable .fhook-jsp.command-desc  "|"
 ; load in Java & the html core
 !iif &not &exist fhook-java  execute-file "hkjava"
 execute-file "htmlcore" "jsp"
+set-variable .fhook-jsp.comment "|<%--|--%>| |    | ||"
+set-variable .fhook-jsp.comment-1 "|<!--|-->| |    | ||"
 
 ; add the <% %> java script support
 !if &and &sin "h" .fhook-jsp.setup &band .hilight.flags 0x02
   ; add JSP html extensions
-  hilight .hilight.jsp 4 "<%--" "%>" ""     .scheme.comment
+  hilight .hilight.jsp 4 "<%--" "--%>" ""   .scheme.comment
   hilight .hilight.jsp 4 "<%@" "%>" ""      .scheme.prepro
   hilight .hilight.jsptag 4 "=\\{[^ \t\n<>]*<%" "%>[^ \t\n>]*" ""  .scheme.string
   hilight .hilight.jsptag 4 "=\\{\"[^\"\n<]*<%" "%>[^\"]*\"" ""  .scheme.string

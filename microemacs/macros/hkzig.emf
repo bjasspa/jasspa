@@ -16,7 +16,7 @@ define-macro fhook-zig
 ; buffer-init variables
 set-variable .fhook-zig.setup &reg "/history/fhook/zig" "bdfghinoptx"
 set-variable .fhook-zig.setup-mask "abdefghikmnoptux"
-set-variable .fhook-zig.comment "|/*| */|*| * | * |fr|"
+set-variable .fhook-zig.comment "|//||/|// | //|r|"
 
 set-variable .fhook-zig.collapse-open  "^\\(pub\\|fn\\|const\\|test\\)"
 set-variable .fhook-zig.collapse-close "^}"
@@ -29,7 +29,7 @@ set-variable .fhook-zig.item-list-s2 "^\\([\t ]*\\)pub [\t ]*fn[\t ]+\\(\\w[\\.1
 set-variable .fhook-zig.item-list-r2 "\CCdfunc\CCA \\1\CCb\\2\CCA"
 set-variable .fhook-zig.item-list-s3 "^const[\t ]+\\(\\w[1-9A-Za-z_]*\\)[\t ]*=[\t ]*enum"
 set-variable .fhook-zig.item-list-r3 "enum \CCb\\1\CCA"
-set-variable .fhook-zig.item-list-s4 " \\(\w[1-9A-Za-z_]*\\)[\t ]*= [\t ] union[\t ]+{"
+set-variable .fhook-zig.item-list-s4 "^const[\t ]+\\(\\w[1-9A-Za-z_]*\\)[\t ]*=[\t ]*union"
 set-variable .fhook-zig.item-list-r4 "unio \CCb\\1\CCA"
 set-variable .fhook-zig.item-list-s5 "^const[\t ]+\\(\\w[1-9A-Za-z_]*\\)[\t ]*=[\t ]*struct"
 set-variable .fhook-zig.item-list-r5 "strc \CCb\\1\CCA"
@@ -139,7 +139,7 @@ set-variable .fhook-zig.item-list-r7 "todo \CCb\\1\CCA"
   hilight .hilight.zig 1    "c_longdouble"   .scheme.type
 !endif
 
-!if &sin "d" .fhook-v.setup
+!if &sin "d" .fhook-zig.setup
   0 indent  .hilight.zig 0 10
   indent .hilight.zig n "{"  t
   indent .hilight.zig o "}" -t

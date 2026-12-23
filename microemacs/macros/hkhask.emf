@@ -17,7 +17,7 @@ define-macro fhook-hask
 
 ; buffer-init variables
 set-variable .fhook-hask.setup &reg "/history/fhook/hask" "bfghinopx"
-set-variable .fhook-hask.setup-mask "abdefghikmnoptux"
+set-variable .fhook-hask.setup-mask "abefghikmnoptux"
 set-variable .fhook-hask.comment "|--|--|--| -- | -- |f|"
 set-variable .fhook-hask.exact -1
 

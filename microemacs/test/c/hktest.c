@@ -1,0 +1,44 @@
+/* hktest_comment header
+ * hktest_comment_cont hktest_indent */
+#include <stdio.h>
+
+#define hktest_item_define 1
+
+typedef struct hktest_item_struct {
+    int hktest_code_member;
+} hktest_item_type;
+
+int hktest_code_a; /* hktest_comment one */ int hktest_code_b;
+/* hktest_comment two
+ * hktest_comment_cont three */
+int hktest_code_c;
+// hktest_comment four
+int hktest_code_d; // hktest_comment five
+const char *hktest_code_e = "/* hktest_string_a"; int hktest_code_f;
+const char *hktest_code_g = "// hktest_string_b \" hktest_string_c"; int hktest_code_h;
+
+int hktest_func_one(int a)
+{
+    int hktest_body_one = a;
+    if(a > 1)
+    {
+        a++;
+    }
+    else
+        a--;
+    return hktest_body_one + a;
+}
+
+static void
+hktest_func_two(void)
+{
+    int hktest_body_two;
+    for(hktest_body_two=0 ; hktest_body_two<2 ; hktest_body_two++)
+        printf("%d\n",hktest_body_two);
+}
+
+int main(int argc, char *argv[])
+{
+    hktest_func_two();
+    return hktest_func_one(argc);
+}

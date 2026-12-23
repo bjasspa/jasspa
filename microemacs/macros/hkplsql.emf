@@ -28,7 +28,7 @@ define-macro fhook-plsql
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-plsql.setup &reg "/history/fhook/pls" "bfhnopx"
+set-variable .fhook-plsql.setup &reg "/history/fhook/plsql" "bfhnopx"
 set-variable .fhook-plsql.setup-mask "abefghikmtux"
 set-variable .fhook-plsql.comment "|/*| */|*| * | * |fr|"
 set-variable .fhook-plsql.comment-1 "|rem|||rem |||"
@@ -36,9 +36,9 @@ set-variable .fhook-plsql.indent-width 3
 set-variable .fhook-plsql.exact -1
 
 ; Set up the folds for PL/SQL
-set-variable .fhook-plsql.fold-open  "^[bB][eE][gG][iI][nN]"
-set-variable .fhook-plsql.fold-close "^[eE][nN][dD]"
-set-variable .fhook-plsql.fold-mopen "1"
+set-variable .fhook-plsql.collapse-open  "^[bB][eE][gG][iI][nN]"
+set-variable .fhook-plsql.collapse-close "^[eE][nN][dD]"
+set-variable .fhook-plsql.collapse-mopen "1"
 
 !if &and &sin "h" .fhook-plsql.setup &band .hilight.flags 0x02
   !iif &not &exist .hilight.plsql  set-variable .hilight.plsql &pinc .hilight.next 1
