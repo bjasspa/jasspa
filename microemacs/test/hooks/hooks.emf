@@ -311,6 +311,12 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
     set-variable #l9 0
     0 hkt-check "item list" &spr "%s should not be listed" @s0
   !endif
+  beginning-of-buffer
+  !force search-buffer "em" "\CCb\\(if\\|else\\|for\\|foreach\\|while\\|switch\\|catch\\|return\\)\CCA"
+  !if $status
+    set-variable #l9 0
+    0 hkt-check "item list" &spr "keyword %s should not be listed" @s1
+  !endif
   find-buffer .hkt.buffer
   !iif #l9  1 hkt-check &spr "item list, %d items" #l8
 !emacro

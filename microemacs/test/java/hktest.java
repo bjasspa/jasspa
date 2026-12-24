@@ -29,6 +29,9 @@ public class hktest_item_class implements hktest_item_interface {
         for (String s : b) {
             hktest_body_one += s.length();
         }
+        while (a > 9) {
+            a--;
+        }
         return hktest_body_one + a;
     }
 

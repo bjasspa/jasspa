@@ -22,10 +22,10 @@
 *sh \- UNIX shell files
 .SH FILES
 .na
-.B hkshell.emf
+.B hksh.emf
 \- UNIX shell file hook definition
 .br
-.B shell.eaf
+.B sh.eaf
 \- UNIX shell abbreviation file
 .br
 .B default.etf
@@ -68,8 +68,8 @@ command and visual inserting abbreviations using the mouse by the
 macro. 
 .IP "\fBFolding and Information Hiding\fR"
 Generic  folding is enabled  within the Shell files. The folds occur about
-the function keyword and the closing braces \fBfunction...{\fR...\fB}\fR located
-on the left-hand margin at the beginning of the line.
+functions, defined as either \fBfunction name\fR or \fBname()\fR on the left-hand
+margin, up to the closing brace \fB}\fR at the beginning of a line.
 The following commands are supported to show and hide the function bodies.
 .Ht collapse-all 3
 (un)folds all regions in the file,
@@ -108,14 +108,13 @@ The short cut keys used within the buffer are:
 \fB\*e f6\fR \- close list items
 .SH NOTES
 .PP  
-The  file  hook  is  implemented  in  the  \fChkshell.emf\fR   file,  the
-abbreviations are placed within the \fCshell.eaf\fR file, the template for the
-initialization  of the new file is  defined  in the  \fCshell.etf\fR  file. To
+The  file  hook  is  implemented  in  the  \fChksh.emf\fR   file,  the
+abbreviations are placed within the \fCsh.eaf\fR file, the template for the
+initialization  of the new file is  defined  in the  \fCdefault.etf\fR  file. To
 add your own abbreviations or your own template copy the files to your config
 folder and edit them within this folder.
 .SH BUGS
-Functions  defined without using the function  keyword can't currenly folded
-and as well do not appear in the item-list outline.
+None reported.
 .PP
 There is a heavy bias towards Bourne, Korn and Zsh shells. The authors are not 
 csh shell users so have probably missed a lot of csh features.

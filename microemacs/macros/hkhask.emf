@@ -42,7 +42,10 @@ set-variable .fhook-hask.collapse-mnext  "-1"
   hilight .hilight.hask 4 "{-" "-}" "" .scheme.comment
   
   hilight .hilight.hask 0x804 "\"" "\"" "\\"  .scheme.string
-  hilight .hilight.hask 0x804 "'" "'" "\\"    .scheme.string
+  ; not a bracket as a ' is valid in a name
+  hilight .hilight.hask 0 "'.'"               .scheme.string
+  hilight .hilight.hask 0 "'\\\\[^'\n]+'"     .scheme.string
+  hilight .hilight.hask 0 "'\\\\''"           .scheme.string
   
   hilight .hilight.hask 2 "^import"     .scheme.prepro
   hilight .hilight.hask 2 "^module"     .scheme.prepro  

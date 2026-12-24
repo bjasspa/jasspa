@@ -47,16 +47,22 @@ The  template   provides  minimal   hilighting  ,  but  allows  the  different
 components of the file to be differentiated.
 .IP "\fBFolding and Information Hiding\fR"
 Generic  folding is enabled  within the ini files. The folds occur about
-lines with leading square brackets \fB[\fR...\fB[\fR located on the left-hand margin.
+lines with leading square brackets \fB[\fR...\fB]\fR located on the left-hand margin.
 .Ht collapse-all 3
 (un)folds all regions in the file,
 .Ht collapse-current 3
 (un)folds the current region.
+.IP "\fBNavigation via Item List\fR"
+The section names may be listed using
+.Ht item-list 3 .
 .SH BUGS
 None reported.
 .SH "SEE ALSO"
 .na
-.Ht bat 9 .
+.Ht bat 9 ,
+.Ht collapse-all 3 ,
+.Ht collapse-current 3 ,
+.Ht item-list 3 .
 .sp 1
 .Hl "Supported File Types" FileTypes -
 .ad

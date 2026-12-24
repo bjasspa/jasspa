@@ -48,6 +48,9 @@ public static class hktest_item_class
     }
 
     internal static async void hktest_func_two(string[] args) {
+        while (args == null) {
+            break;
+        }
         switch (args.Length)
         {
         case 0:

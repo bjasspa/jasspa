@@ -40,6 +40,8 @@ set-variable .fhook-haxe.item-list-s5 "^interface[ \t]+\\(\\w+\\)"
 set-variable .fhook-haxe.item-list-r5 "Iface \CCb\\1\CCA"
 set-variable .fhook-haxe.item-list-s6 "^typedef[ \t]+\\(\\w+\\)"
 set-variable .fhook-haxe.item-list-r6 "Tdef \CCb\\1\CCA"
+set-variable .fhook-haxe.item-list-s7 "^\\(enum[ \t]+\\)?abstract[ \t]+\\(\\w+\\)[ \t]*("
+set-variable .fhook-haxe.item-list-r7 "Abst \CCb\\2\CCA"
 
 !if &not &exist .hilight.haxe
   ; hilighting uses 3 schemes (.haxe, .haxedoc & .pcsdoc), normal indent uses 1 scheme & alt indent uses 3 (.haxe, .haxe-comm & .haxeT) so reserve 3 hilighting/indent schemes upfront
@@ -51,10 +53,9 @@ set-variable .fhook-haxe.item-list-r6 "Tdef \CCb\\1\CCA"
   hilight .hilight.haxe 2  "//"           .scheme.comment
   hilight .hilight.haxe 20 "/\\*" "*/" "" .scheme.comment
   hilight .hilight.haxe 4 "\"" "\"" "\\"  .scheme.string
-  hilight .hilight.haxe 0 "'.'"           .scheme.quote
-  hilight .hilight.haxe 0 "'\\\\.'"       .scheme.quote
+  hilight .hilight.haxe 4 "'" "'" "\\"    .scheme.string
+  hilight .hilight.haxe 4 "~/" "/" "\\"   .scheme.string
   hilight .hilight.haxe 0 "'\\\\'"        .scheme.error
-  hilight .hilight.haxe 0 "'\\\\''"       .scheme.quote
   ; Comment TODO's, i.e. /* TODO I need to do this */
   hilight .hilight.haxe 20 "/\\*\\s+[Tt][Oo][Dd][Oo]" "*/" "" .scheme.error
   hilight .hilight.haxe 18 "//\\s*[tT][oO][dD][oO]"           .scheme.error

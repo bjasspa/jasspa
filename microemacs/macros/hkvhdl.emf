@@ -26,6 +26,22 @@ set-variable .fhook-vhdl.setup-mask "aeghikmnoptux"
 set-variable .fhook-vhdl.comment "|--||-|-- | --|r|"
 set-variable .fhook-vhdl.exact -1
 
+; setup item-list
+set-variable .fhook-vhdl.item-list-s1 "^[ \t]*entity[ \t]+\\(\\w+\\)[ \t]+is"
+set-variable .fhook-vhdl.item-list-r1 "Enty \CCb\\1\CCA"
+set-variable .fhook-vhdl.item-list-s2 "^[ \t]*architecture[ \t]+\\(\\w+\\)[ \t]+of"
+set-variable .fhook-vhdl.item-list-r2 "Arch \CCb\\1\CCA"
+set-variable .fhook-vhdl.item-list-s3 "^[ \t]*package[ \t]+\\(body[ \t]+\\)?\\(\\w+\\)[ \t]+is"
+set-variable .fhook-vhdl.item-list-r3 "Pack \CCb\\2\CCA"
+set-variable .fhook-vhdl.item-list-s4 "^[ \t]*\\(\\(pure\\|impure\\)[ \t]+\\)?function[ \t]+\\(\\w+\\)"
+set-variable .fhook-vhdl.item-list-r4 "Func \CCb\\3\CCA"
+set-variable .fhook-vhdl.item-list-s5 "^[ \t]*procedure[ \t]+\\(\\w+\\)"
+set-variable .fhook-vhdl.item-list-r5 "Proc \CCb\\1\CCA"
+set-variable .fhook-vhdl.item-list-s6 "^[ \t]*\\(\\w+\\)[ \t]*:[ \t]*process"
+set-variable .fhook-vhdl.item-list-r6 "Prcs \CCb\\1\CCA"
+set-variable .fhook-vhdl.item-list-s7 "^[ \t]*component[ \t]+\\(\\w+\\)"
+set-variable .fhook-vhdl.item-list-r7 "Comp \CCb\\1\CCA"
+
 !if &and &sin "h" .fhook-vhdl.setup &band .hilight.flags 0x02
   !if &not &exist .hilight.vhdl
     set-variable .hilight.vhdl &pinc .hilight.next 1
@@ -35,7 +51,7 @@ set-variable .fhook-vhdl.exact -1
   ;
   0 hilight .hilight.vhdl 1                  $global-scheme
   hilight   .hilight.vhdl 2 "--"             .scheme.comment
-  hilight   .hilight.vhdl 4 "\"" "\"" "\\"   .scheme.string
+  hilight   .hilight.vhdl 4 "\"" "\"" ""     .scheme.string
   hilight   .hilight.vhdl 0 "'.'"            .scheme.quote
 
   hilight   .hilight.vhdl 1 "abs"            .scheme.keyword

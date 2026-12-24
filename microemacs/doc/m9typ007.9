@@ -17,7 +17,7 @@
 bat, btm \- MS-DOS batch files
 .SH FILES
 .na
-.B hkdos.emf
+.B hkbat.emf
 \- MS-DOS hook definition
 .ad
 .SH EXTENSIONS
@@ -30,17 +30,21 @@ bat, btm \- MS-DOS batch files
 .IP "\fB-!- msdos -!-\fR"
 Recognized by MicroEmacs only.  Denotes a MS-DOS batch file.
 .SH DESCRIPTION
-The \fBdos\fR file type  templates provide simple hilighting of a MS-DOS batch
+The \fBbat\fR file type  templates provide simple hilighting of a MS-DOS batch
 file. The template  provides minimal  hilighting  support of both standard and
 4-DOS batch files. 
 .PP
 The \fIMagic String\fR may be used within the  \fBconfig.sys\fR  file to force
 hilighting of the MS-DOS configuration file.
+.IP "\fBNavigation via Item List\fR"
+The labels in the file may be listed using
+.Ht item-list 3 .
 .SH BUGS
 None reported.
 .SH "SEE ALSO"
 .na
-.Ht ini 9 .
+.Ht ini 9 ,
+.Ht item-list 3 .
 .sp 1
 .Hl "Supported File Types" FileTypes -
 .ad
