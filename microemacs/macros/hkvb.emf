@@ -50,8 +50,8 @@ set-variable .fhook-vb.collapse-mnext "-1"
   0 hilight .hilight.vb 3 100          $global-scheme
   hilight .hilight.vb 4 "\"" "\"" ""   .scheme.string
   hilight .hilight.vb 2 "^#"           .scheme.prepro
-  hilight .hilight.vb 2 "'"            .scheme.comment
-  hilight .hilight.vb 0x23 "rem"       .scheme.comment
+  hilight .hilight.vb 18 "'"           .scheme.comment
+  hilight .hilight.vb 0x33 "rem"       .scheme.comment
   hilight .hilight.vb 0 "^\\w+:"       .scheme.link
   ; Operators
   hilight .hilight.vb 0 "<>"           .scheme.operator

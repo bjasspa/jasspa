@@ -267,7 +267,7 @@ set-variable .fhook-postfix.comment "|#||#|# | #|r|"
   hilight .hilight.postfixVar 4    "\\${" "}" ""     .scheme.variable
   hilight .hilight.postfixVar 4    "{" "}" ""        .scheme.variable
   hilight .hilight.postfixVar 4    "\\$(" ")" ""     .scheme.variable
-  hilight .hilight.postfixVar 0x80 "}"  .hilight.sh    .scheme.variable
+  hilight .hilight.postfixVar 0x80 "}"  .hilight.postfix .scheme.variable
 !endif
 
 buffer-init-fhook "postfix"

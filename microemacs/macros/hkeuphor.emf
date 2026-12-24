@@ -97,10 +97,28 @@ set-variable .fhook-euphor.item-list-r4 "Proc \CCb\\2\CCA"
   hilight .hilight.euphor 1 "elsedef  "    .scheme.prepro
   hilight .hilight.euphor 4 "\"" "\"" "\\" .scheme.string
   hilight .hilight.euphor 4 "'" "'" "\\"   .scheme.string
+  hilight .hilight.euphor 4 "`" "`" ""     .scheme.string
+  hilight .hilight.euphor 20 "/\\*" "*/" "" .scheme.comment
 !endif
 
 !if &sin "d" .fhook-euphor.setup
-  0 indent .hilight.euphor 1 10
+  ; use a separate scheme within block comments so words in them are not taken as tokens
+  !if &not &exi .indent.euphor-comm
+    set-variable .indent.euphor-comm &pinc .hilight.next 1
+    set-variable .indent.euphorT &pinc .hilight.next 1
+  !endif
+  0 indent .indent.euphor-comm 1 20
+  0 indent .indent.euphorT 1 500
+  0 indent .hilight.euphor 3 10 .indent.euphorT
+  indent .indent.euphorT t "/\\*" .indent.euphor-comm
+  indent .hilight.euphor x "/\\*" 1 .indent.euphor-comm
+  indent .indent.euphor-comm x "\\*/" -1 0
+  indent .indent.euphorT t "\\*/" 0
+  indent .hilight.euphor o "\\*/" -1
+  indent .indent.euphorT e "\"" "\"" "\\"
+  indent .indent.euphorT e "'" "'" "\\"
+  indent .indent.euphorT e "`" "`" ""
+  indent .indent.euphorT i "--"
 
   indent .hilight.euphor N "function"      t
   indent .hilight.euphor O "end function" -t
@@ -119,8 +137,10 @@ set-variable .fhook-euphor.item-list-r4 "Proc \CCb\\2\CCA"
   indent .hilight.euphor N "ifdef"         t
   indent .hilight.euphor S "elsifdef"     -t
   indent .hilight.euphor S "elsedef"      -t
-  indent .hilight.euphor O "end if"       -t
+  indent .hilight.euphor O "end ifdef"    -t
   indent .hilight.euphor i "--"
+  indent .hilight.euphor e "\"" "\"" "\\"
+  indent .hilight.euphor e "`" "`" ""
 !endif
 
 buffer-init-fhook "euphor"

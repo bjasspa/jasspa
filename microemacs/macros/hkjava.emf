@@ -48,7 +48,7 @@ set-variable .fhook-java.item-list-s4 "^[ \t]*\\(\\(public\\|private\\|protected
 set-variable .fhook-java.item-list-r4 "Enum \CCb\\3\CCA"
 
 !if &not &exist .hilight.java
-  ; hilighting uses 3 schemes (.java, .javadoc & .pjavadoc), normal indent uses 1 scheme & alt indent uses 3 (.java, .java-comm & .javaT) so reserve 3 hilighting/indent schemes upfront
+  ; hilighting uses 3 schemes (.java, .javadoc & .pjavadoc), normal indent uses 1 scheme & alt indent uses 3 (.java or .javae, .java-comm & .javaT) so reserve 3 hilighting/indent schemes upfront
   set-variable .hilight.java &pinc .hilight.next 3
 !endif
 !if &and &sin "h" .fhook-java.setup &band .hilight.flags 0x02
@@ -186,65 +186,7 @@ set-variable .fhook-java.item-list-r4 "Enum \CCb\\3\CCA"
 !endif
 !if &sin "d" .fhook-java.setup
   !if &sin "l" .fhook-java.setup
-    ; TODO: With improvements to native C indenter to support C++ & Java, not sure if this is required
-    ; Alternative java indentation scheme to handle more
-    ; situations. We also define a "java comment" indentation scheme,
-    ; this will help with comment content from intefering with the code
-    ; indentation.
-    ;
-    ; Indentation Limitations:
-    ;
-    ; 1. Braceless conditionals are not handled. This is considered bad
-    ;    style by many, so use braces. Change
-    ;      if (true)
-    ;          foo();
-    ;    To
-    ;      if (true) {
-    ;          foo();
-    ;      }
-    ;
-    ; 2. Continued lines are partially handled. Only lines that begin with
-    ;    "." and basic math operators except * which inteferes with comments
-    ;    are understood to be part of the previous line. For example:
-    ;      int x = foo
-    ;          .getThing()
-    ;          .getX()
-    ;          + 4;
-    !if &not &exi .indent.java-comm
-      set-variable .indent.java-comm &add .hilight.java 1
-      set-variable .indent.javaT  &add .hilight.java 2
-    !endif
-    0 indent .indent.java-comm 1 20
-    0 indent .indent.javaT 1 500
-    0 indent .hilight.java 2 20 .indent.javaT
-    ; strings
-    indent .hilight.java e "\"" "\"" "\\"
-    indent .hilight.java e "\'" "\'" "\\"
-    ; standard braces
-    indent .hilight.java n "{"  t
-    indent .hilight.java o "}" -t
-    indent .hilight.java n "(" 3/2t
-    indent .hilight.java o ")" -3/2t
-    ; line continuation
-    indent .hilight.java s "^\\s*[.+-/%][^*/]" t
-    ; switch to comment indentation mode
-    indent .indent.javaT t "/\\*"   .indent.java-comm
-    indent .hilight.java  x "/\\*" 1 .indent.java-comm
-    indent .indent.java-comm x "\\*/" -1 0
-    indent .indent.javaT t "\\*/" 0
-    indent .hilight.java o "\\*/" -1
-    ; ignore line comments
-    indent .hilight.java i "//"
-    ; ignore anotations that are on a line by themselves
-    indent .hilight.java i "^\\s*@\\w+$"
-    indent .hilight.java i "^\\s*@\\w+\\s*(.+)$"
-    ; fix switch/case statements
-    indent .hilight.java s "^\\s*case\\s[^:]+:" -t
-    indent .hilight.java s "^\\s*default\\s*:" -t
-    ; fix throws/implements/extends indent
-    indent .hilight.java s "^\\s*throws\\s" t
-    indent .hilight.java s "^\\s*implements\\s" t
-    indent .hilight.java s "^\\s*extends\\s" t
+    set-variable .hilight.javae .hilight.java
   !else
     ; Use the 'C' indentation framework.
     0 indent .hilight.java 12
@@ -253,7 +195,71 @@ set-variable .fhook-java.item-list-r4 "Enum \CCb\\3\CCA"
       ; limit continuation indentation
       indent .hilight.java "x" 5t
     !endif
+    ; the C indenter cannot be used within other files, so they need the alternative as well
+    !if &not &and &exi .hilight.javae &not &equ .hilight.javae .hilight.java
+      set-variable .hilight.javae &pinc .hilight.next 1
+    !endif
   !endif
+  ; Alternative java indentation scheme required by jsp and other html base files with embeded java.
+  ; The C-based indenter is generally better so used for plain Java files.
+  ;
+  ; Indentation Limitations:
+  ;
+  ; 1. Braceless conditionals are not handled. This is considered bad
+  ;    style by many, so use braces. Change
+  ;      if (true)
+  ;          foo();
+  ;    To
+  ;      if (true) {
+  ;          foo();
+  ;      }
+  ;
+  ; 2. Continued lines are partially handled. Only lines that begin with
+  ;    "." and basic math operators except * which inteferes with comments
+  ;    are understood to be part of the previous line. For example:
+  ;      int x = foo
+  ;          .getThing()
+  ;          .getX()
+  ;          + 4;
+  !if &not &exi .indent.java-comm
+    set-variable .indent.java-comm &add .hilight.java 1
+    set-variable .indent.javaT  &add .hilight.java 2
+  !endif
+  0 indent .indent.java-comm 1 20
+  0 indent .indent.javaT 1 500
+  0 indent .hilight.javae 2 20 .indent.javaT
+  ; strings
+  indent .hilight.javae e "\"" "\"" "\\"
+  indent .hilight.javae e "\'" "\'" "\\"
+  ; standard braces
+  indent .hilight.javae n "{"  t
+  indent .hilight.javae o "}" -t
+  indent .hilight.javae n "(" 3/2t
+  indent .hilight.javae o ")" -3/2t
+  ; line continuation
+  indent .hilight.javae s "^\\s*[.+-/][^*/]" t
+  ; not the %> of a jsp
+  indent .hilight.javae s "^\\s*%[^>]" t
+  ; switch to comment indentation mode
+  indent .indent.javaT t "/\\*"   .indent.java-comm
+  indent .hilight.javae  x "/\\*" 1 .indent.java-comm
+  indent .indent.java-comm x "\\*/" -1 .hilight.javae
+  indent .indent.javaT t "\\*/" .hilight.javae
+  indent .hilight.javae n "\\*/" -1
+  ; ignore line comments
+  indent .hilight.javae i "//"
+  ; ignore anotations that are on a line by themselves
+  indent .hilight.javae i "^\\s*@\\w+$"
+  indent .hilight.javae i "^\\s*@\\w+\\s*(.+)$"
+  ; fix switch/case statements
+  indent .hilight.javae s "^\\s*case\\s[^:]+:" -t
+  indent .hilight.javae s "^\\s*default\\s*:" -t
+  ; fix throws/implements/extends indent
+  indent .hilight.javae s "^\\s*throws\\s" t
+  indent .hilight.javae s "^\\s*implements\\s" t
+  indent .hilight.javae s "^\\s*extends\\s" t
+  ; let html based files use the alternative indent for any java
+  set-variable .indent.java .hilight.javae
 !endif
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; Begin hook - entering the buffer - save the current fill-ignore characters

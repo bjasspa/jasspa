@@ -74,7 +74,7 @@ set-variable .fhook-cfml.item-list-r5 "Func \CCb\\1\CCA"
   hilight .hilight.cfmsql     0x80 "</cfquery>"  .hilight.cfml      .scheme.keyword
   ;
   hilight .hilight.cfml       0x80 "<cfscript>"  .hilight.cfmscript .scheme.prepro
-  hilight .hilight.cfmscript 0x80 "</cfscript>" 0   .scheme.prepro
+  hilight .hilight.cfmscript 0x90 "</cfscript>" 0   .scheme.prepro
 !endif
 
 !if &not &sin "d" .fhook-cfml.setup
@@ -191,6 +191,7 @@ set-variable .fhook-cfml.item-list-r5 "Func \CCb\\1\CCA"
   
   ; Switch to the script indentation
   indent .hilight.cfmscript w "</cfscript>" -t .hilight.cfml
+  indent .hilight.cfmscript w "//[^<]*</cfscript>" -t .hilight.cfml
   indent .hilight.cfml w "</cfscript>" -t .hilight.cfml
   
   ; picking up the </script> seems wrong, but the look-back cfmtag can incorrectly
@@ -198,9 +199,9 @@ set-variable .fhook-cfml.item-list-r5 "Func \CCb\\1\CCA"
   indent .hilight.cfmscript w "</script>" -t .hilight.cfml
   
   ; Quick lookback items
-  indent .hilight.cfml t "<cfscript>"       .indent.cfmscript
+  indent .hilight.cfmltag t "<cfscript>"    .indent.cfmscript
   ;        indent .hilight.cfmscript t "</cfscript>" 0
-  indent .hilight.cfml t "</cfscript>" 0
+  indent .hilight.cfmltag t "</cfscript>" 0
   indent .hilight.cfml x "<cfscript>" t        .indent.cfmscript
 !endif
 

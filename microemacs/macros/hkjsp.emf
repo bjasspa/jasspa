@@ -56,22 +56,26 @@ set-variable .fhook-jsp.comment-1 "|<!--|-->| |    | ||"
   !if &exist .hilight.java
     hilight .hilight.jsp        0x80 "<%" .hilight.java .scheme.prepro
     hilight .hilight.jsptag     0x80 "<%" .hilight.java .scheme.prepro
-    hilight .hilight.java       0x80 "%>" 0 .scheme.prepro
+    hilight .hilight.java       0x90 "%>" 0 .scheme.prepro
+    ; a %> also ends a // comment
+    hilight .hilight.java     0x1004 "//" "\\}%>" "" .scheme.comment
   !endif
   !if &exist .hilight.javascript
     ; %> does not terminate a javascript block but a java section can
     ; be classed as javascript due to the fast lookback tokens
-    hilight .hilight.javascript 0x80 "%>" 0 .scheme.prepro
+    hilight .hilight.javascript 0x90 "%>" 0 .scheme.prepro
   !endif
 !endif
 !if &sin "d" .fhook-jsp.setup
   !if &exist .indent.java
-    indent .hilight.jsptag t "<%" .indent.java
+    ; not a <%-- comment or <%@ directive
+    indent .hilight.jsptag t "<%\\}[^-@]" .indent.java
     indent .hilight.jsptag t "%>" .hilight.jsp
 
-    indent .hilight.jsp x "^<%" 0 .indent.java
-    indent .hilight.jsp x ".<%" t .indent.java
+    indent .hilight.jsp x "^<%\\}[^-@]" 0 .indent.java
+    indent .hilight.jsp x ".<%\\}[^-@]" t .indent.java
     indent .indent.java w "%>" -t 0
+    indent .indent.java w "//[^%]*%>" -t 0
   !endif
   !if &exist .indent.javascript
     indent .indent.javascript t "^\\s*\\{}\\s*$"  .indent.javascript
@@ -80,6 +84,7 @@ set-variable .fhook-jsp.comment-1 "|<!--|-->| |    | ||"
     ; %> does not terminate a javascript block but a java section can
     ; be classed as javascript due to the fast lookback tokens
     indent .indent.javascript w "%>" -t 0
+    indent .indent.javascript w "//[^%]*%>" -t 0
   !endif
 !endif
 

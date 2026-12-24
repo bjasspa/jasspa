@@ -57,13 +57,16 @@ version of \*(mS using the
 command.
 .IP "\fBFolding and Information Hiding\fR"
 Generic  folding is enabled  within the PlantUML files. The folds occur about
-the \fBstyle\fR sectionss located on the left-hand margin at the beginning 
+the \fBstyle\fR sections located on the left-hand margin at the beginning 
 of the line and the closing style tag. 
 The following commands are supported to show and hide the function bodies.
 .Ht collapse-all 3
 (un)folds all regions in the file,
 .Ht collapse-current 3
 (un)folds the current region.
+.IP "\fBNavigation via Item List\fR"
+The classes, interfaces, enums and packages of the file may be listed using
+.Ht item-list 3 .
 .IP "\fBShort Cuts\fR"
 The short cut keys used within the buffer are:
 .IP
@@ -90,8 +93,9 @@ No serious known so far.
 .Ht collapse-current 3 ,
 .Ht dot 9 ,
 .Ht expand-abbrev-handle 3 ,
+.Ht item-list 3 ,
 .Ht restyle-buffer 3 ,
-.Ht restyle-region 3 ,
+.Ht restyle-region 3 .
 .sp 1
 .Hl "Supported File Types" FileTypes -
 .ad

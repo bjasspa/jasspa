@@ -71,7 +71,10 @@ set-variable .fhook-php.item-list-r6 "Clss \CCb\\4\CCA"
     hilight .hilight.php      0x180 "}$"       .hilight.phpscript $global-scheme
     hilight .hilight.phptag    0x80 "<\\?"     .hilight.phpscript .scheme.prepro
     hilight .hilight.phptag    0x80 "<\\?php"  .hilight.phpscript .scheme.prepro
-    hilight .hilight.phpscript 0x80 "\\?>" 0   .scheme.prepro
+    hilight .hilight.phpscript 0x90 "\\?>" 0   .scheme.prepro
+    !if &exist .hilight.phpsdoxygen
+      hilight .hilight.phpsdoxygen 0x80 "\\?>" 0 .scheme.prepro
+    !endif
   !endif
 !endif
 !if &sin "d" .fhook-php.setup
@@ -93,6 +96,8 @@ set-variable .fhook-php.item-list-r6 "Clss \CCb\\4\CCA"
     indent .hilight.php x "^<\\?"    0 .indent.phpscript
     indent .hilight.php x ".<\\?"    t .indent.phpscript
     indent .hilight.phpscript w "\\?>" -t 0
+    indent .hilight.phpscript w "//[^?]*\\?>" -t 0
+    indent .hilight.phpscript w "#[^?]*\\?>" -t 0
     ; picking up the </script> seems wrong, but the look-back phptag can incorrectly
     ; identify javascript as php, this limits the damage (hopefully)
     indent .hilight.phpscript w "</script>" -t 0

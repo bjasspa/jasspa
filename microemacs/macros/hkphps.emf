@@ -608,7 +608,7 @@ set-variable .fhook-phps.comment-12 "|//||/|// | //||"
     hilight .hilight.phpsdoxygenp 0 "\\s*\\[\\s*in\\s*,\\s*out\\s*\\]" .scheme.variable
     hilight .hilight.phpsdoxygenp 0 "\\s*\\[\\s*out\\s*,\\s*in\\s*\\]" .scheme.variable
     ; We must return to C when we see the close of comment "*/"
-    hilight .hilight.phpsdoxygenp 0x80 "$" .hilight.c .scheme.error
+    hilight .hilight.phpsdoxygenp 0x80 "$" .hilight.phps .scheme.error
   !endif
 
   ; let html based files use the phps hilight for any php scripts

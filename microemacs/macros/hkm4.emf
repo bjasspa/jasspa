@@ -19,6 +19,12 @@ set-variable .fhook-m4.setup &reg "/history/fhook/m4" "ghinox"
 set-variable .fhook-m4.setup-mask "aeghikmnotux"
 set-variable .fhook-m4.comment "|#||#|# | #|r|"
 
+; setup item-list
+set-variable .fhook-m4.item-list-s1 "^[ \t]*\\(m4_\\)?\\(define\\|pushdef\\)([`\\[]*\\(\\w+\\)"
+set-variable .fhook-m4.item-list-r1 "Macr \CCb\\3\CCA"
+set-variable .fhook-m4.item-list-s2 "^[ \t]*\\(AC_DEFUN\\(_ONCE\\)?\\|AU_DEFUN\\)([`\\[]*\\(\\w+\\)"
+set-variable .fhook-m4.item-list-r2 "Macr \CCb\\3\CCA"
+
 !if &and &sin "h" .fhook-m4.setup &band .hilight.flags 0x02
   !if &not &exist .hilight.m4
     set-variable .hilight.m4 &pinc .hilight.next 1
@@ -31,8 +37,7 @@ set-variable .fhook-m4.comment "|#||#|# | #|r|"
   ; comments, strings and quotes
   ;hilight .hilight.m4    4  "``" "''" "\\"     .scheme.string ; This is not good
   ;hilight .hilight.m4    4  "`" "'" "\\"       .scheme.string ; This is not good
-  hilight .hilight.m4    2 "^\\s*#"             .scheme.comment
-  hilight .hilight.m4    2 "[^$']*#"            .scheme.comment
+  hilight .hilight.m4    2 "#"                  .scheme.comment
   ; keywords
   hilight .hilight.m4    1 "builtin"            .scheme.keyword
   hilight .hilight.m4    1 "changecom"          .scheme.keyword
@@ -42,7 +47,7 @@ set-variable .fhook-m4.comment "|#||#|# | #|r|"
   hilight .hilight.m4    1 "define"             .scheme.keyword
   hilight .hilight.m4    1 "defn"               .scheme.keyword
   hilight .hilight.m4    1 "divert"             .scheme.keyword
-  hilight .hilight.m4    1 "dnl"                .scheme.keyword
+  hilight .hilight.m4    3 "dnl"                .scheme.comment
   hilight .hilight.m4    1 "dumpdef"            .scheme.keyword
   hilight .hilight.m4    1 "esyscmd"            .scheme.keyword
   hilight .hilight.m4    1 "ifdef"              .scheme.keyword

@@ -1,0 +1,28 @@
+@startuml
+' hktest_comment header hktest_indent
+title hktest_code_0
+/' hktest_comment one
+ ' hktest_comment_cont
+ '/
+<style>
+hktest_body_style {
+    FontSize 12
+}
+</style>
+title hktest_code_a
+actor hktest_code_b
+participant "it's hktest_string_a" as hktest_code_c
+hktest_code_b -> hktest_code_c : http://x.com/hktest_code_d don't
+/' hktest_comment two '/
+class hktest_item_class {
+    +int hktest_code_e
+    void run()
+}
+package "hktest_item_pack" {
+    class hktest_item_other {
+        int b
+    }
+}
+' hktest_comment three
+hktest_item_class --> hktest_item_other
+@enduml

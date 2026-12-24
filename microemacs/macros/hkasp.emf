@@ -44,7 +44,7 @@ execute-file "htmlcore" "asp"
     hilight .hilight.asp      0xa0 "End Function$" .hilight.vbscript .scheme.keyword
     hilight .hilight.asp      0xa0 "End Sub$" .hilight.vbscript .scheme.keyword
     hilight .hilight.asptag   0x80 "<%" .hilight.vbscript .scheme.prepro
-    hilight .hilight.vbscript 0x80 "%>" 0 .scheme.prepro
+    hilight .hilight.vbscript 0x90 "%>" 0 .scheme.prepro
 
     hilight .hilight.vbscript 1 "Request.Cookies" .scheme.function
     hilight .hilight.vbscript 1 "Request.Form" .scheme.function
@@ -68,10 +68,13 @@ execute-file "htmlcore" "asp"
     indent .hilight.asptag t "^[\t ]*End Function$" .hilight.vbscript
     indent .hilight.asptag t "^[\t ]*End Sub$" .hilight.vbscript
     indent .hilight.asptag t "%>" .hilight.asp
+    ; a vb comment, the ' would be taken as the start of a string
+    indent .hilight.asptag t "'[^%']*%>" .hilight.asp
 
     indent .hilight.asp x "^<%" 0 .indent.vbscript
     indent .hilight.asp x ".<%" t .indent.vbscript
     indent .indent.vbscript w "%>" -t 0
+    indent .indent.vbscript w "'[^%]*%>" -t 0
   !endif
 !endif
 

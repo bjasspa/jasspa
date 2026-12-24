@@ -170,7 +170,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
       set-variable #l6 #l4
     !elif &seq #l3 "string"
       set-variable #l6 #l5
-    !elif &seq #l3 "item"
+    !elif &or &seq #l3 "item" &seq #l3 "body"
       ; some hilight these in the string scheme
       set-variable #l6 &not #l4
     !else
@@ -396,7 +396,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   !if &not $buffer-indent
     !iif #l0  0 hkt-check "indent" "the file has hktest_indent but the hook has no auto indent"
     !return
-  !elif &not #l0
+  !elif &not &or #l0 &sin "/hktest_embed." $HKT_FILE
     0 hkt-check "test file" "the hook has auto indent but the file has no hktest_indent"
     !return
   !endif
@@ -529,6 +529,11 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   yank
   -1 yank
   hkt-hilight
+  ; the comments are those of the embedded languages, the rest is tested by the other files
+  !if &sin "/hktest_embed." $HKT_FILE
+    !iif $buffer-indent  hkt-indent
+    !return
+  !endif
   hkt-comment-style
   hkt-comment-line
   hkt-items

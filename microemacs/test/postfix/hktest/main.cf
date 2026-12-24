@@ -1,0 +1,6 @@
+# hktest_comment header
+# hktest_comment_cont
+hktest_code_a = ${hktest_code_b}
+# hktest_comment one
+hktest_code_c = ${hktest_code_d?yes} "hktest_string_a"
+hktest_code_e = $hktest_code_f, "hktest_string_b"

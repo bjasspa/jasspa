@@ -24,16 +24,18 @@ set-variable .fhook-vala.collapse-close "^}"
 set-variable .fhook-vala.collapse-mclose "1"
 set-variable .fhook-vala.collapse-mnext "-1"
 
-set-variable .fhook-vala.item-list-s1 "^\\(\\w+[ \t]+\\)\\(\\w+\\)[ \t]*("
-set-variable .fhook-vala.item-list-r1 "Func \CCb\\2\CCA"
-set-variable .fhook-vala.item-list-s2 "^    \\(\\w+[ \t]+\\)\\(\\w+\\)[ \t]*("
-set-variable .fhook-vala.item-list-r2 "  Func \CCb\\2\CCA"
-set-variable .fhook-vala.item-list-s3 "^[ \t]*\\(public[ \t]\\)?class +\\(\\w+\\)"
-set-variable .fhook-vala.item-list-r3 "Clss \CCb\\2\CCA"
-set-variable .fhook-vala.item-list-s4 "^[ \t]*struct[ \t]+\\(\\w+\\)[ \t]+{"
-set-variable .fhook-vala.item-list-r4 "Strc \CCb\\1\CCA"
-set-variable .fhook-vala.item-list-s4 "^[ \t]*enum[ \t]+\\(\\w+\\)[ \t]+{"
-set-variable .fhook-vala.item-list-r4 "Enum \CCb\\1\CCA"
+set-variable .fhook-vala.item-list-s1 "^[ \t]*[a-zA-Z_@][a-zA-Z0-9_<>,.?*\\[\\] \t]*[ \t>?*\\]]\\([a-hj-zA-Z_][\\w.]*\\|i[^f\n (]\\w*\\|if\\w+\\)[ \t]*([^\n;{}]*)[^\n;(){}]*{"
+set-variable .fhook-vala.item-list-r1 "Func \CCb\\1\CCA"
+set-variable .fhook-vala.item-list-s2 "^[ \t]*\\(\\(public\\|private\\|protected\\|internal\\|static\\|abstract\\|sealed\\|partial\\)[ \t]+\\)*class[ \t]+\\([\\w.]+\\)"
+set-variable .fhook-vala.item-list-r2 "Clss \CCb\\3\CCA"
+set-variable .fhook-vala.item-list-s3 "^[ \t]*\\(\\(public\\|private\\|protected\\|internal\\|static\\|abstract\\|sealed\\|partial\\)[ \t]+\\)*struct[ \t]+\\([\\w.]+\\)"
+set-variable .fhook-vala.item-list-r3 "Strc \CCb\\3\CCA"
+set-variable .fhook-vala.item-list-s4 "^[ \t]*\\(\\(public\\|private\\|protected\\|internal\\|static\\|abstract\\|sealed\\|partial\\)[ \t]+\\)*enum[ \t]+\\([\\w.]+\\)"
+set-variable .fhook-vala.item-list-r4 "Enum \CCb\\3\CCA"
+set-variable .fhook-vala.item-list-s5 "^[ \t]*\\(\\(public\\|private\\|protected\\|internal\\|static\\|abstract\\|sealed\\|partial\\)[ \t]+\\)*interface[ \t]+\\([\\w.]+\\)"
+set-variable .fhook-vala.item-list-r5 "Intf \CCb\\3\CCA"
+set-variable .fhook-vala.item-list-s6 "^[ \t]*\\(\\(public\\|private\\|protected\\|internal\\|static\\|abstract\\|sealed\\|partial\\)[ \t]+\\)*namespace[ \t]+\\([\\w.]+\\)"
+set-variable .fhook-vala.item-list-r6 "Nmsp \CCb\\3\CCA"
 
 !if &not &exist .hilight.vala
   set-variable .hilight.vala  &pinc .hilight.next 1
@@ -51,7 +53,7 @@ set-variable .fhook-vala.item-list-r4 "Enum \CCb\\1\CCA"
   ; Strings
   hilight .hilight.vala  4 "\"" "\"" "\\"  .scheme.string
   hilight .hilight.vala  4 "\'" "\'" "\\"  .scheme.string
-  hilight .hilight.vala  4 "\"\"\"" "\"\"\"" "\\"  .scheme.quote
+  hilight .hilight.vala  0x0804 "\"\"\"" "\"\"\"" ""  .scheme.quote
   ; go string literal /.foo[0-9]\s*bar/ hiligh gets confused with simple division.
   ;hilight .hilight.vala  4 "/" "/" "" .scheme.quote
 
@@ -149,6 +151,9 @@ set-variable .fhook-vala.item-list-r4 "Enum \CCb\\1\CCA"
   indent .hilight.vala n "{"  t
   indent .hilight.vala o "}" -t
   indent .hilight.vala e "\"" "\"" "\\"
+  indent .hilight.vala e "'" "'" "\\"
+  indent .hilight.vala i "//"
+  indent .hilight.vala b "/\\}\\*" "\\*/"
   indent .hilight.vala b "\\[" "]"
   indent .hilight.vala b "(" ")"
 !endif

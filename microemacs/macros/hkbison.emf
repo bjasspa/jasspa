@@ -65,10 +65,12 @@ set-variable .fhook-bison.setup-flags   "|l|q|r|v|"
 set-variable .fhook-bison.setup-labels  "|Doxygen highlighting|<stdint.h> hilighting|Brace highlighting|Bad C highlighting|"
 
 ; Setup the item lists
-set-variable .fhook-bison.item-list-s1 "^\\(\\w+\\)\\s*:"
+set-variable .fhook-bison.item-list-s1 "^\\([a-zA-Z_.][\\w.]*\\)[ \t]*:"
 set-variable .fhook-bison.item-list-r1 "Rule \CCb\\1\CCA"
-set-variable .fhook-bison.item-list-s2 "^\\(static[ \t]+\\|extern[ \t]+\\)?\\(const[ \t]+\\)?\\(union[ \t]+\\)?\\(struct[ \t]+\\)?\\(\\w+[\\* \\t]+\\)?\\(\\w+\\)[ \t]*("
-set-variable .fhook-bison.item-list-r2 "Func \CCb\\6\CCA"
+set-variable .fhook-bison.item-list-s2 "^\\([a-z_.][a-z0-9_.]*\\)[ \t]*$"
+set-variable .fhook-bison.item-list-r2 "Rule \CCb\\1\CCA"
+set-variable .fhook-bison.item-list-s3 "^\\(static[ \t]+\\|extern[ \t]+\\)?\\(const[ \t]+\\)?\\(union[ \t]+\\)?\\(struct[ \t]+\\)?\\(\\w+[\\* \\t]+\\)?\\(\\w+\\)[ \t]*("
+set-variable .fhook-bison.item-list-r3 "Func \CCb\\6\CCA"
 
 !if &and &sin "h" .fhook-bison.setup &band .hilight.flags 0x02
   ; Hi-light LEX/YACC Mode
@@ -144,22 +146,22 @@ set-variable .fhook-bison.item-list-r2 "Func \CCb\\6\CCA"
   hilight .hilight.bison    0 "__TIME__"     .scheme.prepro
   hilight .hilight.bison    1 "NULL"         .scheme.prepro
   ; Add YACC tokens - do not appear in typical 'C' space.
-  hilight .hilight.bison 0x22 "%token"       .scheme.prepro
-  hilight .hilight.bison 0x22 "%union"       .scheme.prepro
-  hilight .hilight.bison 0x22 "%type"        .scheme.prepro
-  hilight .hilight.bison 0x22 "%start"       .scheme.prepro
-  hilight .hilight.bison 0x22 "%%"           .scheme.prepro
-  hilight .hilight.bison 0x22 "%{"           .scheme.prepro
-  hilight .hilight.bison 0x22 "%}"           .scheme.prepro
+  hilight .hilight.bison 0x32 "%token"       .scheme.prepro
+  hilight .hilight.bison 0x32 "%union"       .scheme.prepro
+  hilight .hilight.bison 0x32 "%type"        .scheme.prepro
+  hilight .hilight.bison 0x32 "%start"       .scheme.prepro
+  hilight .hilight.bison 0x32 "%%"           .scheme.prepro
+  hilight .hilight.bison 0x32 "%{"           .scheme.prepro
+  hilight .hilight.bison 0x32 "%}"           .scheme.prepro
   ; Add LEX tokens - do not appeat in typical 'C' space.
-  hilight .hilight.bison 0x22 "%a"           .scheme.prepro
-  hilight .hilight.bison 0x22 "%p"           .scheme.prepro
-  hilight .hilight.bison 0x22 "%e"           .scheme.prepro
-  hilight .hilight.bison 0x22 "%k"           .scheme.prepro
-  hilight .hilight.bison 0x22 "%n"           .scheme.prepro
-  hilight .hilight.bison 0x22 "%o"           .scheme.prepro
+  hilight .hilight.bison 0x32 "%a"           .scheme.prepro
+  hilight .hilight.bison 0x32 "%p"           .scheme.prepro
+  hilight .hilight.bison 0x32 "%e"           .scheme.prepro
+  hilight .hilight.bison 0x32 "%k"           .scheme.prepro
+  hilight .hilight.bison 0x32 "%n"           .scheme.prepro
+  hilight .hilight.bison 0x32 "%o"           .scheme.prepro
   ; Add LEX tokens for multiple states
-  hilight .hilight.bison 0x22 "%x"           .scheme.prepro
+  hilight .hilight.bison 0x32 "%x"           .scheme.prepro
   hilight .hilight.bison 0    "<[A-Z_0-9]+>" .scheme.prepro
   ;
   hilight .hilight.bison    1 "\\$[$0-9]+"   .scheme.prepro
@@ -168,10 +170,10 @@ set-variable .fhook-bison.item-list-r2 "Func \CCb\\6\CCA"
     hilight .hilight.bison 1 "\\d+"        .scheme.constant
     hilight .hilight.bison 1 "-\\d+"       .scheme.constant
     hilight .hilight.bison 1 "0[xX]\\h+"   .scheme.constant
-    hilight .hilight.bison 1 "d+\\.d+"     .scheme.constant
-    hilight .hilight.bison 1 "-d+\\.d+"    .scheme.constant
-    hilight .hilight.bison 1 "d+\\.d+f"    .scheme.constant
-    hilight .hilight.bison 1 "-d+\\.d+f"   .scheme.constant
+    hilight .hilight.bison 1 "\\d+\\.\\d+"     .scheme.constant
+    hilight .hilight.bison 1 "-\\d+\\.\\d+"    .scheme.constant
+    hilight .hilight.bison 1 "\\d+\\.\\d+f"    .scheme.constant
+    hilight .hilight.bison 1 "-\\d+\\.\\d+f"   .scheme.constant
   !endif
 
   ; Doxygen highlighting extensions. Highlights keywords in Doxygen

@@ -26,6 +26,16 @@ set-variable .fhook-puml.collapse-close "</style>"
 set-variable .fhook-puml.collapse-mclose "1"
 set-variable .fhook-puml.collapse-mnext "-1"
 
+; setup item-list
+set-variable .fhook-puml.item-list-s1 "^[ \t]*\\(abstract[ \t]+\\)?class[ \t]+\\(\"[^\"\n]*\"\\|[^ \t\n{\"]+\\)"
+set-variable .fhook-puml.item-list-r1 "Clss \CCb\\2\CCA"
+set-variable .fhook-puml.item-list-s2 "^[ \t]*interface[ \t]+\\(\"[^\"\n]*\"\\|[^ \t\n{\"]+\\)"
+set-variable .fhook-puml.item-list-r2 "Intf \CCb\\1\CCA"
+set-variable .fhook-puml.item-list-s3 "^[ \t]*enum[ \t]+\\(\"[^\"\n]*\"\\|[^ \t\n{\"]+\\)"
+set-variable .fhook-puml.item-list-r3 "Enum \CCb\\1\CCA"
+set-variable .fhook-puml.item-list-s4 "^[ \t]*package[ \t]+\\(\"[^\"\n]*\"\\|[^ \t\n{\"]+\\)"
+set-variable .fhook-puml.item-list-r4 "Pack \CCb\\1\CCA"
+
 
 !if &not &exist .hilight.puml
   set-variable .hilight.puml &pinc .hilight.next 1
@@ -34,7 +44,7 @@ set-variable .fhook-puml.collapse-mnext "-1"
   0 hilight .hilight.puml 0                 $global-scheme
   hilight .hilight.puml 20 "/'" "'/" ""            .scheme.comment
   hilight .hilight.puml 20 "<style>" "</style>" "" .scheme.quote
-  hilight .hilight.puml 2  "'"             .scheme.comment
+  hilight .hilight.puml 0x22 "'"           .scheme.comment
   hilight .hilight.puml 4 "\"" "\"" "\\"   .scheme.string
   hilight .hilight.puml 2 "@start"         .scheme.prepro
   hilight .hilight.puml 2 "@end"           .scheme.prepro
@@ -84,7 +94,8 @@ set-variable .fhook-puml.collapse-mnext "-1"
   indent .hilight.puml o "}" -t
   indent .hilight.puml c "\\\\\\s " 3/2t
   indent .hilight.puml b "\\[" "]"
-  indent .hilight.puml i "//"
-  indent .hilight.puml b "/\\*" "\\*/"
+  indent .hilight.puml b "/\\}'" "'/"
+  indent .hilight.puml i "^[ \t]*'[^/]"
+  indent .hilight.puml e "\"" "\"" ""
 !endif
 buffer-init-fhook "puml"

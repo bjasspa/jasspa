@@ -32,7 +32,13 @@ Recognized by MicroEmacs and GNU Emacs, defines the file to be a cobol file.
 .SH DESCRIPTION
 The \fBcbl\fR file type templates provide simple hilighting of Cobol 85 files,
 the template provides minimal hilighting the language syntax.
+.IP "\fBNavigation via Item List\fR"
+The program, sections and paragraphs of the file may be listed using
+.Ht item-list 3 .
 .SH NOTES
+Comment lines have a \fB*\fR in column 7, comments starting with \fB*>\fR may be
+anywhere.
+.PP
 No  special  language   features  are  provided  within  the  language  syntax
 definition.
 .SH BUGS
@@ -40,6 +46,8 @@ The Cobol hilight file is in it's infancy and a number of it's tokens may be
 misplaced.
 .SH "SEE ALSO"
 .na
+.Ht item-list 3 .
+.sp 1
 .Hl "Supported File Types" FileTypes -
 .ad
 .FH

@@ -49,15 +49,16 @@ according  to  the  current  fill  paragraph.  If  a  comment  commences  with
 \fC/***...\fR then the comment is automatically formatted to a box.
 .IP "\fBFolding and Information Hiding\fR"
 Generic  folding  is  enabled  within  the Nim file. The folds  occur  about
-functions and classes  definition and their opening brace and  a closing  
-curly brace at the  beginning  of a line.
+functions, types and classes starting at the beginning of a line, up to the next
+line which is not indented.
 .Ht collapse-all 3
 (un)folds all regions in the file,
 .Ht collapse-current 3
 (un)folds the current region.
 .IP "\fBNavigation via Item List\fR"
 The Nim mode offers beside folding as well support for displaying an outline of the
-functions and classes, if the classes package is installed of the Nim file for easy navigation using the 
+functions, procedures, methods, iterators, templates, converters, macros, object types and
+classes, if the classes package is installed, of the Nim file for easy navigation using the 
 .Ht item-list 3
 .IP "\fBAbbreviations\fR"
 The  installation  comes with a default  abbreviation  file for Nim file  editing

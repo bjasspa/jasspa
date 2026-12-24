@@ -17,7 +17,7 @@ define-macro fhook-octave
 set-variable .fhook-octave.setup &reg "/history/fhook/octave" "bdfghinopx"
 set-variable .fhook-octave.setup-mask "adefghikmnoptux"
 set-variable .fhook-octave.file-cid "#!/usr/bin/octave -W"
-set-variable .fhook-octave.comment "|#{|#}|#|# | #|r|"
+set-variable .fhook-octave.comment "|#||#|# | #|r|"
 
 ; Set up collapse for octave
 set-variable .fhook-octave.collapse-open  "^\\(function\\)"
@@ -26,12 +26,10 @@ set-variable .fhook-octave.collapse-mclose "1"
 set-variable .fhook-octave.collapse-mnext "-1"
 
 ; setup item-list
-set-variable .fhook-octave.item-list-s1 "^[ \t]*function[ \t].+=[\t ]+\\(\\w+\\)[\t ]*("
+set-variable .fhook-octave.item-list-s1 "^[ \t]*function[ \t][^\n(=]*=[ \t]*\\([\\w.]+\\)"
 set-variable .fhook-octave.item-list-r1 "Func \CCb\\1\CCA"
-set-variable .fhook-octave.item-list-s2 "^[ \t]*function[ \t]+\\(\\w+\\)[\t ]*("
+set-variable .fhook-octave.item-list-s2 "^[ \t]*function[ \t]+\\([\\w.]+\\)[ \t]*\\(($\\|[;%#(]\\|$\\)"
 set-variable .fhook-octave.item-list-r2 "Func \CCb\\1\CCA"
-set-variable .fhook-octave.item-list-s3 "^[ \t]*function[ \t]+\\(\\w+\\)[\t ]*$"
-set-variable .fhook-octave.item-list-r3 "Func \CCb\\1\CCA"
 
 !if &and &sin "h" .fhook-octave.setup &band .hilight.flags 0x02
   !if &not &exist .hilight.octave
@@ -43,6 +41,8 @@ set-variable .fhook-octave.item-list-r3 "Func \CCb\\1\CCA"
   hilight   .hilight.octave 4 "#{" "#}" ""        .scheme.comment
   hilight   .hilight.octave 4 "%{" "%}" ""        .scheme.comment
   hilight   .hilight.octave 4 "\"" "\"" "\\"      .scheme.string
+  hilight   .hilight.octave 4 "'" "'" ""          .scheme.string
+  hilight   .hilight.octave 0 "[\\])}a-zA-Z0-9_.']\\{'" $global-scheme
   ; Quote
   ;hilight   .hilight.octave 4 "'" "'" "\\"        .scheme.string
   ; Variables
@@ -135,7 +135,19 @@ set-variable .fhook-octave.item-list-r3 "Func \CCb\\1\CCA"
 !endif
 
 !if &sin "d" .fhook-octave.setup
-  0 indent .hilight.octave 1 10
+  ; use a separate scheme within block comments so words in them are not taken as tokens
+  !if &not &exi .indent.octave-comm
+    set-variable .indent.octave-comm &pinc .hilight.next 1
+    set-variable .indent.octaveT &pinc .hilight.next 1
+  !endif
+  0 indent .indent.octave-comm 1 20
+  0 indent .indent.octaveT 1 500
+  0 indent .hilight.octave 3 10 .indent.octaveT
+  indent .indent.octaveT t "^[ \t]*[%#]{[ \t]*$" .indent.octave-comm
+  indent .hilight.octave x "^[ \t]*[%#]{[ \t]*$" 0 .indent.octave-comm
+  indent .indent.octave-comm x "^[ \t]*[%#]}[ \t]*$" -0 0
+  indent .indent.octaveT t "^[ \t]*[%#]}[ \t]*$" 0
+  indent .hilight.octave o "^[ \t]*[%#]}[ \t]*$" -0
   indent .hilight.octave    N "function"        t
   indent .hilight.octave    O "endfunction"    -t
   indent .hilight.octave    N "if"              t
@@ -158,6 +170,8 @@ set-variable .fhook-octave.item-list-r3 "Func \CCb\\1\CCA"
   indent .hilight.octave    S "case"           -t
   indent .hilight.octave    S "otherwise"      -t
   indent .hilight.octave    i "#"
+  indent .hilight.octave    i "%"
+  indent .hilight.octave    e "[ \t(,;=\\[{]'" "'" ""
   indent .hilight.octave    e "\"" "\"" "\\"
 !endif
 

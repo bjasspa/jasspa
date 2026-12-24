@@ -41,8 +41,9 @@ set-variable .fhook-js.item-list-r3 "Meth \CCb\\1\CCA"
 !if &and &sin "h" .fhook-js.setup &band .hilight.flags 0x02
   ; High-light js Mode
   0 hilight .hilight.js 2 50             $global-scheme
-  hilight .hilight.js 2  "//"            .scheme.comment
-  hilight .hilight.js 20 "/\\*" "*/" ""  .scheme.comment
+  ; 0x10 on the // so a </script> or %> in it is found, so not on the /*
+  hilight .hilight.js 18 "//"            .scheme.comment
+  hilight .hilight.js 4  "/\\*" "*/" ""  .scheme.comment
   hilight .hilight.js 4 "\"" "\"" "\\"   .scheme.string
   hilight .hilight.js 0x804 "\\W\\{'" "'" "\\" .scheme.quote
   ;

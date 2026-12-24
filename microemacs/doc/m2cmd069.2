@@ -283,14 +283,15 @@ hilight 1 10 "#" "\\\\" .scheme.prepro
 \fB0x010\fR
 .RS
 .IP "If this is an end of line token (\fC0x002\fR) then"
-The rest of the line is checked for any valid brackets.
-.IP "Else if this is a bracket token (\fC0x004\fR) then"
-This is still searched for after an end of line token is found.
+The rest of the line is checked for any other tokens which also have this bit
+set.
 .IP "Else"
-Ignored
+The token is still searched for after an end of line token with this bit set is
+found. If it is a branch token (\fC0x080\fR) then hilighting  continues in the
+new scheme.
 .RE
 .IP
-This  feature  enables  the  searching  and  hilighting  of specific  brackets
+This  feature  enables  the  searching  and  hilighting  of specific  tokens
 contained within a to-end-of-line  scheme. For example, consider the following
 C code:
 .RS

@@ -17,8 +17,16 @@ define-macro fhook-cobol
 ; buffer-init variables
 set-variable .fhook-cobol.setup &reg "/history/fhook/cobol" "bghinopx"
 set-variable .fhook-cobol.setup-mask "aebghikmnoptux"
-set-variable .fhook-cobol.comment "|*||*|* | *|r|"
+set-variable .fhook-cobol.comment "|      *||*|      * |      *|r|"
 set-variable .fhook-cobol.exact -1
+
+; setup item-list
+set-variable .fhook-cobol.item-list-s1 "^[0-9 \t]*program-id[ \t]*\\.[ \t]*\\([a-z0-9_-]+\\)"
+set-variable .fhook-cobol.item-list-r1 "Prog \CCb\\1\CCA"
+set-variable .fhook-cobol.item-list-s2 "^[0-9 \t]*\\([a-z0-9_-]+\\)[ \t]+section[ \t]*\\."
+set-variable .fhook-cobol.item-list-r2 "Sect \CCb\\1\CCA"
+set-variable .fhook-cobol.item-list-s3 "^[0-9 ][0-9 ][0-9 ][0-9 ][0-9 ][0-9 ] \\([a-z0-9_-]+\\)[ \t]*\\.[ \t]*$"
+set-variable .fhook-cobol.item-list-r3 "Para \CCb\\1\CCA"
 
 !if &and &sin "h" .fhook-cobol.setup &band .hilight.flags 0x02
   ; High-light COBOL-85
@@ -29,6 +37,8 @@ set-variable .fhook-cobol.exact -1
   hilight .hilight.cobol 4 "'" "'" ""                   .scheme.string
   hilight .hilight.cobol 4 "\"" "\"" ""                 .scheme.string
   hilight .hilight.cobol 0x102 "*"                      .scheme.comment
+  hilight .hilight.cobol 2 "^[ 0-9][ 0-9][ 0-9][ 0-9][ 0-9][ 0-9]\\{[*/]" .scheme.comment
+  hilight .hilight.cobol 2 "\\*>"                         .scheme.comment
 
   hilight .hilight.cobol 1 "data"                       .scheme.keyword
   hilight .hilight.cobol 1 "division"                   .scheme.keyword

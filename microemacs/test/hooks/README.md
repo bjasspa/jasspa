@@ -14,6 +14,11 @@ Name it `test/<major-mode>/hktest.<ext>`, or `hktest_<what>.<ext>` when more tha
 recognised by file name goes in a sub-directory, e.g. `test/apache/hktest/httpd.conf`. Nothing needs registering:
 any `hktest` file found is tested, and it is an error if there is no `hk<major-mode>.emf` for it.
 
+`hktest_embed.<ext>` is for code of other languages within the file type, such as the `<script>` of html. Only
+its hilighting and indent are tested. Test the file types which embed a hook as well when changing it, they are
+listed in `filetype-features.md`. End a line comment with the closing tag, which must not be taken as part of the
+comment, and have a comment in each block.
+
 The file must be valid for the language and be correctly indented. What gets tested depends on the names used in
 it, all lower case. Anything may follow the names shown, so they can be kept unique:
 
@@ -25,7 +30,7 @@ it, all lower case. Anything may follow the names shown, so they can be kept uni
 | `hktest_code`         | in neither, and not in the item list |
 | `hktest_func_x`       | a function, must be in the item list |
 | `hktest_item_x`       | anything else which must be in the item list, may be hilighted as a string |
-| `hktest_body_x`       | in the body of something which folds, a different name in each |
+| `hktest_body_x`       | in the body of something which folds, a different name in each, may be hilighted as a string |
 | `hktest_indent`       | in a comment, the file type has auto indent |
 
 There must be a `hktest_code` between two comments, otherwise a comment which is not ended would go unnoticed.

@@ -23,24 +23,30 @@ set-variable .fhook-nim.setup-mask "aefghikmnoptux"
 set-variable .fhook-nim.comment "|#||#|# | #|r|"
 
 ; Set up collapse for nim
-set-variable .fhook-nim.collapse-open  "^\\(type \\|proc \\|func \\|class \\|macro \\)"
+set-variable .fhook-nim.collapse-open  "^\\(type\\|proc\\|func\\|method\\|iterator\\|converter\\|template\\|class\\|macro\\)\\>"
 set-variable .fhook-nim.collapse-close "^[a-z#]\\|\\'"
 set-variable .fhook-nim.collapse-mclose "0"
 set-variable .fhook-nim.collapse-mnext "-1"
 
 ; setup item-list
-set-variable .fhook-nim.item-list-s1 "^[ \t]*proc[ \t]+\\(\\w+\\\*?\\)"
+set-variable .fhook-nim.item-list-s1 "^[ \t]*proc[ \t]+\\(\\w+\\*?\\|`[^`\n]+`\\*?\\)"
 set-variable .fhook-nim.item-list-r1 "Proc \CCb\\1\CCA"
-set-variable .fhook-nim.item-list-s2 "^[ \t]*\\(\\w+\\).+=.+[ \t]*object"
-set-variable .fhook-nim.item-list-r2 "Type \CCb\\1\CCA"
-set-variable .fhook-nim.item-list-s3 "^class[ \t]+\\(\\w+\\).*:"
+set-variable .fhook-nim.item-list-s2 "^[ \t]*\\(type[ \t]+\\)?\\(\\w+\\)[^\n=]*=[^\n]*\\<object\\>"
+set-variable .fhook-nim.item-list-r2 "Type \CCb\\2\CCA"
+set-variable .fhook-nim.item-list-s3 "^class[ \t]+\\(\\w+\\)[^\n]*:"
 set-variable .fhook-nim.item-list-r3 "Clss \CCb\\1\CCA"
-set-variable .fhook-nim.item-list-s4 "^[ \t]+method[ \t]+\\(\\w+\\).+:"
+set-variable .fhook-nim.item-list-s4 "^[ \t]*method[ \t]+\\(\\w+\\*?\\|`[^`\n]+`\\*?\\)"
 set-variable .fhook-nim.item-list-r4 "Meth \CCb\\1\CCA"
-set-variable .fhook-nim.item-list-s5 "^[ \t]*macro[ \t]+\\(\\w+\\)"
+set-variable .fhook-nim.item-list-s5 "^[ \t]*macro[ \t]+\\(\\w+\\*?\\|`[^`\n]+`\\*?\\)"
 set-variable .fhook-nim.item-list-r5 "Macr \CCb\\1\CCA"
-set-variable .fhook-nim.item-list-s6 "^[ \t]*func[ \t]+\\(\\w+\\\*?\\)"
+set-variable .fhook-nim.item-list-s6 "^[ \t]*func[ \t]+\\(\\w+\\*?\\|`[^`\n]+`\\*?\\)"
 set-variable .fhook-nim.item-list-r6 "Func \CCb\\1\CCA"
+set-variable .fhook-nim.item-list-s7 "^[ \t]*iterator[ \t]+\\(\\w+\\*?\\|`[^`\n]+`\\*?\\)"
+set-variable .fhook-nim.item-list-r7 "Iter \CCb\\1\CCA"
+set-variable .fhook-nim.item-list-s8 "^[ \t]*template[ \t]+\\(\\w+\\*?\\|`[^`\n]+`\\*?\\)"
+set-variable .fhook-nim.item-list-r8 "Tmpl \CCb\\1\CCA"
+set-variable .fhook-nim.item-list-s9 "^[ \t]*converter[ \t]+\\(\\w+\\*?\\|`[^`\n]+`\\*?\\)"
+set-variable .fhook-nim.item-list-r9 "Conv \CCb\\1\CCA"
 
 !if &and &sin "h" .fhook-nim.setup &band .hilight.flags 0x02
     !if &not &exist .hilight.nim
@@ -52,7 +58,10 @@ set-variable .fhook-nim.item-list-r6 "Func \CCb\\1\CCA"
     hilight .hilight.nim 2 "^#!"             .scheme.header
     hilight .hilight.nim 4 "\"" "\"" "\\"    .scheme.string
     ; Quote
-    hilight .hilight.nim 4 "'" "'" "\\"      .scheme.quote
+    hilight .hilight.nim 0x0804 "\"\"\"" "\"\"\"" "" .scheme.string
+    hilight .hilight.nim 4 "r\"" "\"" ""     .scheme.string
+    hilight .hilight.nim 0 "'[^\\\\]'"       .scheme.quote
+    hilight .hilight.nim 0 "'\\\\[^' \t]+'"   .scheme.quote
     ; Variables
     hilight .hilight.nim 1 "isMainModule"    .scheme.variable
     ; Keywords
