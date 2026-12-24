@@ -1,0 +1,31 @@
+; hktest_comment header
+; hktest_comment_cont hktest_indent
+hktest_code_z ; hktest_comment one
+hktest_code_a "; hktest_string_a" ; hktest_comment two
+hktest_code_b "hktest_string_b \" ; hktest_string_c" hktest_code_c
+
+define-macro hktest_func_one
+    set-variable #l0 "hktest_string_d"
+    !if &equ @# 1
+        hktest_body_one &spr "%s" #l0
+    !elif &les @# 0
+        !return
+    !else
+        !while &les #l0 10
+            set-variable #l0 &add #l0 1
+        !done
+    !endif
+    !repeat
+        !force forward-char
+    !until &not $status
+!emacro
+
+0 define-macro hktest_func_two
+    !iif &not @#  !goto end
+    hktest_body_two
+*end
+!emacro
+
+define-help "hktest_item_help"
+hktest_body_help
+!ehelp

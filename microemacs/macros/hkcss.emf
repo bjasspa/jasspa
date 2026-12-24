@@ -22,13 +22,13 @@ set-variable .fhook-css.comment-1 "|<!--| -->|-|  -- | -- |r|"
 set-variable .fhook-css.exact -1
 
 ; Setup collapse
-set-variable .fhook-css.collapse-open  "^\\.?\\w[^\n{]+{"
+set-variable .fhook-css.collapse-open  "^[^ \t\n{}/<][^\n{;]*{"
 set-variable .fhook-css.collapse-close "^}"
 set-variable .fhook-css.collapse-mclose "1"
 set-variable .fhook-css.collapse-mnext "-1"
 
 ; setup item-list
-set-variable .fhook-css.item-list-s1 "^\\(\\.?\\w[^\n{]+\\){"
+set-variable .fhook-css.item-list-s1 "^\\([^ \t\n{}/<][^\n{;]*\\){"
 set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
 
 !if &not &exist .hilight.css
@@ -44,6 +44,9 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   ; Comments.
   hilight .hilight.css 20 "/\\*" "*/" ""          .scheme.comment
   hilight .hilight.css 4  "<!--" "-->" ""         .scheme.comment
+  ; strings in @import, attribute selectors etc
+  hilight .hilight.css 4  "'" "'" "\\"            .scheme.string
+  hilight .hilight.css 4  "\"" "\"" "\\"          .scheme.string
   ; ids & classes
   hilight .hilight.css 1  "\\#\\w+"               .scheme.function
   hilight .hilight.css 0  "\\.\\w+"               .scheme.type
@@ -336,8 +339,8 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   hilight .hilight.cssv 20 "/\\*" "*/" ""         .scheme.comment
   hilight .hilight.cssv 4  "<!--" "-->" ""        .scheme.comment
   ; Strings and things
-  hilight .hilight.cssv 4  "'" "'" ""             .scheme.string
-  hilight .hilight.cssv 4  "\"" "\"" ""           .scheme.string
+  hilight .hilight.cssv 4  "'" "'" "\\"           .scheme.string
+  hilight .hilight.cssv 4  "\"" "\"" "\\"         .scheme.string
   hilight .hilight.cssv 4  "url(" ")" ""          .scheme.string
   hilight .hilight.cssv 0  "alpha\\}("            .scheme.function
   hilight .hilight.cssv 0  "rgb\\}("              .scheme.function
@@ -503,7 +506,9 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   indent .hilight.css n "{"  t
   indent .hilight.css o "}" -t
   indent .hilight.css b "<!--" "-->"
-  indent .hilight.css b "/\\*" "\\*/"
+  indent .hilight.css e "'" "'" "\\"
+  indent .hilight.css e "\"" "\"" "\\"
+  indent .hilight.css b "/\\}\\*" "\\*/"
 !endif
 
 buffer-init-fhook "css"

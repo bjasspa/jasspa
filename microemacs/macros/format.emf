@@ -277,7 +277,12 @@ define-macro ifill-paragraph
   !if $buffer-indent
     !while &les $window-line #l0
       beginning-of-line
-      tab @mna
+      !if &seq "" &trb @wl
+        ; tab would indent a blank line
+        !iif &len @wl  &len @wl forward-delete-char
+      !else
+        tab @mna
+      !endif
       forward-line
     !done
     beginning-of-line

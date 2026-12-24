@@ -1,0 +1,16 @@
+{
+    "hktest_code_a": 1,
+    "hktest_code_b": "// hktest_string_c \" hktest_string_d",
+    "hktest_code_e": [
+        1,
+        true,
+        {
+            "hktest_code_f": null
+        }
+    ],
+    "hktest_code_g": {
+        "hktest_code_h": "it's",
+        "hktest_code_i": "C:\\",
+        "hktest_code_j": -1.5e3
+    }
+}

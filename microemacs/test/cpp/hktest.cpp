@@ -1,0 +1,89 @@
+// hktest_comment header
+// hktest_comment_cont hktest_indent
+#include <string>
+#include <vector>
+
+#define hktest_item_define 1
+
+namespace hktest_code_ns {
+int hktest_code_z = 0;
+}
+
+class hktest_item_class
+{
+public:
+    explicit hktest_item_class(int hktest_code_arg);
+    virtual ~hktest_item_class();
+    int method(int a) const;
+private:
+    int hktest_code_member;
+};
+
+struct hktest_item_struct
+{
+    int hktest_code_field;
+};
+
+int hktest_code_a; /* hktest_comment one */ int hktest_code_b;
+/* hktest_comment two
+ * hktest_comment_cont three */
+int hktest_code_c; // hktest_comment four
+const char *hktest_code_d = "/* hktest_string_a"; int hktest_code_e;
+const char *hktest_code_f = "// hktest_string_b \" hktest_string_c"; int hktest_code_g;
+char hktest_code_h = '"'; int hktest_code_i;
+const char *hktest_code_j = R"(hktest_string_d)"; int hktest_code_k;
+
+hktest_item_class::hktest_item_class(int hktest_code_arg) : hktest_code_member(hktest_code_arg)
+{
+    int hktest_body_ctor = 1;
+    hktest_code_member += hktest_body_ctor;
+}
+
+hktest_item_class::~hktest_item_class()
+{
+    int hktest_body_dtor = 0;
+    hktest_code_ns::hktest_code_z = hktest_body_dtor;
+}
+
+int hktest_item_class::method(int a) const
+{
+    int hktest_body_method = a;
+    if(a > 1)
+    {
+        a++;
+    }
+    else
+        a--;
+    return hktest_body_method + hktest_code_member;
+}
+
+template <typename T>
+T hktest_func_template(T a)
+{
+    T hktest_body_template = a;
+    return hktest_body_template;
+}
+
+static std::vector<int>
+hktest_func_vector(const std::string &a)
+{
+    std::vector<int> hktest_body_vector;
+    for(char c : a)
+    {
+        switch(c)
+        {
+        case 'a':
+            hktest_body_vector.push_back(1);
+            break;
+        default:
+            break;
+        }
+    }
+    return hktest_body_vector;
+}
+
+int main(int argc, char *argv[])
+{
+    hktest_item_class a(argc);
+    return a.method(hktest_func_template(1)) + (int) hktest_func_vector("a").size();
+}

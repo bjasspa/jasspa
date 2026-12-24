@@ -26,6 +26,7 @@ int hktest_func_one(int a)
     }
     else
         a--;
+
     return hktest_body_one + a;
 }
 

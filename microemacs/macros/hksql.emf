@@ -35,8 +35,8 @@ set-variable .fhook-sql.command-desc  "|SQL \HFormat|"
   hilight .hilight.sql 20 "/\\*" "*/" ""     .scheme.comment
   hilight .hilight.sql 2 "--"                .scheme.comment
   hilight .hilight.sql 0x22 "rem"            .scheme.comment
-  hilight .hilight.sql 4 "'" "'" "\\"        .scheme.string
-  hilight .hilight.sql 4 "\"" "\"" "\\"      .scheme.string
+  hilight .hilight.sql 4 "'" "'" ""          .scheme.string
+  hilight .hilight.sql 4 "\"" "\"" ""        .scheme.string
 
   hilight .hilight.sql 4 "@" "\\}\\W" ""     .scheme.variable
   hilight .hilight.sql 4 "@@" "\\}\\W" ""    .scheme.prepro

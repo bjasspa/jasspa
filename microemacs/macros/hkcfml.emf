@@ -30,7 +30,7 @@ execute-file "htmlcore" "cfml"
 set-variable .fhook-cfml.comment "|<!---|--->| |    | ||"
 
 ; add cfml functions to item-list
-set-variable .fhook-cfml.item-list-s5 "^[ \t]*function[ \t]+\\(\\w[1-9A-Za-z_']*\\)"
+set-variable .fhook-cfml.item-list-s5 "^[ \t]*function[ \t]+\\(\\w[0-9A-Za-z_']*\\)"
 set-variable .fhook-cfml.item-list-r5 "Func \CCb\\1\CCA"
 
 ; Define the <cf...> hilight tags

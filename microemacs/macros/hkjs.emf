@@ -248,7 +248,7 @@ set-variable .fhook-js.item-list-r3 "Meth \CCb\\1\CCA"
   indent .hilight.jse e "\'" "\'" "\\"
   indent .hilight.jse b "\\[" "]"
   indent .hilight.jse b "(" ")"
-  indent .hilight.jse b "/\\*" "\\*/"
+  indent .hilight.jse b "/\\}\\*" "\\*/"
   indent .hilight.jse i "//"
   set-variable .indent.javascript .hilight.jse
 !endif

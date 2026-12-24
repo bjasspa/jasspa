@@ -32,8 +32,10 @@ set-variable .fhook-phps.collapse-mclose "1"
 set-variable .fhook-phps.collapse-mnext "-1"
 
 ; setup item-list
-set-variable .fhook-phps.item-list-s1 "^[ \t]*\\(public[ \t]+\\|private[ \t]+\\)?function[ \t]+\\(\\w[1-9A-Za-z_']*\\)"
-set-variable .fhook-phps.item-list-r1 "Func \CCb\\2\CCA"
+set-variable .fhook-phps.item-list-s1 "^[ \t]*\\(\\(public\\|private\\|protected\\|static\\|final\\|abstract\\)[ \t]+\\)*function[ \t]+&?\\(\\w+\\)"
+set-variable .fhook-phps.item-list-r1 "Func \CCb\\3\CCA"
+set-variable .fhook-phps.item-list-s2 "^[ \t]*\\(\\(final\\|abstract\\|readonly\\)[ \t]+\\)*\\(class\\|interface\\|trait\\|enum\\)[ \t]+\\(\\w+\\)"
+set-variable .fhook-phps.item-list-r2 "Clss \CCb\\4\CCA"
 
 ; Set up menu items for C++ mode.
 set-variable .fhook-phps.setup-flags   "|l|"
@@ -122,7 +124,7 @@ set-variable .fhook-phps.comment-12 "|//||/|// | //||"
   hilight .hilight.phps 1    "define"            .scheme.prepro
   ; Function names
   !if &band .hilight.flags 0x04
-    hilight .hilight.phps 0 "^\\s*\\{sub\\s+\\w[1-9A-Za-z_']*" .scheme.function
+    hilight .hilight.phps 0 "^\\s*\\{sub\\s+\\w[0-9A-Za-z_']*" .scheme.function
   !endif
   ; Labels
 
@@ -625,7 +627,7 @@ set-variable .fhook-phps.comment-12 "|//||/|// | //||"
   indent .hilight.phps e "\"" "\"" "\\"
   indent .hilight.phps b "\\[" "]"
   indent .hilight.phps b "(" ")"
-  indent .hilight.phps b "/\\*" "\\*/"
+  indent .hilight.phps b "/\\}\\*" "\\*/"
   indent .hilight.phps i "//"
   indent .hilight.phps i "#"
   indent .hilight.phps s "case[ \t]+\\w+[ \t]*:" -t

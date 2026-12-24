@@ -1,0 +1,32 @@
+/* hktest_comment header
+ * hktest_comment_cont hktest_indent */
+@import url("hktest_string_a.css");
+
+:root {
+    --hktest_code_a: 1px; /* hktest_comment one */ --hktest_code_b: 2px;
+}
+
+.hktest_item_class {
+    color: #ff0000;
+    hktest_body_class: 1;
+}
+
+p.hktest_item_element, a:hover {
+    content: "/* hktest_string_b"; hktest_code_c: 1;
+    hktest_body_element: '"';
+}
+
+#hktest_item_id {
+    background: url('hktest_string_c.png');
+    hktest_body_id: 1;
+}
+
+[data-hktest_item_attr="x"] {
+    hktest_body_attr: 1;
+}
+
+@media (max-width: 600px) {
+    .hktest_code_d {
+        hktest_body_media: 1;
+    }
+}

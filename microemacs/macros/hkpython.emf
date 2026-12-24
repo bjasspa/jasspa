@@ -21,18 +21,18 @@ set-variable .fhook-python.file-cid "#!/usr/bin/env python3"
 set-variable .fhook-python.comment "|#||#|# | #|r|"
 
 ; Set up collapse for python
-set-variable .fhook-python.collapse-open  "^\\(class \\|def \\)"
-set-variable .fhook-python.collapse-close "^[a-z]\\|\\'"
+set-variable .fhook-python.collapse-open  "^\\(class \\|def \\|async def \\)"
+set-variable .fhook-python.collapse-close "^[a-zA-Z_@]\\|\\'"
 set-variable .fhook-python.collapse-mclose "0"
 set-variable .fhook-python.collapse-mnext "-1"
 
 ; setup item-list
-set-variable .fhook-python.item-list-s1 "^def[ \t]+\\(\\w+\\)"
-set-variable .fhook-python.item-list-r1 "Defn \CCb\\1\CCA"
-set-variable .fhook-python.item-list-s2 "^[ \t]*class*[ \t]+\\(\\w+\\)"
+set-variable .fhook-python.item-list-s1 "^\\(async[ \t]+\\)?def[ \t]+\\(\\w+\\)"
+set-variable .fhook-python.item-list-r1 "Defn \CCb\\2\CCA"
+set-variable .fhook-python.item-list-s2 "^[ \t]*class[ \t]+\\(\\w+\\)"
 set-variable .fhook-python.item-list-r2 "Clss \CCb\\1\CCA"
-set-variable .fhook-python.item-list-s3 "^[ \t]+def[ \t]+\\(\\w+\\)"
-set-variable .fhook-python.item-list-r3 "  df \CCb\\1\CCA"
+set-variable .fhook-python.item-list-s3 "^[ \t]+\\(async[ \t]+\\)?def[ \t]+\\(\\w+\\)"
+set-variable .fhook-python.item-list-r3 "  df \CCb\\2\CCA"
 set-variable .fhook-python.item-list-s4 "^if __name__"
 set-variable .fhook-python.item-list-r4 "Main \CCbBlock\CCA"
 
@@ -46,6 +46,7 @@ set-variable .fhook-python.item-list-r4 "Main \CCbBlock\CCA"
   hilight   .hilight.python 0 "\\["                  .scheme.string
   hilight   .hilight.python 0 "\\]"                  .scheme.string
   ; Quote
+  hilight   .hilight.python 4 "'''" "'''" "\\" .scheme.quote
   hilight   .hilight.python 4 "'" "'" "\\"        .scheme.quote
   ; Variables
   hilight   .hilight.python 1 "\\.real"           .scheme.variable

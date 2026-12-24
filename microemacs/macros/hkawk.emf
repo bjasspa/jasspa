@@ -20,7 +20,7 @@ set-variable .fhook-awk.setup-mask "aeghikmoptux"
 set-variable .fhook-awk.file-cid "#!/usr/bin/awk -f"
 set-variable .fhook-awk.comment "|#||#|# | #|r|"
 ; Set up collapse for awk
-set-variable .fhook-awk.collapse-open  "^\\(function\\|BEGIN\\|END\\).+{"
+set-variable .fhook-awk.collapse-open  "^\\(function\\|BEGIN\\|END\\)[^\n}]*$"
 set-variable .fhook-awk.collapse-close "^}"
 set-variable .fhook-awk.collapse-mclose "1"
 set-variable .fhook-awk.collapse-mnext "-1"
@@ -39,6 +39,9 @@ set-variable .fhook-awk.item-list-r3 "Regx \CCb\\1\CCA"
   0 hilight    .hilight.awk 0             $global-scheme
   hilight   .hilight.awk 2 "#"            .scheme.comment
   hilight   .hilight.awk 4 "\"" "\"" "\\" .scheme.string
+  ; regex
+  hilight   .hilight.awk 4 "^/" "/" "\\"                  .scheme.string
+  hilight   .hilight.awk 4 "[~(,!&|]\\{[ \t]*/" "/" "\\"  .scheme.string
   hilight   .hilight.awk 0 "'.'"          .scheme.quote
   hilight   .hilight.awk 0 "'\\\\.'"      .scheme.quote
   ;

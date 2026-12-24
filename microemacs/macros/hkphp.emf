@@ -30,9 +30,17 @@ set-variable .fhook-php.indent-width  2
 !iif &not &exist fhook-phps  execute-file "hkphps"
 execute-file "htmlcore" "php"
 
+; fold the script functions, even when not in the script
+set-variable .fhook-php.collapse-open   .fhook-phps.collapse-open
+set-variable .fhook-php.collapse-close  .fhook-phps.collapse-close
+set-variable .fhook-php.collapse-mclose .fhook-phps.collapse-mclose
+set-variable .fhook-php.collapse-mnext  .fhook-phps.collapse-mnext
+
 ; add php functions to item-list
-set-variable .fhook-php.item-list-s5 "^[ \t]*function[ \t]+\\(\\w[1-9A-Za-z_']*\\)"
-set-variable .fhook-php.item-list-r5 "Func \CCb\\1\CCA"
+set-variable .fhook-php.item-list-s5 "^[ \t]*\\(\\(public\\|private\\|protected\\|static\\|final\\|abstract\\)[ \t]+\\)*function[ \t]+&?\\(\\w+\\)"
+set-variable .fhook-php.item-list-r5 "Func \CCb\\3\CCA"
+set-variable .fhook-php.item-list-s6 "^[ \t]*\\(\\(final\\|abstract\\|readonly\\)[ \t]+\\)*\\(class\\|interface\\|trait\\|enum\\)[ \t]+\\(\\w+\\)"
+set-variable .fhook-php.item-list-r6 "Clss \CCb\\4\CCA"
 
 !if &and &sin "h" .fhook-php.setup &band .hilight.flags 0x02
   hilight .hilight.phptag 4 "=\\{[^ \t\n<>]*<\\?php" "\\?>[^ \t\n>]*" ""  .scheme.string

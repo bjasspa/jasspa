@@ -24,7 +24,7 @@ it, all lower case. Anything may follow the names shown, so they can be kept uni
 | `hktest_string`       | in a string |
 | `hktest_code`         | in neither, and not in the item list |
 | `hktest_func_x`       | a function, must be in the item list |
-| `hktest_item_x`       | anything else which must be in the item list |
+| `hktest_item_x`       | anything else which must be in the item list, may be hilighted as a string |
 | `hktest_body_x`       | in the body of something which folds, a different name in each |
 | `hktest_indent`       | in a comment, the file type has auto indent |
 

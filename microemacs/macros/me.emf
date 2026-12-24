@@ -79,7 +79,6 @@ define-macro-file xrdb xrdb-scheme
 define-macro-file watch
 define-macro-file gdiff
 define-macro-file draw
-define-macro-file chdrtest ftest-c-header
 define-macro-file ftp
 ;
 ; Define list of supported major-modes, start with modes that define content-ids as the order is more important
