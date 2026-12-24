@@ -1,0 +1,35 @@
+/* hktest_comment header
+ * hktest_comment_cont hktest_indent */
+#include "hktest_code_a.h"
+#define hktest_code_b 1 /* hktest_comment one */
+STRING hktest_code_c; /* hktest_comment two */ STRING hktest_code_d;
+prototype hktest_code_e(NUMBER);
+
+function hktest_func_one(a)
+STRING hktest_body_one;
+begin
+    hktest_body_one = "// hktest_string_a \" b"; hktest_code_f = 1;
+    hktest_code_g = '/* hktest_string_b'; hktest_code_h = 1;
+    if (a > 1) then
+        a = a + 1;
+    elseif (a > 2) then
+        a = a + 2;
+    else
+        a = 0;
+    endif;
+    while (a < 10)
+        a = a + 1;
+    endwhile;
+    switch (a)
+    case 1:
+        a = 2;
+    default:
+        a = 3;
+    endswitch;
+    return a;
+end;
+
+function INT hktest_func_two(b)
+begin
+    return hktest_body_two;
+end;

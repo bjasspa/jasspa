@@ -27,10 +27,10 @@ set-variable .fhook-apache.item-list-s2 "^<Directory[ \t]+\"?\\([a-zA-Z0-9_/]+\\
 set-variable .fhook-apache.item-list-r2 "Dir \CCb\\1\CCA"
 set-variable .fhook-apache.item-list-s3 "^<IfDefine[\t ]+\\([a-zA-Z0-9_]+\\).*>"
 set-variable .fhook-apache.item-list-r3 "IfD \CCb\\1\CCA"
-set-variable .fhook-apache.item-list-s3 "^<Location[ \t]+\\([/a-zA-Z0-9_]+\\).*>"
-set-variable .fhook-apache.item-list-r3 "Loc \CCb\\1\CCA"
-set-variable .fhook-apache.item-list-s4 "^<\\([^/IDL]\\w+\\).*>"
-set-variable .fhook-apache.item-list-r4 "Oth \CCb\\1\CCA"
+set-variable .fhook-apache.item-list-s4 "^<Location[ \t]+\\([/a-zA-Z0-9_]+\\).*>"
+set-variable .fhook-apache.item-list-r4 "Loc \CCb\\1\CCA"
+set-variable .fhook-apache.item-list-s5 "^<\\([^/IDL]\\w+\\).*>"
+set-variable .fhook-apache.item-list-r5 "Oth \CCb\\1\CCA"
 
 ; Setup collapse
 set-variable .fhook-apache.collapse-open  "^<[ \t]*\\(\\S+\\).*>"
@@ -49,9 +49,10 @@ set-variable .fhook-apache.collapse-mnext "-1"
   ; Samba hilighting
   0 hilight .hilight.apache 2 25  $global-scheme
   ; Comments
-  hilight .hilight.apache  0x2 "#" .scheme.comment
+  ; only a comment when first on the line
+  hilight .hilight.apache 0x22 "#" .scheme.comment
   ;
-  hilight .hilight.apache  0x2 "#\\s*todo" .scheme.error
+  hilight .hilight.apache 0x22 "#\\s*todo" .scheme.error
   ; String literals
   hilight .hilight.apache    4 "\"" "\"" "\\" .scheme.string
   ;

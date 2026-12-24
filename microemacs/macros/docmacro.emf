@@ -258,6 +258,6 @@ set-variable &ind &spr ".fhook-%s.command-desc"  #l1 "|\HShow Current Settings|S
 !if &sin "f" #l0
   ; Define the folding definitions.
   set-variable &ind &spr ".fhook-%s.collapse-open" #l1  "^[ \t]*\\(Appendix[ \t]+[A-Z][0-9.]*\\|[0-9]\\.[0-9.]*\\)[ \t]+\\w"
-  set-variable &ind &spr ".fhook-%s.collapse-close" #l1 "^[ \t]*\\(Appendix[ \t]+[A-Z][0-9.]*\\|[0-9]\\.[0-9.]*\\)[ \t]+\\w"
+  set-variable &ind &spr ".fhook-%s.collapse-close" #l1 "^[ \t]*\\(Appendix[ \t]+[A-Z][0-9.]*\\|[0-9]\\.[0-9.]*\\)[ \t]+\\w\\|\\'"
   set-variable &ind &spr ".fhook-%s.collapse-mnext" #l1 "-1"
 !endif

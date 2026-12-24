@@ -1,0 +1,40 @@
+// hktest_comment header
+// hktest_comment_cont hktest_indent
+public static class hktest_item_class
+{
+    /* hktest_comment one
+     * hktest_comment_cont */
+    const int hktest_code_a = 1; // hktest_comment two
+    static string hktest_code_b = "// hktest_string_a \" b"; int hktest_code_c;
+    int hktest_code_d = '"'; int hktest_code_e = '\''; int hktest_code_f;
+
+    public static int hktest_func_one(int a, string[] b)
+    {
+        int hktest_body_one = a;
+        if (a > 1) {
+            a++;
+        }
+        else if (a < 0) {
+            a--;
+        }
+        foreach (string s in b) {
+            hktest_code_g(s);
+        }
+        for (int i = 0; i < 10; i++) {
+            a += i;
+        }
+        while (a > 9) {
+            a -= hktest_code_h(a);
+        }
+        return hktest_code_i(a);
+    }
+
+    internal string() hktest_func_two!(string() a) {
+        return $"hktest_string_b {a}";
+    }
+}
+
+enum hktest_item_enum
+{
+    hktest_body_enum
+}

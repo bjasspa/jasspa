@@ -60,8 +60,15 @@ define-macro comment-get-type
       beginning-of-line
       !force -1 search-forward #l1
       !iif &not $status  !continue
-      ; See if this is different from the main comment.
+      ; Not this comment if it is within one of the main style, e.g. "# a; b".
       set-variable #l5 &lget #l8 1
+      !if &seq &trl &lget #l8 2 ""
+        set-variable #l4 &sub $window-col &len #l1
+        beginning-of-line
+        !force -1 search-forward #l5
+        !iif &and $status &les &sub $window-col &len #l5 #l4  !continue
+      !endif
+      ; See if this is different from the main comment.
       !if &gre &len #l2 &len #l5
         !if &not &seq #l5 &lef #l2 &len #l5
           ; Found a different comment.

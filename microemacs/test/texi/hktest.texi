@@ -1,0 +1,13 @@
+@c hktest_comment header
+@c hktest_comment_cont
+@setfilename hktest_code_a
+@comment hktest_comment one
+@node hktest_code_b, hktest_code_c
+@chapter hktest_item_one
+
+hktest_code_d user@@jasspa.com hktest_code_e @code{hktest_code_f} it's @c hktest_comment two
+@cindex hktest_code_g
+
+@section hktest_item_two
+hktest_code_h
+@bye

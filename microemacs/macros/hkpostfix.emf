@@ -33,9 +33,9 @@ set-variable .fhook-postfix.comment "|#||#|# | #|r|"
 
   0 hilight  .hilight.postfix 1               $global-scheme
   ; Comments
-  hilight .hilight.postfix 2   "#"            .scheme.comment
+  hilight .hilight.postfix 0x22 "#"           .scheme.comment
   ; Todo comment
-  hilight .hilight.postfix 2   "#\\s*todo"    .scheme.error
+  hilight .hilight.postfix 0x22 "#\\s*todo"    .scheme.error
   ; String
   hilight .hilight.postfix 0x880 "\"" .hilight.postfixStr .scheme.string
   ; String hilighting

@@ -18,6 +18,7 @@ define-macro fhook-apt
 ; buffer-init variables
 set-variable .fhook-apt.setup &reg "/history/fhook/apt" "ghijopsw"
 set-variable .fhook-apt.setup-mask "aefghijkmnopstuwx"
+set-variable .fhook-apt.comment "|~~||~|~~ | ~~||"
 
 ; load docmacro.emf passing the apt setup flags
 execute-file "docmacro" "apt"

@@ -1,0 +1,10 @@
+~~ hktest_comment header
+~~ hktest_comment_cont
+hktest_code_a
+
+  hktest_code_b it's <italic> and <<bold>> with {{{http://www.jasspa.com/}hktest_code_c}} hktest_code_d
+~~ hktest_comment one
+
+  * hktest_code_e
+
+  100\~~ hktest_code_f

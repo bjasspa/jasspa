@@ -37,10 +37,13 @@ set-variable .fhook-autoit.item-list-r1 "Func \CCb\\1\CCA"
   ; High-light js Mode
   0 hilight .hilight.autoit 3 50 $global-scheme
   hilight .hilight.autoit 0  ";.*" .scheme.comment
+  hilight .hilight.autoit 0x24 "#cs" "#ce" "" .scheme.comment
+  hilight .hilight.autoit 0x24 "#comments-start" "#comments-end" "" .scheme.comment
+  ; a quote is doubled in a string, \ is not special
   hilight .hilight.autoit 4  "\\$" "\\}\\W" "" .scheme.variable
 
-  hilight .hilight.autoit 4 "\"" "\"" "\\" .scheme.string
-  hilight .hilight.autoit 0x804 "\\W\\{'" "'" "\\" .scheme.quote
+  hilight .hilight.autoit 0x1004 "\"" "\"" "" .scheme.string
+  hilight .hilight.autoit 0x1004 "'" "'" "" .scheme.quote
   hilight .hilight.autoit 1 "and" .scheme.keyword
   hilight .hilight.autoit 1 "byref" .scheme.keyword
   hilight .hilight.autoit 1 "case" .scheme.keyword
@@ -395,7 +398,22 @@ set-variable .fhook-autoit.item-list-r1 "Func \CCb\\1\CCA"
 !endif
 !if &sin "d" .fhook-autoit.setup
   ; create a simple indentation rule for AutoIt
-  0 indent .hilight.autoit 1 20
+  ; use a separate scheme within block comments so words in them are not taken as tokens
+  !if &not &exi .indent.autoit-comm
+    set-variable .indent.autoit-comm &pinc .hilight.next 1
+    set-variable .indent.autoitT &pinc .hilight.next 1
+  !endif
+  0 indent .indent.autoit-comm 1 20
+  0 indent .indent.autoitT 1 500
+  0 indent .hilight.autoit 3 20 .indent.autoitT
+  indent .indent.autoitT t "^\\s*#cs" .indent.autoit-comm
+  indent .indent.autoitT t "^\\s*#ce" 0
+  indent .indent.autoitT t "^\\s*#comments-start" .indent.autoit-comm
+  indent .indent.autoitT t "^\\s*#comments-end" 0
+  indent .hilight.autoit x "^\\s*#cs" 0 .indent.autoit-comm
+  indent .hilight.autoit x "^\\s*#comments-start" 0 .indent.autoit-comm
+  indent .indent.autoit-comm x "^\\s*#ce" 0 0
+  indent .indent.autoit-comm x "^\\s*#comments-end" 0 0
   indent .hilight.autoit N "func"  t
   indent .hilight.autoit O "endfunc" -t
   indent .hilight.autoit N "while"  t
@@ -412,6 +430,8 @@ set-variable .fhook-autoit.item-list-r1 "Func \CCb\\1\CCA"
   indent .hilight.autoit N "select"  t
   indent .hilight.autoit O "endselect"  -t
   indent .hilight.autoit i ";"
+  indent .hilight.autoit e "\"" "\"" ""
+  indent .hilight.autoit e "'" "'" ""
   ;    indent .hilight.autoit t "Then ExitLoop" this does not work
 !endif
 

@@ -30,8 +30,9 @@ set-variable .fhook-rd.comment "|%||%|% | %||"
   !iif &not &exi .hilight.rd  set-variable .hilight.rd &pinc .hilight.next 1
   0 hilight .hilight.rd 0                 .scheme.text
   hilight .hilight.rd 2 "%"               .scheme.comment
-  hilight .hilight.rd 4 "\"" "\"" "\\"    .scheme.string
-  hilight .hilight.rd 0 "\\\\[^{]*"       .scheme.keyword
+  hilight .hilight.rd 0 "\"[^\"\n]*\""       .scheme.string
+  hilight .hilight.rd 0 "\\\\\\a+"       .scheme.keyword
+  hilight .hilight.rd 0 "\\\\[%{}\\\\]"  .scheme.keyword
 !endif
 
 ; rd-spell-word; modify the spelling rules so that the speller does not complain about commands.

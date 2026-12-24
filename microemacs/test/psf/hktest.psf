@@ -1,0 +1,20 @@
+# hktest_comment header
+# hktest_comment_cont hktest_indent
+distribution
+    layout_version 1.0
+    vendor
+        tag hktest_code_a
+        title "# hktest_string_a"
+        description "it's hktest_string_b
+        hktest_string_c"
+    end
+    product # hktest_comment one
+        tag hktest_code_b
+        revision 1.0
+        directory /opt/hktest_code_c
+        fileset
+            tag hktest_code_d
+            file bin/hktest_code_e
+        end
+    end
+end

@@ -1,0 +1,8 @@
+-*- mode: wiki; -*-
+
+* hktest_item_one
+hktest_body_one see :#hktest_code_link: and it's hktest_code_a
+** hktest_item_two
+hktest_body_two 10:30 hktest_code_b
+* hktest_item_three
+hktest_body_three

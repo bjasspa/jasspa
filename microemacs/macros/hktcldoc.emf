@@ -25,7 +25,7 @@ set-variable .fhook-tcldoc.command-kbind "|esc q|"
 set-variable .fhook-tcldoc.command-desc  "|Fill Paragraph|"
 
 ; setup item-list
-set-variable .fhook-tcldoc.item-list-s1 "^\\[section +[\"{]?\\([\\w\\s]+\\)[\"}]?"
+set-variable .fhook-tcldoc.item-list-s1 "^\\[section +[\"{]?\\([^]\"}\n]+\\)"
 set-variable .fhook-tcldoc.item-list-r1 "Sect \CCb\\1\CCA"
 
 !if &sin "f" .fhook-tcldoc.setup
@@ -66,6 +66,8 @@ set-variable .fhook-tcldoc.item-list-r1 "Sect \CCb\\1\CCA"
   indent .hilight.tcldoc o ")" -t
   indent .hilight.tcldoc n "\\["  t
   indent .hilight.tcldoc o "]" -t
+  indent .hilight.tcldoc n "\\[\\w+ +{"  t
+  indent .hilight.tcldoc o "}]" -t
   indent .hilight.tcldoc e "\"" "\"" ""
 !endif
 buffer-init-fhook "tcldoc" 

@@ -1,0 +1,33 @@
+[comment {hktest_comment header}]
+[manpage_begin hktest_code_a n 1.0]
+[comment {
+    hktest_comment two hktest_indent
+}]
+[description]
+
+hktest_code_b it's [cmd hktest_code_c] a
+
+[section hktest_item_one]
+
+hktest_body_one [arg "hktest_string_a"] hktest_code_d
+
+[list_begin definitions]
+
+[call [cmd hktest_code_e] [arg a]]
+
+[list_end]
+
+[section {hktest_item_two}]
+
+hktest_body_two
+
+[example {
+    set a 1
+}]
+
+hktest_code_f
+
+[section "hktest_item_three"]
+
+hktest_body_three
+[manpage_end]

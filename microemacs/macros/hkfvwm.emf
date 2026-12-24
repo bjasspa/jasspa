@@ -27,7 +27,7 @@ set-variable .fhook-fvwm.exact -1
   ;
   ; High-light FVWM Config file
   0 hilight .hilight.fvwm 1                        $global-scheme
-  hilight .hilight.fvwm 2 "#"                      .scheme.comment
+  hilight .hilight.fvwm 0x22 "#"                   .scheme.comment
   hilight .hilight.fvwm 4 "\"" "\"" "\\"           .scheme.string
 
   hilight .hilight.fvwm 0 "\\s\\{function"         .scheme.operator

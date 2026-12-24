@@ -136,7 +136,7 @@ define-macro-file ftp
 7 major-mode "hask" "haskell" ".hs"
 5 major-mode "html" ".htm .html .htp .hts"
 9 major-mode "idl" "OMG IDL"
-3 major-mode "imake" "imakefile"
+7 major-mode "imake" "imakefile" "imakefile .imake"
 13 major-mode "info" ".info /dir" "GNU Info" info info-on info-goto-link
 5 major-mode "ini" ".ini .hpj .reg .rgy .toml"
 5 major-mode "ipipe" "*compile* *icommand* *claude* *shell*" ishell claude gdb dbx perldb

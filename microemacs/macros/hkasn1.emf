@@ -30,6 +30,7 @@ set-variable .fhook-asn1.comment "|--||=|-- | --|r|"
 !if &and &sin "h" .fhook-asn1.setup &band .hilight.flags 0x02
   ; Hilight ASN.1 Mode
   0 hilight  .hilight.asn1  0                   $global-scheme
+  hilight .hilight.asn1  4 "\"" "\"" ""        .scheme.string
   hilight .hilight.asn1  0x80 "--" .hilight.asn1C .scheme.comment
   hilight .hilight.asn1  1 "::="             .scheme.operator
   hilight .hilight.asn1  1 "ABSENT"          .scheme.keyword

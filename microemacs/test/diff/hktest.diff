@@ -1,0 +1,8 @@
+diff -u hktest_item_file new/a.c
+--- old/a.c	2026-01-01 00:00:00
++++ hktest_code_a	2026-01-02 00:00:00
+@@ -1,3 +1,3 @@ hktest_code_b
+ hktest_code_c
+-hktest_code_d
++hktest_code_e
+ hktest_code_f

@@ -1,0 +1,7 @@
+# hktest_comment header
+# hktest_comment_cont
+Style "hktest_string_a" BackColor #ff0000, hktest_code_a
+# hktest_comment one
+AddToMenu hktest_code_b "# hktest_string_b" Title
++ "it's hktest_string_c" Exec exec hktest_code_c
+*FvwmButtons: hktest_code_d #hktest_code_e
