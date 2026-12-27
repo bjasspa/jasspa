@@ -47,6 +47,15 @@ class hktest_item_class extends hktest_item_abstract with hktest_item_mixin {
 
 int hktest_func_one(int a) {
   int hktest_body_one = a;
+  switch (a) {
+  case 1:
+    a++;
+    break;
+  case 2:
+    a--;
+  default:
+    a = 1;
+  }
   return hktest_body_one;
 }
 

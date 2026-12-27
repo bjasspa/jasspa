@@ -937,6 +937,8 @@ macro sets its
 to a valid indent level and
 .Hl aborts !abort 4
 rather that return, the line will be indented to the value of \fB.indent\fR instead. 
+If \fB.indent\fR is set to a negative number the indent of the line is not changed. The macro is not called by the
+built in C indentation mode.
 .SH EXAMPLE
 Examples  of  indentation  method  creations  can  be  found  in  macro  files
 \fChkemf.emf\fR,  \fChktcl.emf\fR and  \fChkvrml.emf\fR. The following example

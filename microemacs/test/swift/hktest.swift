@@ -65,6 +65,8 @@ func hktest_func_one(a: Int, b: [String]) -> Int {
         hktest_body_one = 1
     default:
         break
+    @unknown default:
+        break
     }
     return hktest_body_one
 }

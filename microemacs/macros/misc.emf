@@ -102,6 +102,30 @@ define-macro get-next-indent-change
   !done
 !emacro
 
+; Used by indent change macros, aborts if the current line starts within a string which can go over several lines so must not be re-indented, blank lines are not checked.
+; @1 is a regex matching all the string delimiters, @2 is a regex matching the start of a line which is a comment.
+0 define-macro indent-check-string
+  set-variable #l0 @1
+  set-variable #l1 @2
+  set-variable #l2 $window-line
+  set-variable #l3 ""
+  !iif &xse @wl "\\s*"  !return
+  set-position "\x87"
+  beginning-of-buffer
+  !repeat
+    !force search-buffer "em" #l0
+    !iif &or &not $status &not &les $window-line #l2  !break
+    set-variable #l4 @s0
+    !if &seq #l3 ""
+      !iif &not &xse @wl #l1  set-variable #l3 #l4
+    !elif &seq #l3 #l4
+      set-variable #l3 ""
+    !endif
+  !done
+  goto-position "\x87"
+  !iif &not &seq #l3 ""  !abort
+!emacro
+
 define-macro check-line-length
   !repeat
     end-of-line

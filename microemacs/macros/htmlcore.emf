@@ -35,6 +35,7 @@ set-variable &ind &cat #l9 ".item-list-r4" "H4+  \CCb\\3\CCA"
 
 !iif &not &exist fhook-vb  execute-file "hkvb"
 !iif &not &exist fhook-js  execute-file "hkjs"
+!iif &not &exist fhook-css  execute-file "hkcss"
 
 !if &not &exist &ind &cat ".hilight." #l0
   set-variable &ind &cat ".hilight." #l0 &pinc .hilight.next 1
@@ -64,6 +65,14 @@ set-variable #l2 &ind &spr ".hilight.%stag" #l0
     indent .indent.vbscript w "</script>" -t 0
     indent .indent.vbscript w "'[^<]*</script>" -t 0
     indent .indent.vbscript w "\\srem\\s[^<]*</script>" -t 0
+  !endif
+  !if &exist .indent.cssstyle
+    indent #l2 t "<style[^>]*>" .indent.cssstyle
+    indent #l1 x "^<style[^>]*>" 0 .indent.cssstyle
+    indent #l1 x ".<style[^>]*>" t .indent.cssstyle
+    indent .indent.cssstyle w "</style>" -t 0
+    indent #l2 t "</style>" 0
+    indent #l1 o "</style>" -t
   !endif
   indent #l2 t "</script>" 0
   ; a vb comment, the ' would be taken as the start of a string
@@ -322,6 +331,12 @@ set-variable #l2 &ind &spr ".hilight.%stag" #l0
     hilight #l1 0x80 "<script\\s+type=\"?text/vbscript[^>]*>" .hilight.vbscript .scheme.prepro
     hilight .hilight.vbscript 0x90 "</script>" 0     .scheme.prepro
   !endif
+  !if &exist .hilight.cssstyle
+    hilight #l1 0x80 "<style[^>]*>" .hilight.cssstyle .scheme.prepro
+    hilight .hilight.cssstyle 0x90 "</style>" 0      .scheme.prepro
+    hilight .hilight.cssv 0x90 "</style>" 0          .scheme.prepro
+    hilight .hilight.cssc 0x90 "</style>" 0          .scheme.prepro
+  !endif
 !endif
 
 0 define-macro &cat "chook-" #l0
@@ -332,6 +347,9 @@ set-variable #l2 &ind &spr ".hilight.%stag" #l0
   !elif &equ $result .indent.javascript
     !iif &seq :chook "js"  !return
     set-variable :chook "js"
+  !elif &equ $result .indent.cssstyle
+    !iif &seq :chook "css"  !return
+    set-variable :chook "css"
   !elif &equ $result .indent.java
     !iif &seq :chook "java"  !return
     set-variable :chook "java"

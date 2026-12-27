@@ -39,6 +39,18 @@ end function
 
 procedure hktest_func_two()
    integer hktest_body_two = 1
+   sequence hktest_code_m = """
+Return x if y for z
+
+  begin "quoted" while
+
+  if it's a \x
+   """
+   sequence hktest_code_n = `
+      if hktest_string_d
+""" for
+   `
+   hktest_code_o = 1
    ? hktest_body_two
 end procedure
 

@@ -11,6 +11,9 @@
     hktest_body_class: 1;
 }
 
+.hktest_item_s { color: red }
+.hktest_item_t a:hover { top: 1px }
+
 p.hktest_item_element, a:hover {
     content: "/* hktest_string_b"; hktest_code_c: 1;
     hktest_body_element: '"';

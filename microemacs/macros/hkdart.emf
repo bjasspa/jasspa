@@ -142,6 +142,8 @@ set-variable .fhook-dart.item-list-r5 "Extn \CCb\\1\CCA"
   0 indent  .hilight.dart 0 10
   indent .hilight.dart n "{"  t
   indent .hilight.dart o "}" -t
+  indent .hilight.dart s "^\\s*case\\s" -t
+  indent .hilight.dart s "^\\s*default\\s*[:-]" -t
   indent .hilight.dart e "\"" "\"" "\\"
   indent .hilight.dart b "\\[" "]"
   indent .hilight.dart b "(" ")"

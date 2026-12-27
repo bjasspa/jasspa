@@ -169,6 +169,8 @@ set-variable .fhook-groovy.item-list-r5 "Enum \CCb\\3\CCA"
   ; standard braces
   indent .hilight.groovy n "{"  t
   indent .hilight.groovy o "}" -t
+  indent .hilight.groovy s "^\\s*case\\s" -t
+  indent .hilight.groovy s "^\\s*default\\s*[:-]" -t
   indent .hilight.groovy n "(" 3/2t
   indent .hilight.groovy o ")" -3/2t
 !endif

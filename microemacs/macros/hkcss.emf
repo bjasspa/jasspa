@@ -335,6 +335,8 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   0 hilight .hilight.cssv 1                       $global-scheme
   ; jump back to property hilighting on a ';'
   hilight .hilight.cssv 0x80 ";" .hilight.css     $global-scheme
+  hilight .hilight.cssv 0x80 "{" .hilight.css     $global-scheme
+  hilight .hilight.cssv 0x80 "}" .hilight.css     $global-scheme
   ; Comments.
   hilight .hilight.cssv 20 "/\\*" "*/" ""         .scheme.comment
   hilight .hilight.cssv 4  "<!--" "-->" ""        .scheme.comment
@@ -500,6 +502,8 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   hilight .hilight.cssv 1  "green"                .scheme.constant
   hilight .hilight.cssv 1  "red"                  .scheme.constant
   hilight .hilight.cssv 1  "white"                .scheme.constant
+  ; let html based files use the css hilight for any styles
+  set-variable .hilight.cssstyle .hilight.css
 !endif
 !if &sin "d" .fhook-css.setup
   0 indent  .hilight.css 1 100
@@ -509,6 +513,8 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   indent .hilight.css e "'" "'" "\\"
   indent .hilight.css e "\"" "\"" "\\"
   indent .hilight.css b "/\\}\\*" "\\*/"
+  ; let html based files use the css indent for any styles
+  set-variable .indent.cssstyle .hilight.css
 !endif
 
 buffer-init-fhook "css"

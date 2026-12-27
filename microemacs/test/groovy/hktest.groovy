@@ -58,5 +58,14 @@ def hktest_func_one(a, b = 1) {
 
 int hktest_func_typed(int a) {
     int hktest_body_typed = a
+    switch (a) {
+    case 1..3:
+        a++
+        break
+    case "x: y":
+    case 4 -> 5
+    default:
+        a = 1
+    }
     return hktest_body_typed
 }

@@ -30,5 +30,35 @@
     Rem hktest_comment rem
   </script>
   <p>hktest_code_zd</p>
+  <p>hktest_code_ze <style> .hktest_code_zf { color: red } /* hktest_comment css */ </style> hktest_code_zg</p>
+  <style>
+    .hktest_code_zh { color: red } /* hktest_comment css */
+  </style>
+  <p>hktest_code_zi</p>
+  <p>hktest_code_zj <style> a:hover { content: "hktest_string_css /* x"; color: red; } .hktest_code_zk { top: 1px } </style> hktest_code_zl</p>
+  <style>
+    a:hover { content: "hktest_string_css /* x"; color: red; } .hktest_code_zm { top: 1px }
+  </style>
+  <p>hktest_code_zn</p>
+  <p>hktest_code_zo <style> .hktest_code_zp { color: red } </style> hktest_code_zq</p>
+  <style>
+    .hktest_code_zr { color: red }
+  </style>
+  <p>hktest_code_zs</p>
+  <p>hktest_code_zt <style type="text/css"> .hktest_code_zu { color: red } /* hktest_comment css */ </style> hktest_code_zv</p>
+  <style type="text/css">
+    .hktest_code_zw { color: red } /* hktest_comment css */
+  </style>
+  <p>hktest_code_zx</p>
+  <p>hktest_code_zy <style type="text/css"> a:hover { content: "hktest_string_css /* x"; color: red; } .hktest_code_zz { top: 1px } </style> hktest_code_qa</p>
+  <style type="text/css">
+    a:hover { content: "hktest_string_css /* x"; color: red; } .hktest_code_qb { top: 1px }
+  </style>
+  <p>hktest_code_qc</p>
+  <p>hktest_code_qd <style type="text/css"> .hktest_code_qe { color: red } </style> hktest_code_qf</p>
+  <style type="text/css">
+    .hktest_code_qg { color: red }
+  </style>
+  <p>hktest_code_qh</p>
 </body>
 </html>

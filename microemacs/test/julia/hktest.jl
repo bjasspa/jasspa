@@ -12,6 +12,22 @@ hktest_code_g = hktest_code_a'; hktest_code_h = 2 # hktest_comment three
 hktest_code_i = [1, 2][end]
 #= hktest_comment four =# hktest_code_j = 1
 
+# hktest_comment not a string """
+"""
+    hktest_string_d(a)
+
+Return x if y for z
+
+  begin "quoted" while
+
+  if it's a `x
+"""
+hktest_code_k = """
+  if hktest_string_c
+    end
+"""
+hktest_code_l = 1
+
 mutable struct hktest_item_struct
     hktest_body_struct::Int
     b::Float64

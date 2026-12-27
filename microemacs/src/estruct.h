@@ -1049,8 +1049,8 @@ typedef struct meKill {
 #define meIndentGetLabelIndent(ind,bp)       meIndentGetIndent(ind->token[7],(bp)->indentWidth)
 #define meIndentGetCommentMargin(ind,bp)     meIndentGetIndent(ind->token[8],(bp)->indentWidth)
 #define meIndentGetCommentContinue(ind)      ((ind)->rtoken)
-#define meIndentGetChangeFunc(ind)           ((ind)->scheme)
-#define meIndentSetChangeFunc(ind,v)         ((ind)->scheme = (meScheme) (v))
+#define meIndentGetChangeFunc(ind)           ((ind)->type)
+#define meIndentSetChangeFunc(ind,v)         ((ind)->type = (meUShort) (v))
 
 typedef struct meHilight {
     struct meHilight **list;
