@@ -19,6 +19,9 @@ sql \- SQL files
 .B hksql.emf
 \- SQL hook definition
 .br
+.B sql.eaf
+\- SQL abbreviation file
+.br
 .B default.etf
 \- SQL template file.
 .ad
@@ -27,11 +30,42 @@ sql \- SQL files
 \fB.sql\fR \- SQL file
 .ad
 .SH DESCRIPTION
-The \fBsql\fR file type template provides simple hilighting of SQL files, the template provides minimal hilighting.
-.SH BUGS
-None reported.
+The \fBsql\fR file type template provides hilighting, folding, an item list, abbreviations and a simple auto indent for
+SQL files. The keywords of the main dialects are hilighted.
+.IP "\fBAuto Layout\fR"
+A new line is given the indent of the last line, with an extra level if that ends with a \fC(\fR, \fCBEGIN\fR,
+\fCTHEN\fR, \fCELSE\fR, \fCLOOP\fR, \fCDO\fR etc. When \fIreturn\fR is pressed at the end of a line starting with
+\fC)\fR, \fCEND\fR, \fCELSE\fR or \fCELSIF\fR, the line is moved back to the indent of the line it belongs to, unless its
+indent has been changed. The width of a level is taken from the file.
+.IP
+Other lines are never changed, as the layout used for SQL varies too much, and the \fBtab\fR key works as normal. The auto
+indent can be disabled using
+.Ht buffer-setup 3 .
+.IP "\fBFolding and Information Hiding\fR"
+The columns of a \fCCREATE TABLE\fR and the body of a \fCBEGIN\fR to \fCEND\fR can be folded when they start on the
+left-hand margin.
+.Ht collapse-all 3
+(un)folds all regions in the file,
+.Ht collapse-current 3
+(un)folds the current region.
+.IP "\fBNavigation via Item List\fR"
+The tables, views, functions, procedures, triggers, indexes and types created are listed by
+.Ht item-list 3 .
+.IP "\fBAbbreviations\fR"
+Short abbreviations such as "\fBse\fR" (select), "\fBct\fR" (create table) or "\fBcp\fR" (create procedure) can be
+expanded using
+.Ht expand-abbrev-handle 3 ,
+see
+.Ht abbrev-list 3
+for the full list.
 .SH "SEE ALSO"
 .na
+.Ht abbrev-list 3 ,
+.Ht buffer-setup 3 ,
+.Ht collapse-all 3 ,
+.Ht collapse-current 3 ,
+.Ht expand-abbrev-handle 3 ,
+.Ht item-list 3 ,
 .Ht sql-format 3 ,
 .Hl "Supported File Types" FileTypes -
 .ad

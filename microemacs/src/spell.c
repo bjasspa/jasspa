@@ -2502,7 +2502,7 @@ wordCompoundPart(const meUByte *ww, int len, int role)
     return (wordTryAffixRules(pw,len,role) != NULL);
 }
 
-/* Returns non-zero if word[off..len) is middle parts then an end part, or with open middle parts
+/* Returns non-zero if word[off..len] is middle parts then an end part, or with open middle parts
  * only. failed[off] records the offsets found to fail, so a word costs at most n^2 part checks
  * however many parts it could have (hunspell sets no limit) */
 /* failed[] bits: the rest from the offset fails closed or open, and whether the end part from

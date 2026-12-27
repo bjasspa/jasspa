@@ -127,8 +127,9 @@ define-macro insert-template
     !done
     set-variable #l6 0
     !if &lfin #l3 #l0
-    !elif &set #l6 &or &not &seq "ERROR" &set #l9 &find #l0 ".etf" &not &seq "ERROR" &set #l9 &find "default" ".etf"
-      set-variable #l3 &lins #l3 0 &cat "0 " #l0
+    !else
+      !iif &seq "ERROR" &set #l9 &find #l0 ".etf"  set-variable #l9 &find "default" ".etf"
+      !iif &set #l6 &not &seq "ERROR" #l9  set-variable #l3 &lins #l3 0 &cat "0 " #l0
     !endif
     !iif &seq #l3 "|"  -8 ml-write &spr "[Error: No %s templates found in: %s%s]" #l8 $user-path #l0
     !if &seq "" &lget #l3 2

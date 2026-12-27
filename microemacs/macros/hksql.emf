@@ -11,12 +11,24 @@
 define-macro fhook-sql
   set-variable $buffer-mask "luh1"
   @# buffer-init
+  !if &sin "v" .fhook-sql.setup
+    buffer-bind-key sql-newline "return"
+    ; use the indent width of the file if it has one
+    beginning-of-buffer
+    !force search-buffer "em" "\\((\\|[bB][eE][gG][iI][nN]\\)[ \t]*\n\\(  +\\)[^ \t\n]"
+    !if $status
+      !iif &les &len @s2 9  set-variable :sql-indent-width &len @s2
+    !endif
+    beginning-of-buffer
+  !endif
   buffer-init-hooks
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-sql.setup &reg "/history/fhook/sql" "ghinox"
-set-variable .fhook-sql.setup-mask "aeghikmnotux"
+set-variable .fhook-sql.setup &reg "/history/fhook/sql" "bfghinopvx"
+set-variable .fhook-sql.setup-mask "abefghikmnoptuxv"
+set-variable .fhook-sql.setup-flags  "|v|"
+set-variable .fhook-sql.setup-labels "|Indent a new line after (, BEGIN, THEN etc|"
 set-variable .fhook-sql.exact -1
 set-variable .fhook-sql.comment "|/*| */|*| * | * |fr|"
 set-variable .fhook-sql.comment-1 "|--||-|-- | --||"
@@ -26,6 +38,27 @@ set-variable .fhook-sql.command-name  "|sql-format|"
 set-variable .fhook-sql.command-nbind "||"
 set-variable .fhook-sql.command-kbind "|C-c f|"
 set-variable .fhook-sql.command-desc  "|SQL \HFormat|"
+
+; Set up the folds for the contents of a table and BEGIN .. END
+set-variable .fhook-sql.collapse-open   "^\\(begin\\|create [^\n(]*(\\|(\\)[ \t]*$"
+set-variable .fhook-sql.collapse-close  "^\\(end\\>\\|)\\)"
+set-variable .fhook-sql.collapse-mclose "1"
+set-variable .fhook-sql.collapse-mnext  "-1"
+; setup item-list
+set-variable .fhook-sql.item-list-s1 "^[ \t]*create[ \t]+\\(\\(or[ \t]+replace\\|global\\|local\\|temp\\|temporary\\|unlogged\\|external\\|foreign\\|virtual\\)[ \t]+\\)*table[ \t]+\\(if[ \t]+not[ \t]+exists[ \t]+\\)?\\([\\w.$\"`{}#@]+\\|\\[[^\n]*\\]\\)"
+set-variable .fhook-sql.item-list-r1 "Tabl \CCb\\4\CCA"
+set-variable .fhook-sql.item-list-s2 "^[ \t]*\\(create\\|alter\\)[ \t]+\\([^\n(;]*[ \t]\\)?view[ \t]+\\(if[ \t]+not[ \t]+exists[ \t]+\\)?\\([\\w.$\"`{}#@]+\\|\\[[^\n]*\\]\\)"
+set-variable .fhook-sql.item-list-r2 "View \CCb\\4\CCA"
+set-variable .fhook-sql.item-list-s3 "^[ \t]*\\(create\\|alter\\)[ \t]+\\([^\n(;]*[ \t]\\)?function[ \t]+\\(if[ \t]+not[ \t]+exists[ \t]+\\)?\\([\\w.$\"`{}#@]+\\|\\[[^\n]*\\]\\)"
+set-variable .fhook-sql.item-list-r3 "Func \CCb\\4\CCA"
+set-variable .fhook-sql.item-list-s4 "^[ \t]*\\(create\\|alter\\)[ \t]+\\([^\n(;]*[ \t]\\)?proc\\(edure\\)?[ \t]+\\(if[ \t]+not[ \t]+exists[ \t]+\\)?\\([\\w.$\"`{}#@]+\\|\\[[^\n]*\\]\\)"
+set-variable .fhook-sql.item-list-r4 "Proc \CCb\\5\CCA"
+set-variable .fhook-sql.item-list-s5 "^[ \t]*\\(create\\|alter\\)[ \t]+\\([^\n(;]*[ \t]\\)?trigger[ \t]+\\(if[ \t]+not[ \t]+exists[ \t]+\\)?\\([\\w.$\"`{}#@]+\\|\\[[^\n]*\\]\\)"
+set-variable .fhook-sql.item-list-r5 "Trig \CCb\\4\CCA"
+set-variable .fhook-sql.item-list-s6 "^[ \t]*create[ \t]+\\([^\n(;]*[ \t]\\)?index[ \t]+\\(concurrently[ \t]+\\)?\\(if[ \t]+not[ \t]+exists[ \t]+\\)?\\([\\w.$\"`{}#@]+\\|\\[[^\n]*\\]\\)"
+set-variable .fhook-sql.item-list-r6 "Indx \CCb\\4\CCA"
+set-variable .fhook-sql.item-list-s7 "^[ \t]*create[ \t]+\\(or[ \t]+replace[ \t]+\\)?type[ \t]+\\(if[ \t]+not[ \t]+exists[ \t]+\\)?\\([\\w.$\"`{}#@]+\\|\\[[^\n]*\\]\\)"
+set-variable .fhook-sql.item-list-r7 "Type \CCb\\3\CCA"
 
 !if &and &sin "h" .fhook-sql.setup &band .hilight.flags 0x02
   !if &not &exist .hilight.sql
@@ -37,6 +70,9 @@ set-variable .fhook-sql.command-desc  "|SQL \HFormat|"
   hilight .hilight.sql 0x22 "rem"            .scheme.comment
   hilight .hilight.sql 4 "'" "'" ""          .scheme.string
   hilight .hilight.sql 4 "\"" "\"" ""        .scheme.string
+  hilight .hilight.sql 4 "`" "`" ""          .scheme.string
+  hilight .hilight.sql 20 "/\\*\\s*todo" "*/" "" .scheme.error
+  hilight .hilight.sql 2 "--\\s*todo"         .scheme.error
 
   hilight .hilight.sql 4 "@" "\\}\\W" ""     .scheme.variable
   hilight .hilight.sql 4 "@@" "\\}\\W" ""    .scheme.prepro
@@ -380,14 +416,271 @@ set-variable .fhook-sql.command-desc  "|SQL \HFormat|"
   hilight .hilight.sql 1 "write"             .scheme.keyword
   hilight .hilight.sql 1 "year"              .scheme.keyword
   hilight .hilight.sql 1 "zone"              .scheme.keyword
+  hilight .hilight.sql 1 "analyze"           .scheme.keyword
+  hilight .hilight.sql 1 "auto_increment"    .scheme.keyword
+  hilight .hilight.sql 1 "cache"             .scheme.keyword
+  hilight .hilight.sql 1 "change"            .scheme.keyword
+  hilight .hilight.sql 1 "charset"           .scheme.keyword
+  hilight .hilight.sql 1 "columns"           .scheme.keyword
+  hilight .hilight.sql 1 "comment"           .scheme.keyword
+  hilight .hilight.sql 1 "concurrently"      .scheme.keyword
+  hilight .hilight.sql 1 "conflict"          .scheme.keyword
+  hilight .hilight.sql 1 "copy"              .scheme.keyword
+  hilight .hilight.sql 1 "cube"              .scheme.keyword
+  hilight .hilight.sql 1 "database"          .scheme.keyword
+  hilight .hilight.sql 1 "databases"         .scheme.keyword
+  hilight .hilight.sql 1 "delimiter"         .scheme.keyword
+  hilight .hilight.sql 1 "definer"           .scheme.keyword
+  hilight .hilight.sql 1 "do"                .scheme.keyword
+  hilight .hilight.sql 1 "duplicate"         .scheme.keyword
+  hilight .hilight.sql 1 "elseif"            .scheme.keyword
+  hilight .hilight.sql 1 "elsif"             .scheme.keyword
+  hilight .hilight.sql 1 "enable"            .scheme.keyword
+  hilight .hilight.sql 1 "engine"            .scheme.keyword
+  hilight .hilight.sql 1 "enum"              .scheme.keyword
+  hilight .hilight.sql 1 "event"             .scheme.keyword
+  hilight .hilight.sql 1 "every"             .scheme.keyword
+  hilight .hilight.sql 1 "exception"         .scheme.keyword
+  hilight .hilight.sql 1 "exit"              .scheme.keyword
+  hilight .hilight.sql 1 "explain"           .scheme.keyword
+  hilight .hilight.sql 1 "exclude"           .scheme.keyword
+  hilight .hilight.sql 1 "extension"         .scheme.keyword
+  hilight .hilight.sql 1 "filter"            .scheme.keyword
+  hilight .hilight.sql 1 "flush"             .scheme.keyword
+  hilight .hilight.sql 1 "following"         .scheme.keyword
+  hilight .hilight.sql 1 "force"             .scheme.keyword
+  hilight .hilight.sql 1 "format"            .scheme.keyword
+  hilight .hilight.sql 1 "grouping"          .scheme.keyword
+  hilight .hilight.sql 1 "handler"           .scheme.keyword
+  hilight .hilight.sql 1 "ilike"             .scheme.keyword
+  hilight .hilight.sql 1 "inherits"          .scheme.keyword
+  hilight .hilight.sql 1 "invoker"           .scheme.keyword
+  hilight .hilight.sql 1 "iterate"           .scheme.keyword
+  hilight .hilight.sql 1 "lateral"           .scheme.keyword
+  hilight .hilight.sql 1 "leave"             .scheme.keyword
+  hilight .hilight.sql 1 "lock"              .scheme.keyword
+  hilight .hilight.sql 1 "locked"            .scheme.keyword
+  hilight .hilight.sql 1 "logged"            .scheme.keyword
+  hilight .hilight.sql 1 "loop"              .scheme.keyword
+  hilight .hilight.sql 1 "maintain"          .scheme.keyword
+  hilight .hilight.sql 1 "matched"           .scheme.keyword
+  hilight .hilight.sql 1 "materialized"      .scheme.keyword
+  hilight .hilight.sql 1 "merge"             .scheme.keyword
+  hilight .hilight.sql 1 "modify"            .scheme.keyword
+  hilight .hilight.sql 1 "nothing"           .scheme.keyword
+  hilight .hilight.sql 1 "notnull"           .scheme.keyword
+  hilight .hilight.sql 1 "nowait"            .scheme.keyword
+  hilight .hilight.sql 1 "nulls"             .scheme.keyword
+  hilight .hilight.sql 1 "offset"            .scheme.keyword
+  hilight .hilight.sql 1 "over"              .scheme.keyword
+  hilight .hilight.sql 1 "overwrite"         .scheme.keyword
+  hilight .hilight.sql 1 "owner"             .scheme.keyword
+  hilight .hilight.sql 1 "partition"         .scheme.keyword
+  hilight .hilight.sql 1 "partitioned"       .scheme.keyword
+  hilight .hilight.sql 1 "perform"           .scheme.keyword
+  hilight .hilight.sql 1 "pivot"             .scheme.keyword
+  hilight .hilight.sql 1 "plan"              .scheme.keyword
+  hilight .hilight.sql 1 "policy"            .scheme.keyword
+  hilight .hilight.sql 1 "pragma"            .scheme.keyword
+  hilight .hilight.sql 1 "preceding"         .scheme.keyword
+  hilight .hilight.sql 1 "print"             .scheme.keyword
+  hilight .hilight.sql 1 "procedures"        .scheme.keyword
+  hilight .hilight.sql 1 "proc"              .scheme.keyword
+  hilight .hilight.sql 1 "qualify"           .scheme.keyword
+  hilight .hilight.sql 1 "raise"             .scheme.keyword
+  hilight .hilight.sql 1 "range"             .scheme.keyword
+  hilight .hilight.sql 1 "reindex"           .scheme.keyword
+  hilight .hilight.sql 1 "rename"            .scheme.keyword
+  hilight .hilight.sql 1 "repeat"            .scheme.keyword
+  hilight .hilight.sql 1 "replace"           .scheme.keyword
+  hilight .hilight.sql 1 "reset"             .scheme.keyword
+  hilight .hilight.sql 1 "resignal"          .scheme.keyword
+  hilight .hilight.sql 1 "returning"         .scheme.keyword
+  hilight .hilight.sql 1 "rollup"            .scheme.keyword
+  hilight .hilight.sql 1 "sets"              .scheme.keyword
+  hilight .hilight.sql 1 "show"              .scheme.keyword
+  hilight .hilight.sql 1 "signal"            .scheme.keyword
+  hilight .hilight.sql 1 "signed"            .scheme.keyword
+  hilight .hilight.sql 1 "skip"              .scheme.keyword
+  hilight .hilight.sql 1 "snapshot"          .scheme.keyword
+  hilight .hilight.sql 1 "source"            .scheme.keyword
+  hilight .hilight.sql 1 "storage"           .scheme.keyword
+  hilight .hilight.sql 1 "stored"            .scheme.keyword
+  hilight .hilight.sql 1 "strict"            .scheme.keyword
+  hilight .hilight.sql 1 "tablesample"       .scheme.keyword
+  hilight .hilight.sql 1 "tablespace"        .scheme.keyword
+  hilight .hilight.sql 1 "temp"              .scheme.keyword
+  hilight .hilight.sql 1 "ties"              .scheme.keyword
+  hilight .hilight.sql 1 "truncate"          .scheme.keyword
+  hilight .hilight.sql 1 "try"               .scheme.keyword
+  hilight .hilight.sql 1 "unbounded"         .scheme.keyword
+  hilight .hilight.sql 1 "unlogged"          .scheme.keyword
+  hilight .hilight.sql 1 "unpivot"           .scheme.keyword
+  hilight .hilight.sql 1 "until"             .scheme.keyword
+  hilight .hilight.sql 1 "upsert"            .scheme.keyword
+  hilight .hilight.sql 1 "use"               .scheme.keyword
+  hilight .hilight.sql 1 "vacuum"            .scheme.keyword
+  hilight .hilight.sql 1 "validate"          .scheme.keyword
+  hilight .hilight.sql 1 "verbose"           .scheme.keyword
+  hilight .hilight.sql 1 "volatile"          .scheme.keyword
+  hilight .hilight.sql 1 "while"             .scheme.keyword
+  hilight .hilight.sql 1 "window"            .scheme.keyword
+  hilight .hilight.sql 1 "within"            .scheme.keyword
+  hilight .hilight.sql 1 "xml"               .scheme.keyword
+  hilight .hilight.sql 1 "regexp"            .scheme.operator
+  hilight .hilight.sql 1 "rlike"             .scheme.operator
+  hilight .hilight.sql 1 "abs"               .scheme.function
+  hilight .hilight.sql 1 "array_agg"         .scheme.function
+  hilight .hilight.sql 1 "ceil"              .scheme.function
+  hilight .hilight.sql 1 "ceiling"           .scheme.function
+  hilight .hilight.sql 1 "concat"            .scheme.function
+  hilight .hilight.sql 1 "concat_ws"         .scheme.function
+  hilight .hilight.sql 1 "date_add"          .scheme.function
+  hilight .hilight.sql 1 "date_format"       .scheme.function
+  hilight .hilight.sql 1 "date_sub"          .scheme.function
+  hilight .hilight.sql 1 "date_trunc"        .scheme.function
+  hilight .hilight.sql 1 "dateadd"           .scheme.function
+  hilight .hilight.sql 1 "datediff"          .scheme.function
+  hilight .hilight.sql 1 "dense_rank"        .scheme.function
+  hilight .hilight.sql 1 "exp"               .scheme.function
+  hilight .hilight.sql 1 "first_value"       .scheme.function
+  hilight .hilight.sql 1 "floor"             .scheme.function
+  hilight .hilight.sql 1 "getdate"           .scheme.function
+  hilight .hilight.sql 1 "greatest"          .scheme.function
+  hilight .hilight.sql 1 "group_concat"      .scheme.function
+  hilight .hilight.sql 1 "ifnull"            .scheme.function
+  hilight .hilight.sql 1 "iif"               .scheme.function
+  hilight .hilight.sql 1 "json_agg"          .scheme.function
+  hilight .hilight.sql 1 "json_extract"      .scheme.function
+  hilight .hilight.sql 1 "json_object"       .scheme.function
+  hilight .hilight.sql 1 "json_value"        .scheme.function
+  hilight .hilight.sql 1 "lag"               .scheme.function
+  hilight .hilight.sql 1 "last_insert_id"    .scheme.function
+  hilight .hilight.sql 1 "last_value"        .scheme.function
+  hilight .hilight.sql 1 "lead"              .scheme.function
+  hilight .hilight.sql 1 "least"             .scheme.function
+  hilight .hilight.sql 1 "length"            .scheme.function
+  hilight .hilight.sql 1 "ln"                .scheme.function
+  hilight .hilight.sql 1 "log"               .scheme.function
+  hilight .hilight.sql 1 "lpad"              .scheme.function
+  hilight .hilight.sql 1 "ltrim"             .scheme.function
+  hilight .hilight.sql 1 "mod"               .scheme.function
+  hilight .hilight.sql 1 "newid"             .scheme.function
+  hilight .hilight.sql 1 "now"               .scheme.function
+  hilight .hilight.sql 1 "ntile"             .scheme.function
+  hilight .hilight.sql 1 "nvl"               .scheme.function
+  hilight .hilight.sql 1 "percent_rank"      .scheme.function
+  hilight .hilight.sql 1 "pow"               .scheme.function
+  hilight .hilight.sql 1 "power"             .scheme.function
+  hilight .hilight.sql 1 "rand"              .scheme.function
+  hilight .hilight.sql 1 "random"            .scheme.function
+  hilight .hilight.sql 1 "rank"              .scheme.function
+  hilight .hilight.sql 1 "regexp_replace"    .scheme.function
+  hilight .hilight.sql 1 "round"             .scheme.function
+  hilight .hilight.sql 1 "row_number"        .scheme.function
+  hilight .hilight.sql 1 "rpad"              .scheme.function
+  hilight .hilight.sql 1 "rtrim"             .scheme.function
+  hilight .hilight.sql 1 "sign"              .scheme.function
+  hilight .hilight.sql 1 "sqrt"              .scheme.function
+  hilight .hilight.sql 1 "stddev"            .scheme.function
+  hilight .hilight.sql 1 "string_agg"        .scheme.function
+  hilight .hilight.sql 1 "stuff"             .scheme.function
+  hilight .hilight.sql 1 "sysdate"           .scheme.function
+  hilight .hilight.sql 1 "to_char"           .scheme.function
+  hilight .hilight.sql 1 "to_date"           .scheme.function
+  hilight .hilight.sql 1 "to_number"         .scheme.function
+  hilight .hilight.sql 1 "trunc"             .scheme.function
+  hilight .hilight.sql 1 "try_cast"          .scheme.function
+  hilight .hilight.sql 1 "uuid"              .scheme.function
+  hilight .hilight.sql 1 "variance"          .scheme.function
+  hilight .hilight.sql 1 "bigint"            .scheme.type
+  hilight .hilight.sql 1 "bigserial"         .scheme.type
+  hilight .hilight.sql 1 "blob"              .scheme.type
+  hilight .hilight.sql 1 "bool"              .scheme.type
+  hilight .hilight.sql 1 "bytea"             .scheme.type
+  hilight .hilight.sql 1 "clob"              .scheme.type
+  hilight .hilight.sql 1 "datetime2"         .scheme.type
+  hilight .hilight.sql 1 "datetimeoffset"    .scheme.type
+  hilight .hilight.sql 1 "hierarchyid"       .scheme.type
+  hilight .hilight.sql 1 "json"              .scheme.type
+  hilight .hilight.sql 1 "jsonb"             .scheme.type
+  hilight .hilight.sql 1 "longblob"          .scheme.type
+  hilight .hilight.sql 1 "longtext"          .scheme.type
+  hilight .hilight.sql 1 "mediumblob"        .scheme.type
+  hilight .hilight.sql 1 "mediumint"         .scheme.type
+  hilight .hilight.sql 1 "mediumtext"        .scheme.type
+  hilight .hilight.sql 1 "nclob"             .scheme.type
+  hilight .hilight.sql 1 "rowversion"        .scheme.type
+  hilight .hilight.sql 1 "serial"            .scheme.type
+  hilight .hilight.sql 1 "smallserial"       .scheme.type
+  hilight .hilight.sql 1 "sql_variant"       .scheme.type
+  hilight .hilight.sql 1 "timestamptz"       .scheme.type
+  hilight .hilight.sql 1 "tinyblob"          .scheme.type
+  hilight .hilight.sql 1 "tinytext"          .scheme.type
+  hilight .hilight.sql 1 "tsvector"          .scheme.type
+  hilight .hilight.sql 1 "uniqueidentifier"  .scheme.type
+  hilight .hilight.sql 1 "xmltype"           .scheme.type
   !if &band .hilight.flags 0x08
     ; hilight constants, e.g. numbers
     hilight .hilight.sql 1 "\\d+" .scheme.constant
+    hilight .hilight.sql 1 "\\d+\\.\\d+"         .scheme.constant
+    hilight .hilight.sql 1 "\\d+e[+-]?\\d+"     .scheme.constant
+    hilight .hilight.sql 1 "\\d+\\.\\d+e[+-]?\\d+" .scheme.constant
+    hilight .hilight.sql 1 "0x\\h+"            .scheme.constant
   !endif
 !endif
 
 set-variable .fhook-sql.exec1 "\bmysql\b\b\b\bmysql %v[exec-opts|] %v[exec-args|20|Additional command-line arguments|--host=localhost --user=<user> --password=<passwd> <db-name>] -e 'source %p%f'\bMySql/MariaDB\b\b\b\b3\b"
 set-variable .fhook-sql.exec2 "\bsqlcmd\b\b\b\bsqlcmd %v[exec-opts|] %v[exec-args|20|Additional command-line arguments|-S .\\SQLEXPRESS -d <db-name> -E -Y 40] -i %\"%P%F%\"\bMS SQL Server\b\b\b\b3\b"
+
+; is @1 a line whose following lines are indented?
+0 define-macro sql-is-open
+  !iif &not &xise &xrep @1 "[ \t]*--.*" "" "\\(.*[ \t;,)]\\)?\\(begin\\|then\\|else\\|loop\\|do\\|repeat\\|declare\\|case\\)[ \t]*\\|.*([ \t]*"  !abort
+!emacro
+
+; The layout of SQL varies too much for a full auto indent so existing lines and the tab key are left alone. This keeps the
+; indent of the last line, adding a level after a (, BEGIN, THEN etc. An END, ELSE or ) which is still where this put it
+; is moved back to the line which was open.
+define-macro sql-newline
+  !if &or @? &not &bmod "indent"
+    @# newline
+    !return
+  !endif
+  set-variable #l0 &lef @wl $window-col
+  !if &and &and &exi :sql-newline-line &seq "" &trb &rig @wl $window-col &equ :sql-newline-line $window-line
+    set-variable #l2 &sub $window-acol &len &trl #l0
+    !if &and &equ #l2 :sql-newline-indent &xise #l0 "\\s*\\()\\|end\\>\\|else\\s*$\\|else?[ \t]*if\\>\\).*"
+      set-variable #l3 $window-line
+      set-variable #l4 #l2
+      !while &and #l4 &gre $window-line 1
+        backward-line
+        !iif &seq "" &trb @wl  !continue
+        end-of-line
+        !if &les &set #l5 &sub $window-acol &len &trl @wl #l4
+          set-variable #l4 #l5
+          !force sql-is-open @wl
+          !if $status
+            set-variable $window-line #l3
+            beginning-of-line
+            &sub &len @wl &len &trl @wl forward-delete-char
+            !iif #l4  #l4 insert-space
+            set-variable #l4 0
+          !endif
+        !endif
+      !done
+      set-variable $window-line #l3
+      end-of-line
+    !endif
+  !endif
+  newline
+  !force sql-is-open #l0
+  !if $status
+    set-variable #l1 &con &exi :sql-indent-width :sql-indent-width $buffer-indent-width
+    &sub #l1 &mod $window-acol #l1 insert-space
+  !endif
+  set-variable :sql-newline-line $window-line
+  set-variable :sql-newline-indent $window-acol
+!emacro
 
 0 define-macro sql-format-line2
   set-variable #l9 $buffer-bname

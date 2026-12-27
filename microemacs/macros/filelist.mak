@@ -142,12 +142,14 @@ EAFS=	ada.eaf		adoc.eaf	asp.eaf		autoit.eaf	\
 	hkemf.eaf	hkhtml.eaf	hkjsp.eaf	hkjst.eaf	\
 	hknroff.eaf	hkphp.eaf	html.eaf	\
 	java.eaf	js.eaf		jsp.eaf		jst.eaf		\
-	julia.eaf	kotlin.eaf	latex.eaf	lua.eaf		\
+	julia.eaf	kotlin.eaf	\
+	latex.eaf	lua.eaf		\
 	md.eaf		mod2.eaf	nim.eaf		octave.eaf	\
 	pascal.eaf	perl.eaf	php.eaf		plsql.eaf	\
 	ps1.eaf		puml.eaf	python.eaf	\
 	r.eaf		rd.eaf		ruby.eaf	rust.eaf	\
-	scala.eaf	sgml.eaf	sh.eaf		swift.eaf	\
+	scala.eaf	sgml.eaf	sh.eaf		sql.eaf		\
+	swift.eaf	\
 	tcl.eaf		tcldoc.eaf	ts.eaf		txt.eaf		\
 	typst.eaf	\
 	vala.eaf	vlang.eaf	vhdl.eaf	zig.eaf

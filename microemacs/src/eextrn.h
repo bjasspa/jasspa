@@ -977,7 +977,7 @@ extern	int	gotoFence(int f, int n);
 #define gotoFence notAvailable
 #endif
 #if MEOPT_HILIGHT
-extern  int     doCindent(meHilight *indentDef, int *inComment);
+extern  int     doCindent(meHilight *indentDef, int why, int *inComment);
 extern  int     doPyIndent(meHilight *indentDef, int why);
 extern	int	indentInsert(void);
 #endif

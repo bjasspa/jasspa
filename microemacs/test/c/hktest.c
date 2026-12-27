@@ -36,6 +36,8 @@ static void
 hktest_func_two(void)
 {
     int hktest_body_two;
+    /* A bright background colour (i.e. \E[10xm) is taken as a request to simply highlight
+     * the text, whereas a standard or rgb background is more likely. */
     for(hktest_body_two=0 ; hktest_body_two<2 ; hktest_body_two++)
         printf("%d\n",hktest_body_two);
 }

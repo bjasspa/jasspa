@@ -1815,6 +1815,252 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth);
 #define MTNW_SKIPHASH  0x08
 #define MTNW_SIMPLE    0x10
 
+/* Support for the strings which can go over several lines, the """ ... """ of Java & C# and C++ R"x( ... )x". The
+ * number of lines looked back is limited so files which don't have any are not slowed down */
+#define mlsMAX_LINES 1000
+#define mlsMAX_DELIM 16
+
+/* set while indenting a line which has none of these strings before it, so there is no need to look for them */
+static meUByte mlsNone=0, mlsSeen=0;
+
+/* is this a comment line? These are not checked for strings */
+static int
+mlsIsComment(meUByte *ss)
+{
+    while((*ss == ' ') || (*ss == '\t'))
+        ss++;
+    return ((ss[0] == '*') || ((ss[0] == '/') && ((ss[1] == '/') || (ss[1] == '*'))));
+}
+
+/* find the next """ which is not \""" */
+static meUByte *
+mlsFindTriple(meUByte *text, meUByte *ss)
+{
+    while((ss = meStrstr(ss,"\"\"\"")) != NULL)
+    {
+        if((ss == text) || (ss[-1] != '\\'))
+            return mlsIsComment(text) ? NULL:ss;
+        ss += 3;
+    }
+    return NULL;
+}
+
+/* find the next R"x(, sets close to )x" and returns the position of the quote */
+static meUByte *
+mlsFindRaw(meUByte *text, meUByte *ss, meUByte *close)
+{
+    while((ss = meStrstr(ss,"R\"")) != NULL)
+    {
+        int ii=0;
+        ss++;
+        while((ii < mlsMAX_DELIM) && (ss[ii+1] > ' ') && (ss[ii+1] != '(') && (ss[ii+1] != ')') &&
+              (ss[ii+1] != '\\') && (ss[ii+1] != '"'))
+            ii++;
+        /* the prefix can only be u8, u, U or L */
+        if((ss[ii+1] == '(') && ((ss-1 == text) || !isWord(ss[-2]) || (ss[-2] == '8') ||
+                                 (ss[-2] == 'u') || (ss[-2] == 'U') || (ss[-2] == 'L')))
+        {
+            if(mlsIsComment(text))
+                break;
+            close[0] = ')';
+            memcpy(close+1,ss+1,ii);
+            close[ii+1] = '"';
+            close[ii+2] = '\0';
+            return ss;
+        }
+    }
+    return NULL;
+}
+
+/* Is the start of the given line within a multi-line string? If so returns the line it was opened on and sets close
+ * to the string which closes it. Sets mlsSeen if there are any multi-line strings */
+static meLine *
+mlsGetOpen(meBuffer *bp, meLine *tlp, meUByte *close)
+{
+    meLine *lp=tlp, *olp=NULL;
+    meUByte *ss, *ts, *es, cc;
+    int ii, nn, odd=0;
+
+    mlsSeen = 0;
+    for(ii=0 ; (ii < mlsMAX_LINES) && ((lp=meLineGetPrev(lp)) != bp->baseLine) ; ii++)
+    {
+        if(meStrchr(lp->text,'"') == NULL)
+            continue;
+        ss = lp->text;
+        while((ss=mlsFindRaw(lp->text,ss,close)) != NULL)
+        {
+            meLine *clp=lp;
+            mlsSeen = 1;
+            es = ss;
+            while(((es=meStrstr(es,close)) == NULL) && ((clp=meLineGetNext(clp)) != tlp))
+                es = clp->text;
+            if(es == NULL)
+                return lp;
+            if(clp != lp)
+                return NULL;
+            ss = es+1;
+        }
+        nn = 0;
+        ss = lp->text;
+        while((es=mlsFindTriple(lp->text,ss)) != NULL)
+        {
+            ts = es;
+            ss = es+3;
+            nn++;
+        }
+        if(nn == 0)
+            continue;
+        mlsSeen = 1;
+        if(olp == NULL)
+            olp = lp;
+        /* An open must be the last thing on the line, so if there is something after the last """ it is a close. If not
+         * then it is an open if there is an operator before it, otherwise it could be either so keep looking */
+        while((*ss == ' ') || (*ss == '\t'))
+            ss++;
+        if(*ss != '\0')
+            break;
+        while((ts != lp->text) && isSpace(ts[-1]))
+            ts--;
+        cc = (ts == lp->text) ? 0:ts[-1];
+        if(((cc != 0) && (meStrchr("=(,+?:>{[&|$@",cc) != NULL)) ||
+           ((ts-lp->text >= 6) && !meStrncmp(ts-6,"return",6)))
+        {
+            odd ^= 1;
+            break;
+        }
+        odd ^= (nn & 1);
+    }
+    if(!odd)
+        return NULL;
+    meStrcpy(close,"\"\"\"");
+    return olp;
+}
+
+/* If the line starts within a multi-line string which it closes return the text after the close, else NULL */
+static meUByte *
+mlsGetLineClose(meBuffer *bp, meLine *lp)
+{
+    meUByte close[mlsMAX_DELIM+3], *ss=lp->text;
+
+    if(!mlsNone && ((mlsFindTriple(lp->text,ss) != NULL) || ((meStrchr(ss,'"') != NULL) && (meStrchr(ss,')') != NULL))) &&
+       (mlsGetOpen(bp,lp,close) != NULL) &&
+       ((ss=(close[0] == '"') ? mlsFindTriple(lp->text,ss):meStrstr(ss,close)) != NULL))
+        return ss + strlen((char *) close);
+    return NULL;
+}
+
+/* The cursor is on a ", if it is the end (start if forwFlag) of a multi-line string move to the other end */
+static int
+mlsFindFence(meWindow *cwp, meUByte forwFlag)
+{
+    meUByte close[mlsMAX_DELIM+3], cl2[mlsMAX_DELIM+3], *text=cwp->dotLine->text, *ss=text+cwp->dotOffset, *es;
+    meLine *lp=cwp->dotLine;
+    int ii, raw=0, off=0;
+
+    if(forwFlag)
+    {
+        if((ss != text) && (ss[-1] == 'R') && (mlsFindRaw(text,ss-1,close) == ss))
+            raw = 1;
+        else if(mlsFindTriple(text,ss) != ss)
+            return meFALSE;
+        ss += (raw) ? 1:3;
+        for(ii=0 ; ii < mlsMAX_LINES ; ii++)
+        {
+            if((es=(raw) ? meStrstr(ss,close):mlsFindTriple(lp->text,ss)) != NULL)
+            {
+                off = (int) (es - lp->text) + ((raw) ? (int) strlen((char *) close):3) - 1;
+                goto found;
+            }
+            if((lp=meLineGetNext(lp)) == cwp->buffer->baseLine)
+                return meFALSE;
+            ss = lp->text;
+        }
+        return meFALSE;
+    }
+    if((cwp->dotOffset >= 2) && (mlsFindTriple(text,ss-2) == ss-2))
+        off = -1;
+    else
+    {
+        for(es=ss ; (es != text) && (ss-es <= mlsMAX_DELIM) && (es[-1] > ' ') && (es[-1] != ')') ; es--)
+            ;
+        if((es == text) || (es[-1] != ')'))
+            return meFALSE;
+        raw = 1;
+        es--;
+        memcpy(close,es,ss-es+1);
+        close[ss-es+1] = '\0';
+    }
+    for(ii=0 ; ii < mlsMAX_LINES ; ii++)
+    {
+        meUByte *ls=NULL, *ts=lp->text;
+        while((ts=(raw) ? mlsFindRaw(lp->text,ts,cl2):mlsFindTriple(lp->text,ts)) != NULL)
+        {
+            if((ii == 0) && (ts >= ss-2))
+                break;
+            if(!raw || !meStrcmp(close,cl2))
+                ls = ts;
+            ts += (raw) ? 1:3;
+        }
+        if(ls != NULL)
+        {
+            if(raw)
+            {
+                /* must be the first close after the open */
+                meLine *clp=lp;
+                ts = ls;
+                while(((ts=meStrstr(ts,close)) == NULL) && (clp != cwp->dotLine))
+                {
+                    clp = meLineGetNext(clp);
+                    ts = clp->text;
+                }
+                if((clp != cwp->dotLine) || (ts != es))
+                    return meFALSE;
+            }
+            off = (int) (ls - lp->text);
+            goto found;
+        }
+        if((lp=meLineGetPrev(lp)) == cwp->buffer->baseLine)
+            return meFALSE;
+    }
+    return meFALSE;
+
+found:
+    cwp->dotLineNo += (forwFlag) ? ii:-ii;
+    cwp->dotLine = lp;
+    cwp->dotOffset = (meUShort) off;
+    return meTRUE;
+}
+
+static int
+getLineIndentCol(meWindow *cwp, meLine *lp)
+{
+    cwp->dotLine = lp;
+    cwp->dotOffset = 0;
+    gotoFrstNonWhite();
+    return getwcol(cwp);
+}
+
+/* Leave the indent of a line in a multi-line string alone, but start a new line off in line with the last */
+static int
+mlsIndentLine(int why, int inText)
+{
+    meWindow *cwp=frameCur->windowCur;
+    meLine *lp=cwp->dotLine;
+    meUShort off=cwp->dotOffset;
+    int ind;
+
+    if(why == INDENT_NEW)
+    {
+        ind = getLineIndentCol(cwp,meLineGetPrev(lp));
+        cwp->dotLine = lp;
+        cwp->dotOffset = off;
+        return (ind > 0) ? meLineSetIndent(0,ind,1):meTRUE;
+    }
+    if((why == INDENT_TAB) && inText)
+        return INDENT_NONE;
+    return meTRUE;
+}
+
 static int
 moveToNonWhite(meUByte forwFlag, meUByte *flags, meInt depth)
 {
@@ -1923,7 +2169,7 @@ moveToNonWhite(meUByte forwFlag, meUByte *flags, meInt depth)
                 for(;;)
                 {
                     int comCont;
-                    meUByte *fss, lns;
+                    meUByte *fss, *ts, lns;
 newline_skip:
                     /* Go back lines until we find a line which
                      * 1) Doesn't start with a '#'
@@ -1964,7 +2210,14 @@ hash_skip:
                         }
                         inq = 0;
                         lc = ' ';
-                        do
+                        if((ts=mlsGetLineClose(cwp->buffer,lp)) != NULL)
+                        {
+                            /* start after the end of a multi-line string */
+                            ss = ts;
+                            lns = '"';
+                            ch = *ss++;
+                        }
+                        if(ch != '\0') do
                         {
                             if((ch != ' ') && (ch != '\t'))
                             {
@@ -2132,6 +2385,8 @@ findQuoteFence(meUByte qtype, meUByte flags, meUByte forwFlag)
     meInt comlno;               /* and line-no */
     int comStt=0;               /* and status */
 
+    if((qtype == '"') && !mlsNone && !(flags & MTNW_SIMPLE) && (mlsFindFence(cwp,forwFlag) > 0))
+        return meTRUE;
     /* scan until we find it, or reach the end of file */
     for(;;)
     {
@@ -2566,6 +2821,54 @@ prevCToken(meWindow *cwp,meUByte *token, int size)
     return !meStrncmp(cwp->dotLine->text+offset,token,size);
 }
 
+/* Find the bracket matching the one at the cursor going backwards, returns as findfence. The brackets in a comment may
+ * not match, so when it fails check for being in a comment, leaving the cursor at its start */
+static int
+findCBracket(meUByte ch)
+{
+    meWindow *cwp=frameCur->windowCur;
+    meLine *lp=cwp->dotLine;
+    long lno=cwp->dotLineNo;
+    int ii, off=cwp->dotOffset;
+    meUByte *ss;
+    
+    if((ii=findfence(ch,0,0)) > 0)
+        return ii;
+    do {
+        ss = lp->text;
+        while(--off >= 0)
+        {
+            if((ss[off] == '*') && (ss[off+1] == '/') && ((off == 0) || (ss[off-1] != '/')))
+                return ii;
+            if((ss[off] == '/') && (ss[off+1] == '*'))
+            {
+                cwp->dotLine = lp;
+                cwp->dotLineNo = lno;
+                cwp->dotOffset = off;
+                return 2;
+            }
+        }
+        lp = meLineGetPrev(lp);
+        lno--;
+        off = meLineGetLength(lp);
+    } while(lp != cwp->buffer->baseLine);
+    return ii;
+}
+
+/* Get the offset of the ')' closing the arguments when only words such as "const" or
+ * "throws A, B" are between it and off, -1 if not found */
+static int
+getArgsClose(meLine *lp, int off)
+{
+    meUByte cc;
+    
+    while(((cc=meLineGetChar(lp,off)) == ' ') || (cc == '\t') || isAlphaNum(cc) ||
+          (cc == '_') || (cc == ',') || (cc == '.') || (cc == '&'))
+        if(--off < 0)
+            return -1;
+    return (cc == ')') ? off:-1;
+}
+
 static int
 getCoffset(meHilight *indentDef, int onBrace, int *inComment)
 {
@@ -2606,7 +2909,7 @@ getCoffset(meHilight *indentDef, int onBrace, int *inComment)
         case '}':
             cc = '{';
 find_bracket_fence:
-            if((ii=findfence(cc,0,0)) <= 0)
+            if((ii=findCBracket(cc)) <= 0)
                 return -1;
             if(ii == 2)
             {
@@ -2633,10 +2936,15 @@ find_bracket_fence:
             off = cwp->dotOffset;
             if((cc=moveToNonWhite(0,&mtnwFlag,0)) != 0)
             {
+                if((cc != ')') && (cwp->dotLine == lp) && ((ii=getArgsClose(lp,cwp->dotOffset)) >= 0))
+                {
+                    cwp->dotOffset = ii;
+                    cc = ')';
+                }
                 if(cc == ')')
                 {
                     meLine *tlp=cwp->dotLine;
-                    if((ii=findfence('(',0,0)) <= 0)
+                    if((ii=findCBracket('(')) <= 0)
                         return -1;
                     if(ii == 2)
                     {
@@ -2976,15 +3284,6 @@ getJsWordType(meUByte *ss, int len, int first, meJsState *js)
     if(ii < 23)
         js->decl = 1;
     return JSW_NAME;
-}
-
-static int
-getLineIndentCol(meWindow *cwp, meLine *lp)
-{
-    cwp->dotLine = lp;
-    cwp->dotOffset = 0;
-    gotoFrstNonWhite();
-    return getwcol(cwp);
 }
 
 /* Get the indent of the current line for JavaScript & TypeScript. This works forward from the start of the buffer as
@@ -3588,18 +3887,29 @@ doPyIndent(meHilight *indentDef, int why)
 
 /* do C indent, returns -ve if failed (god knows how) the indent on success. */
 int
-doCindent(meHilight *indentDef, int *inComment)
+doCindent(meHilight *indentDef, int why, int *inComment)
 {
+    meUByte close[mlsMAX_DELIM+3];
     meWindow *cwp=frameCur->windowCur;
     meLine *oldlp;
-    int   ind=1, curOff, curInd, curPos, cc, ii;
+    int   ind=1, curOff, curInd, curPos, cc, ii, inText;
     int   addInd=0, comInd=3, onBrace=0;
     long  lineno;
 
+    if(!(meIndentGetFlags(indentDef) & HICJSCRIPT))
+    {
+        if(mlsGetOpen(cwp->buffer,cwp->dotLine,close) != NULL)
+        {
+            *inComment = 0;
+            return mlsIndentLine(why,(cwp->dotOffset > 0));
+        }
+        mlsNone = !mlsSeen;
+    }
     /* save the original cursor position */
     oldlp = cwp->dotLine;
     lineno = cwp->dotLineNo;
     curPos = cwp->dotOffset;
+    inText = (curPos > 0);
     cwp->dotOffset = 0;
     cc = gotoFrstNonWhite();
     curOff = cwp->dotOffset;
@@ -3790,7 +4100,13 @@ use_contcomm:
         if(*inComment)
             ind += comInd;
         else if(ind < 0)
-            ind = curInd;
+        {
+            /* in a template string */
+            cwp->dotLine = oldlp;
+            cwp->dotLineNo = lineno;
+            cwp->dotOffset = curPos;
+            return mlsIndentLine(why,inText);
+        }
     }
     else if(ind)
     {
@@ -3802,6 +4118,7 @@ use_contcomm:
             ind = 0;
     }
 
+    mlsNone = 0;
     cwp->dotLine = oldlp;
     cwp->dotLineNo = lineno;
     cwp->dotOffset = curPos;

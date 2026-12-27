@@ -1679,7 +1679,7 @@ ffgetBuf(meIo *io,int offset, int len)
     else
 #endif
 #if MEOPT_TFS
-    if(ffUrlTypeIsTfs(io->type))
+        if(ffUrlTypeIsTfs(io->type))
     {
         if((ffremain = (meInt) tfs_fread(ffbuf+offset,len,io->tfsp)) <= 0)
         {

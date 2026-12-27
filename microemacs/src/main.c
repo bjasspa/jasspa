@@ -401,7 +401,7 @@ execute(register int c, register int f, register int n)
             if(gotoFrstNonWhite() == c)
             {
                 cwp->dotOffset = ii;
-                doCindent(indent,&ii);
+                doCindent(indent,INDENT_TYPED,&ii);
             }
             else
                 cwp->dotOffset = ii;

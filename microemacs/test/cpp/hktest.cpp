@@ -113,7 +113,10 @@ enum class hktest_item_enumc : unsigned
 };
 
 const char *hktest_code_raw = R"sql(hktest_string_e "a" from b)sql"; // hktest_comment six
-const char *hktest_code_raw2 = R"(hktest_string_f /* hktest_string_g )x" // { )"; int hktest_code_l;
+const char *hktest_code_raw2 = R"(hktest_string_f /*
+  hktest_string_g )x" // {
+# hktest_string_h
+)"; int hktest_code_l;
 
 [[nodiscard]] constexpr int hktest_func_attr(int a) noexcept
 {
@@ -122,3 +125,14 @@ const char *hktest_code_raw2 = R"(hktest_string_f /* hktest_string_g )x" // { )"
         return 0;
     return hktest_body_attr;
 }
+
+class hktest_item_split
+{
+    int hktest_code_split(int a,
+                          int b) const {
+        int hktest_code_split2 = a;
+        /* brackets (which [don't match) are
+         * ignored in a comment */
+        return hktest_code_split2;
+    }
+};

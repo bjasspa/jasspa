@@ -281,7 +281,8 @@ set-variable .fhook-r-doc.setup-mask "acfhmw"
   !endif
   ; check first for a beginning of line link in package index
   !force search-buffer "meb" "^\CD\\(.\\)"
-  !iif &not &and $status &seq @s1 "L"  -8 ml-write "Error: Not in the Method or See Also section."
+  !iif &set #l1 $status  set-variable #l1 @s1
+  !iif &not &seq #l1 "L"  -8 ml-write "Error: Not in the Method or See Also section."
   goto-position "\x80"
   set-variable #l1 $window-col
   !force -1 search-buffer "meb" "'\\m"

@@ -51,6 +51,7 @@ set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
   hilight .hilight.cs 20 "/\\*" "*/" "" .scheme.comment
   hilight .hilight.cs 4 "\"" "\"" "\\"  .scheme.string
   hilight .hilight.cs 4 "@\"" "\"" ""   .scheme.string
+  hilight .hilight.cs 4 "\"\"\"" "\"\"\"" "" .scheme.string
   hilight .hilight.cs 4 "@\\$\"" "\"" "" .scheme.string
   hilight .hilight.cs 0 "'.'"           .scheme.quote
   hilight .hilight.cs 0 "'\\\\.'"       .scheme.quote

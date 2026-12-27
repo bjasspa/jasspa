@@ -223,7 +223,8 @@ define-macro item-list-create
       end-of-line
       insert-newline
       backward-line
-      insert-string &spr "\CEH%6d\CEh" #l3
+      ; the search ends on the last line of the match, list the first
+      insert-string &spr "\CEH%6d\CEh" &sub #l3 &sub &len .item-list.text &len &rep .item-list.text "\n" ""
       find-buffer #l1
       set-variable $window-line #l3
       set-variable $window-col #l7

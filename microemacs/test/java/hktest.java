@@ -49,6 +49,53 @@ public class hktest_item_class implements hktest_item_interface {
         }
         return new String[a.length];
     }
+    public void hktest_func_three(int request, int response,
+                                  int next) throws Exception {
+        int hktest_body_one = a;
+        if (a > 1) {
+            a++;
+        } else {
+            a--;
+        }
+    }
+
+    static String hktest_func_block(int a) {
+        String hktest_code_block = """
+            <a href="hktest_string_e"> it's {
+              # hktest_string_f ( // hktest_string_g
+            """; // hktest_comment five
+        var hktest_code_j = a > 0x1F ? 1_000L : 1.5e3;
+        foo("""
+            hktest_string_h \""" }
+            """, 2); /* hktest_comment six */ int hktest_code_k;
+        return switch (a) {
+        case 1 -> {
+            yield """
+                hktest_string_i""".trim();
+        }
+        default -> hktest_code_block;
+        };
+    }
+
+    public synchronized int hktest_func_sync() {
+        synchronized (this) {
+            return 1;
+        }
+    }
+
+    static Runnable hktest_func_anon() {
+        return new Runnable() {
+            public void run() {
+                hktest_code_anon();
+            }
+        };
+    }
+}
+
+record hktest_item_record(int a) {
+}
+
+non-sealed class hktest_item_nonsealed {
 }
 
 enum hktest_item_enum {

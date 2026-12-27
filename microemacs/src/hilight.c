@@ -3102,7 +3102,7 @@ indentLine(int why, int *inComment)
             *inComment = 0;
             return doPyIndent(indents[indent],why);
         }
-        return doCindent(indents[indent],inComment) ;
+        return doCindent(indents[indent],why,inComment) ;
     }
 
     /* change the hilights to the indents, must backup the old value and

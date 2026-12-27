@@ -79,6 +79,22 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   set-variable $window-line #l0
 !emacro
 
+; the hook must get to its end, an error in it is otherwise not seen. A buffer with little in it is used as well as the
+; test file, as an error can depend on whether a search finds anything
+0 define-macro hkt-hook
+  set-variable #l0 $buffer-bname
+  !force execute-line &spr "0 fhook-%s" $HKT_MODE
+  $status hkt-check "hook" &spr "fhook-%s fails with the test file" $HKT_MODE
+  find-buffer "*hkt-hook*"
+  insert-string "x\n"
+  !force execute-line &spr "0 fhook-%s" $HKT_MODE
+  $status hkt-check "hook" &spr "fhook-%s fails with an almost empty buffer" $HKT_MODE
+  find-buffer "*hkt-hook*"
+  -1 buffer-mode "edit"
+  !force 0 delete-buffer "*hkt-hook*"
+  find-buffer #l0
+!emacro
+
 ; print the buffer to *hkt-tags* with a \x05<scheme>\x06 tag at each hilight change. The printer uses the
 ; same hilighter as the display, so this gives the token ends without needing a screen.
 0 define-macro hkt-tag
@@ -534,6 +550,8 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
     !iif $buffer-indent  hkt-indent
     !return
   !endif
+  hkt-hook
+  hkt-load
   hkt-comment-style
   hkt-comment-line
   hkt-items

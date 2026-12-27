@@ -521,10 +521,10 @@ meSockHostnameGetSni(const char *hostname, char *outBuff)
 {
     size_t len = strlen(hostname);
     memcpy(outBuff,hostname,len);
-
-  /* Remove trailing dot(s) to fix #47408.
-   * Regarding RFC 6066 (SNI): The hostname is represented as a byte
-   * string using ASCII encoding without a trailing dot. */
+    
+    /* Remove trailing dot(s) to fix #47408.
+     * Regarding RFC 6066 (SNI): The hostname is represented as a byte
+     * string using ASCII encoding without a trailing dot. */
     while((len > 0) && (outBuff[len-1] == '.'))
         len--;
     outBuff[len] = 0;
@@ -1326,7 +1326,7 @@ meSockSetup(meIo *io, meUShort flags)
 #endif
         meSockHasInit = 1;
     }
- #if MEOPT_OPENSSL
+#if MEOPT_OPENSSL
     if((flags & (meSOCKFLG_USE_SSL|meSOCKFLG_EXPLICIT_SSL)) && (meSockCtx == NULL))
     {
         int rr;
@@ -2728,7 +2728,7 @@ meSockHttpHeaderLine(meIo *io, meSockHttpReq *req, meUByte *ln)
     else if(cc == 'l')
     {
         if(((ln[1]|0x20) == 'o') && ((ln[2]|0x20) == 'c') && ((ln[3]|0x20) == 'a') && ((ln[4]|0x20) == 't') &&
-            ((ln[5]|0x20) == 'i') && ((ln[6]|0x20) == 'o') && ((ln[7]|0x20) == 'n') && (ln[8] == ':'))
+           ((ln[5]|0x20) == 'i') && ((ln[6]|0x20) == 'o') && ((ln[7]|0x20) == 'n') && (ln[8] == ':'))
         {
             /* The requested file is not here, its at the given location - could/should check the http return code (stored in req->status) to check its a 3?? */
             ss = ln+9;
@@ -3989,9 +3989,9 @@ meSockFtpOpen(meIo *io, meUShort flags, meUByte *host, meInt port, meUByte *user
         return -1;
 
     if(meSockIsInUse(io) && ((io->conn->urlPrt != port) || (io->conn->urlLen != -2) || ((sck=io->conn->ctrlSck) == meBadSocket) ||
-                              ((io->conn->urlFlags & (meSOCKFLG_INUSE|meSOCKFLG_CTRL_INUSE)) != meSOCKFLG_CTRL_INUSE) ||
-                              (!(flags & meSOCKFLG_EXPLICIT_SSL) && ((io->conn->urlFlags & meSOCKFLG_USE_SSL) != (flags & meSOCKFLG_USE_SSL))) ||
-                              strcmp((char *) io->conn->urlHst,(char *) host) || strcmp((char *) io->conn->urlUsr,((user == NULL) ? "":(char *) user))))
+                             ((io->conn->urlFlags & (meSOCKFLG_INUSE|meSOCKFLG_CTRL_INUSE)) != meSOCKFLG_CTRL_INUSE) ||
+                             (!(flags & meSOCKFLG_EXPLICIT_SSL) && ((io->conn->urlFlags & meSOCKFLG_USE_SSL) != (flags & meSOCKFLG_USE_SSL))) ||
+                             strcmp((char *) io->conn->urlHst,(char *) host) || strcmp((char *) io->conn->urlUsr,((user == NULL) ? "":(char *) user))))
         meSockClose(io,1);
     io->conn->urlLen = -2;
     io->conn->chkLen = 0;

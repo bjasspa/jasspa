@@ -67,5 +67,19 @@ class hktest_item_outer
 }
 
 class hktest_item_second {
+    string query = @"This foo, ""bar""
+STRING goes across 
+MULTIPLE 'lines' ";
     int hktest_body_second;
+}
+
+class hktest_item_raw
+{
+    string hktest_body_raw()
+    {
+        var hktest_code_raw = $"""
+              it's "hktest_string_raw { // hktest_string_raw2
+            """; int hktest_code_raw2;
+        return """hktest_string_raw3 "x" { """;
+    }
 }

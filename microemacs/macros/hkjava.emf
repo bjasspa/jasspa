@@ -38,14 +38,19 @@ set-variable .fhook-java.collapse-mnext  "-1"
 set-variable .fhook-java.setup-flags   "|r|v|l|"
 set-variable .fhook-java.setup-labels  "|Brace highlighting|Limit '(' continuation indent to 5 indent widths|Alternative indent mode|"
 ; setup item-list
-set-variable .fhook-java.item-list-s1 "^[ \t]*[a-zA-Z_@<][a-zA-Z0-9_<>,.?&\\[\\] \t]*[ \t>\\]]\\([a-hj-zA-Z_]\\w*\\|i[^f\n (]\\w*\\|if\\w+\\)[ \t]*([^\n;{}()]*)[^\n;{}()]*{"
+set-variable .fhook-java.item-list-s1 "^[ \t]*[a-zA-Z_@<][a-zA-Z0-9_<>,.?&\\[\\] \t]*[ \t>\\]]\\([a-hj-zA-Z_]\\w*\\|i[^f\n (]\\w*\\|if\\w+\\)[ \t]*([^;{}()]*)\\([^\n;{}()]*\\|[ \t\n]*\\(throws[ \t][^;{}()]*\\)?\\){"
+; not statements such as 'return switch (..) {' or the constructor of a record, which is listed as a class
+set-variable .fhook-java.item-list-x1 "[ \t]*\\(\\(return\\|throw\\|yield\\|else\\|case\\|default\\|new\\)\\>[^;]*\\|\\(.*[ \t]\\)?\\(\\(switch\\|while\\|for\\|catch\\|synchronized\\|try\\)[ \t]*(\\|record[ \t]\\)[^;]*\\)"
 set-variable .fhook-java.item-list-r1 "Func \CCb\\1\CCA"
-set-variable .fhook-java.item-list-s2 "^[ \t]*\\(\\(public\\|private\\|protected\\|static\\|final\\|abstract\\|sealed\\)[ \t]+\\)*\\(class\\|record\\)[ \t]+\\(\\w+\\)"
+set-variable .fhook-java.item-list-s2 "^[ \t]*\\(\\(public\\|private\\|protected\\|static\\|final\\|abstract\\|sealed\\|non-sealed\\|strictfp\\)[ \t]+\\)*\\(class\\|record\\)[ \t]+\\(\\w+\\)"
 set-variable .fhook-java.item-list-r2 "Clss \CCb\\4\CCA"
-set-variable .fhook-java.item-list-s3 "^[ \t]*\\(\\(public\\|private\\|protected\\|static\\|final\\|abstract\\|sealed\\)[ \t]+\\)*@?interface[ \t]+\\(\\w+\\)"
+set-variable .fhook-java.item-list-s3 "^[ \t]*\\(\\(public\\|private\\|protected\\|static\\|final\\|abstract\\|sealed\\|non-sealed\\|strictfp\\)[ \t]+\\)*@?interface[ \t]+\\(\\w+\\)"
 set-variable .fhook-java.item-list-r3 "Intf \CCb\\3\CCA"
-set-variable .fhook-java.item-list-s4 "^[ \t]*\\(\\(public\\|private\\|protected\\|static\\|final\\|abstract\\|sealed\\)[ \t]+\\)*enum[ \t]+\\(\\w+\\)"
+set-variable .fhook-java.item-list-s4 "^[ \t]*\\(\\(public\\|private\\|protected\\|static\\|final\\|abstract\\|sealed\\|non-sealed\\|strictfp\\)[ \t]+\\)*enum[ \t]+\\(\\w+\\)"
 set-variable .fhook-java.item-list-r4 "Enum \CCb\\3\CCA"
+; compact constructor of a record
+set-variable .fhook-java.item-list-s5 "^[ \t]*\\(public\\|private\\|protected\\)[ \t]+\\([A-Z]\\w*\\)[ \t]*{"
+set-variable .fhook-java.item-list-r5 "Func \CCb\\2\CCA"
 
 !if &not &exist .hilight.java
   ; hilighting uses 3 schemes (.java, .javadoc & .pjavadoc), normal indent uses 1 scheme & alt indent uses 3 (.java or .javae, .java-comm & .javaT) so reserve 3 hilighting/indent schemes upfront
@@ -57,10 +62,14 @@ set-variable .fhook-java.item-list-r4 "Enum \CCb\\3\CCA"
   hilight .hilight.java 2  "//"           .scheme.comment
   hilight .hilight.java 20 "/\\*" "*/" "" .scheme.comment
   hilight .hilight.java 4 "\"" "\"" "\\"  .scheme.string
+  ; text block
+  hilight .hilight.java 4 "\"\"\"" "\"\"\"" "\\" .scheme.string
   hilight .hilight.java 0 "'.'"           .scheme.quote
   hilight .hilight.java 0 "'\\\\.'"       .scheme.quote
   hilight .hilight.java 0 "'\\\\'"        .scheme.error
   hilight .hilight.java 0 "'\\\\''"       .scheme.quote
+  hilight .hilight.java 0 "'\\\\[0-7]+'"   .scheme.quote
+  hilight .hilight.java 0 "'\\\\u+\\h\\h\\h\\h'" .scheme.quote
   ; Comment TODO's, i.e. /* TODO I need to do this */
   hilight .hilight.java   20 "/\\*\\s+[Tt][Oo][Dd][Oo]" "*/" "" .scheme.error
   hilight .hilight.java   18 "//\\s*[tT][oO][dD][oO]"           .scheme.error
@@ -133,6 +142,26 @@ set-variable .fhook-java.item-list-r4 "Enum \CCb\\3\CCA"
   hilight .hilight.java 1    "void"         .scheme.type
   hilight .hilight.java 1    "volatile"     .scheme.operator
   hilight .hilight.java 1    "while"        .scheme.keyword
+  hilight .hilight.java 1    "module"       .scheme.prepro
+  ; words which are only keywords in the right place
+  hilight .hilight.java 1    "non-sealed"   .scheme.operator
+  hilight .hilight.java 1    "\\{sealed\\}\\s+[a-z]" .scheme.operator
+  hilight .hilight.java 1    "\\{permits\\}\\s+[a-zA-Z_]" .scheme.keyword
+  hilight .hilight.java 1    "\\{record\\}\\s+[a-zA-Z_]" .scheme.keyword
+  hilight .hilight.java 1    "\\{var\\}\\s+[a-zA-Z_]" .scheme.type
+  hilight .hilight.java 1    "\\{when\\}\\s+[a-zA-Z_(!]" .scheme.keyword
+  hilight .hilight.java 0    "^\\s*\\{yield\\} [^=]" .scheme.keyword
+  !if &band .hilight.flags 0x08
+    ; numbers
+    hilight .hilight.java 1 "\\d+"                      .scheme.constant
+    hilight .hilight.java 1 "\\d[0-9_]*[lLfFdD]"        .scheme.constant
+    hilight .hilight.java 1 "\\d[0-9_]+"                .scheme.constant
+    hilight .hilight.java 1 "\\d+\\.\\d+[fFdD]?"        .scheme.constant
+    hilight .hilight.java 1 "\\d+[eE][+-]?\\d+[fFdD]?"  .scheme.constant
+    hilight .hilight.java 1 "\\d+\\.\\d+[eE][+-]?\\d+[fFdD]?" .scheme.constant
+    hilight .hilight.java 1 "0[xX][a-fA-F0-9_]+[lL]?"   .scheme.constant
+    hilight .hilight.java 1 "0[bB][01_]+[lL]?"          .scheme.constant
+  !endif
   ; Hilight curly braces
   !if &sin "r" .fhook-java.setup
     hilight .hilight.java 1 "{"        .scheme.keyword
@@ -276,6 +305,14 @@ define-macro ehook-java
     set-variable $fill-ignore .fhook-java.ofill-ignore
   !endif
 !emacro
+
+; setup file-* tools
+add-next-line "*java-exec*" "^%f:%l: \\(error\\|warning\\):"
+add-next-line "*java-lint*" "^%f:%l: \\(error\\|warning\\):"
+set-variable .fhook-java.exec1   "\bjava\b\b\b\bjava %\"%f%\" %v[args|20|Additional command-line arguments|]\bJava\b"
+set-variable .fhook-java.format1 "\bgoogle-java-format\b\b\b\bgoogle-java-format -i %\"%f%\"\bGoogle Java Format\b"
+set-variable .fhook-java.format2 "\bastyle\b\b\b\bastyle --mode=java --indent=spaces=4 %\"%f%\"\bAstyle\b"
+set-variable .fhook-java.lint1   "\bjavac\b\b\b\bjavac -Xlint -XDshould-stop.ifNoError=FLOW %\"%f%\"\bJavac\b"
 
 ; Fix up the $fill-mode so that we wrap java
 ; doc parameters. Do this by removing the "@"
