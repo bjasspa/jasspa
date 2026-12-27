@@ -106,8 +106,9 @@ set-variable .fhook-cpp.collapse-mnext "-1"
 
 ; setup item-list
 ; the first word must not be namespace
-set-variable .fhook-cpp.item-list-s1 "^\\([a-mo-zA-Z0-9_:,<>][\\w:,<>]*\\|n[b-zA-Z0-9_:][\\w:,<>]*\\|na[a-ln-zA-Z0-9_:][\\w:,<>]*\\|nam[a-df-zA-Z0-9_:][\\w:,<>]*\\|name[a-rt-zA-Z0-9_:][\\w:,<>]*\\|names[a-oq-zA-Z0-9_:,<>][\\w:,<>]*\\|namespace[\\w:,<>]+\\|n\\|na\\|nam\\|names?\\)[*& \t]+\\([\\w:,<>]+[*& \t]+\\)*\\(~?\\w+\\(::~?\\w+\\)*\\)[ \t]*("
-set-variable .fhook-cpp.item-list-r1 "Func \CCb\\3\CCA"
+set-variable .fhook-cpp.item-list-s1 "^\\(\\[\\[[^\n]*\\]\\][ \t]*\\)?\\([a-mo-zA-Z0-9_:,<>][\\w:,<>]*\\|n[b-zA-Z0-9_:][\\w:,<>]*\\|na[a-ln-zA-Z0-9_:][\\w:,<>]*\\|nam[a-df-zA-Z0-9_:][\\w:,<>]*\\|name[a-rt-zA-Z0-9_:][\\w:,<>]*\\|names[a-oq-zA-Z0-9_:,<>][\\w:,<>]*\\|namespace[\\w:,<>]+\\|n\\|na\\|nam\\|names?\\)[*& \t]+\\([\\w:,<>]+[*& \t]+\\)*\\(~?\\w+\\(::~?\\w+\\)*\\)[ \t]*("
+set-variable .fhook-cpp.item-list-x1 "\\(if\\|else[ \t]+if\\)[ \t]+constexpr[ \t]*(.*"
+set-variable .fhook-cpp.item-list-r1 "Func \CCb\\4\CCA"
 set-variable .fhook-cpp.item-list-s2 "^[ \t]*#[ \t]*define[ \t]+\\(\\w+\\)"
 set-variable .fhook-cpp.item-list-r2 "Defn \CCb\\1\CCA"
 set-variable .fhook-cpp.item-list-s3 "^[ \t]*typedef[ \t]+\\w+[ \t]+\\(\\w+\\)[ \t];"
@@ -127,6 +128,8 @@ set-variable .fhook-cpp.item-list-r9 "Strc \CCb\\1\CCA"
 ; return type on the line before
 set-variable .fhook-cpp.item-list-s10 "^\\(\\(\\w+::\\)*[a-z_]\\w*\\)[ \t]*("
 set-variable .fhook-cpp.item-list-r10 "Func \CCb\\1\CCA"
+set-variable .fhook-cpp.item-list-s11 "^[ \t]*enum[ \t]+\\(\\(class\\|struct\\)[ \t]+\\)?\\(\\w+\\)[ \t]*\\(:[^;{\n]*\\)?\\({\\|$\\)"
+set-variable .fhook-cpp.item-list-r11 "Enum \CCb\\3\CCA"
 
 !if &not &exist .hilight.cpp
   set-variable .hilight.cpp &pinc .hilight.next 1
@@ -140,7 +143,13 @@ set-variable .fhook-cpp.item-list-r10 "Func \CCb\\1\CCA"
   ; the second / is in [] as a token with the same text would replace the one above
   hilight .hilight.cpp 0x1014 "\\s\\{/[/]" "\n" "" .scheme.comment
   hilight .hilight.cpp   20 "/\\*" "*/" "" .scheme.comment
+  hilight .hilight.cpp   20 "/\\*\\s*[tT][oO][dD][oO]" "*/" "" .scheme.error
+  hilight .hilight.cpp    2 "//\\s*[tT][oO][dD][oO]"           .scheme.error
+  hilight .hilight.cpp 0x1014 "\\s\\{/[/]\\s*[tT][oO][dD][oO]" "\n" "" .scheme.error
   hilight .hilight.cpp    4 "\"" "\"" "\\" .scheme.string
+  ; raw strings, can go over several lines
+  hilight .hilight.cpp    4 "R\"(" ")\"" ""         .scheme.string
+  hilight .hilight.cpp    4 "R\"\\w+(" ")\\w+\"" "" .scheme.string
   hilight .hilight.cpp    0 "'.'"          .scheme.quote
   hilight .hilight.cpp    0 "'\\\\.'"      .scheme.quote
   hilight .hilight.cpp    0 "'\\\\x\\h\\h'" .scheme.quote
@@ -179,6 +188,27 @@ set-variable .fhook-cpp.item-list-r10 "Func \CCb\\1\CCA"
   hilight .hilight.cpp    1 "try"          .scheme.keyword
   hilight .hilight.cpp    1 "using"        .scheme.keyword  
   hilight .hilight.cpp    1 "while"        .scheme.keyword
+  hilight .hilight.cpp 1 "alignof"        .scheme.keyword
+  hilight .hilight.cpp 1 "and"            .scheme.keyword
+  hilight .hilight.cpp 1 "and_eq"         .scheme.keyword
+  hilight .hilight.cpp 1 "bitand"         .scheme.keyword
+  hilight .hilight.cpp 1 "bitor"          .scheme.keyword
+  hilight .hilight.cpp 1 "co_await"       .scheme.keyword
+  hilight .hilight.cpp 1 "co_return"      .scheme.keyword
+  hilight .hilight.cpp 1 "co_yield"       .scheme.keyword
+  hilight .hilight.cpp 1 "compl"          .scheme.keyword
+  hilight .hilight.cpp 1 "decltype"       .scheme.keyword
+  hilight .hilight.cpp 1 "explicit"       .scheme.keyword
+  hilight .hilight.cpp 1 "export"         .scheme.keyword
+  hilight .hilight.cpp 1 "noexcept"       .scheme.keyword
+  hilight .hilight.cpp 1 "not"            .scheme.keyword
+  hilight .hilight.cpp 1 "not_eq"         .scheme.keyword
+  hilight .hilight.cpp 1 "or"             .scheme.keyword
+  hilight .hilight.cpp 1 "or_eq"          .scheme.keyword
+  hilight .hilight.cpp 1 "static_assert"  .scheme.keyword
+  hilight .hilight.cpp 1 "typeid"         .scheme.keyword
+  hilight .hilight.cpp 1 "xor"            .scheme.keyword
+  hilight .hilight.cpp 1 "xor_eq"         .scheme.keyword
   ; types
   hilight .hilight.cpp    1 "auto"         .scheme.type
   hilight .hilight.cpp    1 "bool"         .scheme.type
@@ -216,6 +246,16 @@ set-variable .fhook-cpp.item-list-r10 "Func \CCb\\1\CCA"
   hilight .hilight.cpp    1 "void"         .scheme.type
   hilight .hilight.cpp    1 "volatile"     .scheme.type
 
+  hilight .hilight.cpp 1 "alignas"        .scheme.type
+  hilight .hilight.cpp 1 "char8_t"        .scheme.type
+  hilight .hilight.cpp 1 "char16_t"       .scheme.type
+  hilight .hilight.cpp 1 "char32_t"       .scheme.type
+  hilight .hilight.cpp 1 "constexpr"      .scheme.type
+  hilight .hilight.cpp 1 "mutable"        .scheme.type
+  hilight .hilight.cpp 1 "string_view"    .scheme.type
+  hilight .hilight.cpp 1 "thread_local"   .scheme.type
+  hilight .hilight.cpp 1 "typename"       .scheme.type
+
   hilight .hilight.cpp    1 "true"         .scheme.constant
   hilight .hilight.cpp    1 "false"        .scheme.constant
 
@@ -236,12 +276,22 @@ set-variable .fhook-cpp.item-list-r10 "Func \CCb\\1\CCA"
   hilight .hilight.cpp    0 "__STDC__"     .scheme.prepro
   hilight .hilight.cpp    0 "__TIME__"     .scheme.prepro
   hilight .hilight.cpp    0 "NULL"         .scheme.prepro
+  hilight .hilight.cpp 1 "nullptr"        .scheme.prepro
+  hilight .hilight.cpp 1 "__func__"       .scheme.prepro
+  hilight .hilight.cpp 1 "__VA_ARGS__"    .scheme.prepro
+  hilight .hilight.cpp 1 "__VA_OPT__"     .scheme.prepro
   hilight .hilight.cpp    2 "^module"      .scheme.prepro
   hilight .hilight.cpp    2 "^import"      .scheme.prepro
 
   !if &band .hilight.flags 0x08
     ; hilight constants, e.g. numbers
     hilight .hilight.cpp 1 "\\d+"          .scheme.constant
+    hilight .hilight.cpp 1 "\\d[0-9']+" .scheme.constant
+    hilight .hilight.cpp 1 "\\d+[uUlL]+" .scheme.constant
+    hilight .hilight.cpp 1 "0[xX][a-fA-F0-9']+[uUlL]*" .scheme.constant
+    hilight .hilight.cpp 1 "0[bB][01']+[uUlL]*" .scheme.constant
+    hilight .hilight.cpp 1 "\\d+e[+-]?\\d+" .scheme.constant
+    hilight .hilight.cpp 1 "\\d+\\.\\d+e[+-]?\\d+" .scheme.constant
     hilight .hilight.cpp 1 "-\\d+"         .scheme.constant
     hilight .hilight.cpp 1 "0x\\h+"        .scheme.constant
     hilight .hilight.cpp 1 "0X\\h+"        .scheme.constant

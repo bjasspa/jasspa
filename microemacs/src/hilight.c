@@ -3081,7 +3081,7 @@ indent(int f, int n)
 
 
 int
-indentLine(int *inComment)
+indentLine(int why, int *inComment)
 {
     meWindow *wp = frameCur->windowCur;
     meBuffer *bp = wp->buffer;
@@ -3096,7 +3096,14 @@ indentLine(int *inComment)
 
     indent = bp->indent ;
     if(meIndentGetFlags(indents[indent]) & HICMODE)
+    {
+        if(meIndentGetFlags(indents[indent]) & HICPYTHON)
+        {
+            *inComment = 0;
+            return doPyIndent(indents[indent],why);
+        }
         return doCindent(indents[indent],inComment) ;
+    }
 
     /* change the hilights to the indents, must backup the old value and
      * must also ensure that the hilightLine routine will use a ' ' char,

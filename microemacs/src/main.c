@@ -388,7 +388,10 @@ execute(register int c, register int f, register int n)
         return (cmdstatus = meFALSE);
     
 #if MEOPT_HILIGHT
-    if(cwp->buffer->indent && (meHilightGetFlags(indents[cwp->buffer->indent]) & HIGFBELL))
+    if(((c == ':') || (c == ')') || (c == ']') || (c == '}')) && cwp->buffer->indent &&
+       ((meHilightGetFlags(indents[cwp->buffer->indent]) & (HICMODE|HICPYTHON)) == (HICMODE|HICPYTHON)))
+        doPyIndent(indents[cwp->buffer->indent],INDENT_TYPED);
+    else if(cwp->buffer->indent && (meHilightGetFlags(indents[cwp->buffer->indent]) & HIGFBELL))
     {
         meHilight *indent=indents[cwp->buffer->indent];
         if((c == '}') || (c == '#'))

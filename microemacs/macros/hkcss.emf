@@ -28,8 +28,10 @@ set-variable .fhook-css.collapse-mclose "1"
 set-variable .fhook-css.collapse-mnext "-1"
 
 ; setup item-list
-set-variable .fhook-css.item-list-s1 "^\\([^ \t\n{}/<][^\n{;]*\\){"
+set-variable .fhook-css.item-list-s1 "^\\([^ \t\n{}/<@][^\n{;]*\\){"
 set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
+set-variable .fhook-css.item-list-s2 "^\\(@[^\n{;]*\\){"
+set-variable .fhook-css.item-list-r2 "Rule \CCb\\1\CCA"
 
 !if &not &exist .hilight.css
   set-variable .hilight.css  &pinc .hilight.next 1
@@ -140,6 +142,42 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   hilight .hilight.css 0x81 "u" .hilight.cssc     .scheme.variable
   hilight .hilight.css 0x81 "ul" .hilight.cssc    .scheme.variable
   hilight .hilight.css 0x81 "var" .hilight.cssc   .scheme.variable
+  hilight .hilight.css 0x81 "article" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "aside" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "audio" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "bdi" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "canvas" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "data" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "datalist" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "details" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "dialog" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "embed" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "figcaption" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "figure" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "footer" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "header" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "hgroup" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "main" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "mark" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "meter" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "nav" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "output" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "picture" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "progress" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "rp" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "rt" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "ruby" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "search" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "section" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "slot" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "source" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "summary" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "svg" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "template" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "time" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "track" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "video" .hilight.cssc .scheme.variable
+  hilight .hilight.css 0x81 "wbr" .hilight.cssc .scheme.variable
   ; Separators
   hilight .hilight.css 0  ":active"               .scheme.operator
   hilight .hilight.css 0  ":before"               .scheme.operator
@@ -305,6 +343,241 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   hilight .hilight.css 1  "width"                 .scheme.keyword
   hilight .hilight.css 1  "word-spacing"          .scheme.keyword
   hilight .hilight.css 1  "z-index"               .scheme.keyword
+  hilight .hilight.css 0 ":after" .scheme.operator
+  hilight .hilight.css 0 ":any-link" .scheme.operator
+  hilight .hilight.css 0 ":autofill" .scheme.operator
+  hilight .hilight.css 0 ":backdrop" .scheme.operator
+  hilight .hilight.css 0 ":checked" .scheme.operator
+  hilight .hilight.css 0 ":default" .scheme.operator
+  hilight .hilight.css 0 ":defined" .scheme.operator
+  hilight .hilight.css 0 ":empty" .scheme.operator
+  hilight .hilight.css 0 ":file-selector-button" .scheme.operator
+  hilight .hilight.css 0 ":first-of-type" .scheme.operator
+  hilight .hilight.css 0 ":fullscreen" .scheme.operator
+  hilight .hilight.css 0 ":in-range" .scheme.operator
+  hilight .hilight.css 0 ":indeterminate" .scheme.operator
+  hilight .hilight.css 0 ":last-of-type" .scheme.operator
+  hilight .hilight.css 0 ":marker" .scheme.operator
+  hilight .hilight.css 0 ":modal" .scheme.operator
+  hilight .hilight.css 0 ":only-child" .scheme.operator
+  hilight .hilight.css 0 ":only-of-type" .scheme.operator
+  hilight .hilight.css 0 ":open" .scheme.operator
+  hilight .hilight.css 0 ":optional" .scheme.operator
+  hilight .hilight.css 0 ":out-of-range" .scheme.operator
+  hilight .hilight.css 0 ":placeholder-shown" .scheme.operator
+  hilight .hilight.css 0 ":popover-open" .scheme.operator
+  hilight .hilight.css 0 ":read-only" .scheme.operator
+  hilight .hilight.css 0 ":read-write" .scheme.operator
+  hilight .hilight.css 0 ":required" .scheme.operator
+  hilight .hilight.css 0 ":root" .scheme.operator
+  hilight .hilight.css 0 ":selection" .scheme.operator
+  hilight .hilight.css 0 ":user-invalid" .scheme.operator
+  hilight .hilight.css 0 ":user-valid" .scheme.operator
+  hilight .hilight.css 0 "::after" .scheme.operator
+  hilight .hilight.css 0 "::backdrop" .scheme.operator
+  hilight .hilight.css 0 "::before" .scheme.operator
+  hilight .hilight.css 0 "::file-selector-button" .scheme.operator
+  hilight .hilight.css 0 "::first-letter" .scheme.operator
+  hilight .hilight.css 0 "::first-line" .scheme.operator
+  hilight .hilight.css 0 "::marker" .scheme.operator
+  hilight .hilight.css 0 "::placeholder" .scheme.operator
+  hilight .hilight.css 0 "::selection" .scheme.operator
+  hilight .hilight.css 0 ":dir\\}(" .scheme.operator
+  hilight .hilight.css 0 ":has\\}(" .scheme.operator
+  hilight .hilight.css 0 ":host\\}(" .scheme.operator
+  hilight .hilight.css 0 ":is\\}(" .scheme.operator
+  hilight .hilight.css 0 ":not\\}(" .scheme.operator
+  hilight .hilight.css 0 ":nth-child\\}(" .scheme.operator
+  hilight .hilight.css 0 ":nth-last-child\\}(" .scheme.operator
+  hilight .hilight.css 0 ":nth-last-of-type\\}(" .scheme.operator
+  hilight .hilight.css 0 ":nth-of-type\\}(" .scheme.operator
+  hilight .hilight.css 0 ":where\\}(" .scheme.operator
+  hilight .hilight.css 0 "::part\\}(" .scheme.operator
+  hilight .hilight.css 0 "::slotted\\}(" .scheme.operator
+  ; at rules & custom properties
+  hilight .hilight.css 0 "@[a-z-]+"               .scheme.prepro
+  hilight .hilight.css 0 "--[a-zA-Z0-9_-]+"       .scheme.constant
+  hilight .hilight.css 1 "accent-color"   .scheme.keyword
+  hilight .hilight.css 1 "align-content"  .scheme.keyword
+  hilight .hilight.css 1 "align-items"    .scheme.keyword
+  hilight .hilight.css 1 "align-self"     .scheme.keyword
+  hilight .hilight.css 1 "all"            .scheme.keyword
+  hilight .hilight.css 1 "animation"      .scheme.keyword
+  hilight .hilight.css 1 "animation-delay" .scheme.keyword
+  hilight .hilight.css 1 "animation-direction" .scheme.keyword
+  hilight .hilight.css 1 "animation-duration" .scheme.keyword
+  hilight .hilight.css 1 "animation-fill-mode" .scheme.keyword
+  hilight .hilight.css 1 "animation-iteration-count" .scheme.keyword
+  hilight .hilight.css 1 "animation-name" .scheme.keyword
+  hilight .hilight.css 1 "animation-play-state" .scheme.keyword
+  hilight .hilight.css 1 "animation-timeline" .scheme.keyword
+  hilight .hilight.css 1 "animation-timing-function" .scheme.keyword
+  hilight .hilight.css 1 "aspect-ratio"   .scheme.keyword
+  hilight .hilight.css 1 "backdrop-filter" .scheme.keyword
+  hilight .hilight.css 1 "backface-visibility" .scheme.keyword
+  hilight .hilight.css 1 "background-blend-mode" .scheme.keyword
+  hilight .hilight.css 1 "background-clip" .scheme.keyword
+  hilight .hilight.css 1 "background-origin" .scheme.keyword
+  hilight .hilight.css 1 "background-size" .scheme.keyword
+  hilight .hilight.css 1 "block-size"     .scheme.keyword
+  hilight .hilight.css 1 "border-block"   .scheme.keyword
+  hilight .hilight.css 1 "border-block-end" .scheme.keyword
+  hilight .hilight.css 1 "border-block-start" .scheme.keyword
+  hilight .hilight.css 1 "border-end-end-radius" .scheme.keyword
+  hilight .hilight.css 1 "border-end-start-radius" .scheme.keyword
+  hilight .hilight.css 1 "border-image"   .scheme.keyword
+  hilight .hilight.css 1 "border-image-repeat" .scheme.keyword
+  hilight .hilight.css 1 "border-image-slice" .scheme.keyword
+  hilight .hilight.css 1 "border-image-source" .scheme.keyword
+  hilight .hilight.css 1 "border-image-width" .scheme.keyword
+  hilight .hilight.css 1 "border-inline"  .scheme.keyword
+  hilight .hilight.css 1 "border-inline-end" .scheme.keyword
+  hilight .hilight.css 1 "border-inline-start" .scheme.keyword
+  hilight .hilight.css 1 "border-start-end-radius" .scheme.keyword
+  hilight .hilight.css 1 "border-start-start-radius" .scheme.keyword
+  hilight .hilight.css 1 "box-decoration-break" .scheme.keyword
+  hilight .hilight.css 1 "box-sizing"     .scheme.keyword
+  hilight .hilight.css 1 "break-after"    .scheme.keyword
+  hilight .hilight.css 1 "break-before"   .scheme.keyword
+  hilight .hilight.css 1 "break-inside"   .scheme.keyword
+  hilight .hilight.css 1 "caret-color"    .scheme.keyword
+  hilight .hilight.css 1 "clip-path"      .scheme.keyword
+  hilight .hilight.css 1 "color-scheme"   .scheme.keyword
+  hilight .hilight.css 1 "column-count"   .scheme.keyword
+  hilight .hilight.css 1 "column-fill"    .scheme.keyword
+  hilight .hilight.css 1 "column-gap"     .scheme.keyword
+  hilight .hilight.css 1 "column-rule"    .scheme.keyword
+  hilight .hilight.css 1 "column-span"    .scheme.keyword
+  hilight .hilight.css 1 "column-width"   .scheme.keyword
+  hilight .hilight.css 1 "columns"        .scheme.keyword
+  hilight .hilight.css 1 "contain"        .scheme.keyword
+  hilight .hilight.css 1 "container"      .scheme.keyword
+  hilight .hilight.css 1 "container-name" .scheme.keyword
+  hilight .hilight.css 1 "container-type" .scheme.keyword
+  hilight .hilight.css 1 "content-visibility" .scheme.keyword
+  hilight .hilight.css 1 "counter-set"    .scheme.keyword
+  hilight .hilight.css 1 "fill"           .scheme.keyword
+  hilight .hilight.css 1 "filter"         .scheme.keyword
+  hilight .hilight.css 1 "flex-basis"     .scheme.keyword
+  hilight .hilight.css 1 "flex-flow"      .scheme.keyword
+  hilight .hilight.css 1 "flex-grow"      .scheme.keyword
+  hilight .hilight.css 1 "flex-shrink"    .scheme.keyword
+  hilight .hilight.css 1 "flex-wrap"      .scheme.keyword
+  hilight .hilight.css 1 "font-display"   .scheme.keyword
+  hilight .hilight.css 1 "font-feature-settings" .scheme.keyword
+  hilight .hilight.css 1 "font-kerning"   .scheme.keyword
+  hilight .hilight.css 1 "font-optical-sizing" .scheme.keyword
+  hilight .hilight.css 1 "font-size-adjust" .scheme.keyword
+  hilight .hilight.css 1 "font-stretch"   .scheme.keyword
+  hilight .hilight.css 1 "font-synthesis" .scheme.keyword
+  hilight .hilight.css 1 "font-variant-ligatures" .scheme.keyword
+  hilight .hilight.css 1 "font-variant-numeric" .scheme.keyword
+  hilight .hilight.css 1 "font-variation-settings" .scheme.keyword
+  hilight .hilight.css 1 "forced-color-adjust" .scheme.keyword
+  hilight .hilight.css 1 "gap"            .scheme.keyword
+  hilight .hilight.css 1 "grid"           .scheme.keyword
+  hilight .hilight.css 1 "grid-area"      .scheme.keyword
+  hilight .hilight.css 1 "grid-auto-columns" .scheme.keyword
+  hilight .hilight.css 1 "grid-auto-flow" .scheme.keyword
+  hilight .hilight.css 1 "grid-auto-rows" .scheme.keyword
+  hilight .hilight.css 1 "grid-column"    .scheme.keyword
+  hilight .hilight.css 1 "grid-column-end" .scheme.keyword
+  hilight .hilight.css 1 "grid-column-start" .scheme.keyword
+  hilight .hilight.css 1 "grid-row"       .scheme.keyword
+  hilight .hilight.css 1 "grid-row-end"   .scheme.keyword
+  hilight .hilight.css 1 "grid-row-start" .scheme.keyword
+  hilight .hilight.css 1 "grid-template"  .scheme.keyword
+  hilight .hilight.css 1 "grid-template-areas" .scheme.keyword
+  hilight .hilight.css 1 "grid-template-columns" .scheme.keyword
+  hilight .hilight.css 1 "grid-template-rows" .scheme.keyword
+  hilight .hilight.css 1 "hyphens"        .scheme.keyword
+  hilight .hilight.css 1 "image-rendering" .scheme.keyword
+  hilight .hilight.css 1 "inline-size"    .scheme.keyword
+  hilight .hilight.css 1 "inset"          .scheme.keyword
+  hilight .hilight.css 1 "inset-block"    .scheme.keyword
+  hilight .hilight.css 1 "inset-inline"   .scheme.keyword
+  hilight .hilight.css 1 "isolation"      .scheme.keyword
+  hilight .hilight.css 1 "justify-content" .scheme.keyword
+  hilight .hilight.css 1 "justify-items"  .scheme.keyword
+  hilight .hilight.css 1 "justify-self"   .scheme.keyword
+  hilight .hilight.css 1 "line-break"     .scheme.keyword
+  hilight .hilight.css 1 "line-clamp"     .scheme.keyword
+  hilight .hilight.css 1 "margin-block"   .scheme.keyword
+  hilight .hilight.css 1 "margin-block-end" .scheme.keyword
+  hilight .hilight.css 1 "margin-block-start" .scheme.keyword
+  hilight .hilight.css 1 "margin-inline"  .scheme.keyword
+  hilight .hilight.css 1 "margin-inline-end" .scheme.keyword
+  hilight .hilight.css 1 "margin-inline-start" .scheme.keyword
+  hilight .hilight.css 1 "mask"           .scheme.keyword
+  hilight .hilight.css 1 "mask-image"     .scheme.keyword
+  hilight .hilight.css 1 "mask-position"  .scheme.keyword
+  hilight .hilight.css 1 "mask-repeat"    .scheme.keyword
+  hilight .hilight.css 1 "mask-size"      .scheme.keyword
+  hilight .hilight.css 1 "max-block-size" .scheme.keyword
+  hilight .hilight.css 1 "max-inline-size" .scheme.keyword
+  hilight .hilight.css 1 "min-block-size" .scheme.keyword
+  hilight .hilight.css 1 "min-inline-size" .scheme.keyword
+  hilight .hilight.css 1 "mix-blend-mode" .scheme.keyword
+  hilight .hilight.css 1 "order"          .scheme.keyword
+  hilight .hilight.css 1 "outline-offset" .scheme.keyword
+  hilight .hilight.css 1 "overflow-anchor" .scheme.keyword
+  hilight .hilight.css 1 "overflow-wrap"  .scheme.keyword
+  hilight .hilight.css 1 "overscroll-behavior" .scheme.keyword
+  hilight .hilight.css 1 "padding-block"  .scheme.keyword
+  hilight .hilight.css 1 "padding-block-end" .scheme.keyword
+  hilight .hilight.css 1 "padding-block-start" .scheme.keyword
+  hilight .hilight.css 1 "padding-inline" .scheme.keyword
+  hilight .hilight.css 1 "padding-inline-end" .scheme.keyword
+  hilight .hilight.css 1 "padding-inline-start" .scheme.keyword
+  hilight .hilight.css 1 "perspective"    .scheme.keyword
+  hilight .hilight.css 1 "perspective-origin" .scheme.keyword
+  hilight .hilight.css 1 "place-content"  .scheme.keyword
+  hilight .hilight.css 1 "place-items"    .scheme.keyword
+  hilight .hilight.css 1 "place-self"     .scheme.keyword
+  hilight .hilight.css 1 "print-color-adjust" .scheme.keyword
+  hilight .hilight.css 1 "rotate"         .scheme.keyword
+  hilight .hilight.css 1 "row-gap"        .scheme.keyword
+  hilight .hilight.css 1 "scale"          .scheme.keyword
+  hilight .hilight.css 1 "scroll-behavior" .scheme.keyword
+  hilight .hilight.css 1 "scroll-margin"  .scheme.keyword
+  hilight .hilight.css 1 "scroll-margin-top" .scheme.keyword
+  hilight .hilight.css 1 "scroll-padding" .scheme.keyword
+  hilight .hilight.css 1 "scroll-snap-align" .scheme.keyword
+  hilight .hilight.css 1 "scroll-snap-type" .scheme.keyword
+  hilight .hilight.css 1 "scrollbar-color" .scheme.keyword
+  hilight .hilight.css 1 "scrollbar-gutter" .scheme.keyword
+  hilight .hilight.css 1 "scrollbar-width" .scheme.keyword
+  hilight .hilight.css 1 "src"            .scheme.keyword
+  hilight .hilight.css 1 "stroke"         .scheme.keyword
+  hilight .hilight.css 1 "stroke-width"   .scheme.keyword
+  hilight .hilight.css 1 "tab-size"       .scheme.keyword
+  hilight .hilight.css 1 "text-combine-upright" .scheme.keyword
+  hilight .hilight.css 1 "text-decoration-color" .scheme.keyword
+  hilight .hilight.css 1 "text-decoration-line" .scheme.keyword
+  hilight .hilight.css 1 "text-decoration-skip-ink" .scheme.keyword
+  hilight .hilight.css 1 "text-decoration-style" .scheme.keyword
+  hilight .hilight.css 1 "text-decoration-thickness" .scheme.keyword
+  hilight .hilight.css 1 "text-emphasis"  .scheme.keyword
+  hilight .hilight.css 1 "text-orientation" .scheme.keyword
+  hilight .hilight.css 1 "text-rendering" .scheme.keyword
+  hilight .hilight.css 1 "text-size-adjust" .scheme.keyword
+  hilight .hilight.css 1 "text-underline-offset" .scheme.keyword
+  hilight .hilight.css 1 "text-wrap"      .scheme.keyword
+  hilight .hilight.css 1 "touch-action"   .scheme.keyword
+  hilight .hilight.css 1 "transform-box"  .scheme.keyword
+  hilight .hilight.css 1 "transform-style" .scheme.keyword
+  hilight .hilight.css 1 "transition"     .scheme.keyword
+  hilight .hilight.css 1 "transition-delay" .scheme.keyword
+  hilight .hilight.css 1 "transition-duration" .scheme.keyword
+  hilight .hilight.css 1 "transition-property" .scheme.keyword
+  hilight .hilight.css 1 "transition-timing-function" .scheme.keyword
+  hilight .hilight.css 1 "translate"      .scheme.keyword
+  hilight .hilight.css 1 "unicode-range"  .scheme.keyword
+  hilight .hilight.css 1 "user-select"    .scheme.keyword
+  hilight .hilight.css 1 "will-change"    .scheme.keyword
+  hilight .hilight.css 1 "word-break"     .scheme.keyword
+  hilight .hilight.css 1 "writing-mode"   .scheme.keyword
+  hilight .hilight.css 1 "zoom"           .scheme.keyword
   ; Mozilla properties
   hilight .hilight.css 1  "-moz-binding"          .scheme.keyword
   hilight .hilight.css 1  "-moz-border-radius"    .scheme.keyword
@@ -348,6 +621,58 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   hilight .hilight.cssv 0  "rgb\\}("              .scheme.function
   hilight .hilight.cssv 0  "rgba\\}("             .scheme.function
   hilight .hilight.cssv 0  "calc\\}("             .scheme.function
+  hilight .hilight.cssv 0 "attr\\}(" .scheme.function
+  hilight .hilight.cssv 0 "blur\\}(" .scheme.function
+  hilight .hilight.cssv 0 "brightness\\}(" .scheme.function
+  hilight .hilight.cssv 0 "circle\\}(" .scheme.function
+  hilight .hilight.cssv 0 "clamp\\}(" .scheme.function
+  hilight .hilight.cssv 0 "color-mix\\}(" .scheme.function
+  hilight .hilight.cssv 0 "conic-gradient\\}(" .scheme.function
+  hilight .hilight.cssv 0 "contrast\\}(" .scheme.function
+  hilight .hilight.cssv 0 "counter\\}(" .scheme.function
+  hilight .hilight.cssv 0 "cubic-bezier\\}(" .scheme.function
+  hilight .hilight.cssv 0 "drop-shadow\\}(" .scheme.function
+  hilight .hilight.cssv 0 "ellipse\\}(" .scheme.function
+  hilight .hilight.cssv 0 "env\\}(" .scheme.function
+  hilight .hilight.cssv 0 "fit-content\\}(" .scheme.function
+  hilight .hilight.cssv 0 "format\\}(" .scheme.function
+  hilight .hilight.cssv 0 "grayscale\\}(" .scheme.function
+  hilight .hilight.cssv 0 "hsl\\}(" .scheme.function
+  hilight .hilight.cssv 0 "hsla\\}(" .scheme.function
+  hilight .hilight.cssv 0 "hwb\\}(" .scheme.function
+  hilight .hilight.cssv 0 "inset\\}(" .scheme.function
+  hilight .hilight.cssv 0 "invert\\}(" .scheme.function
+  hilight .hilight.cssv 0 "lab\\}(" .scheme.function
+  hilight .hilight.cssv 0 "lch\\}(" .scheme.function
+  hilight .hilight.cssv 0 "light-dark\\}(" .scheme.function
+  hilight .hilight.cssv 0 "matrix\\}(" .scheme.function
+  hilight .hilight.cssv 0 "minmax\\}(" .scheme.function
+  hilight .hilight.cssv 0 "oklab\\}(" .scheme.function
+  hilight .hilight.cssv 0 "oklch\\}(" .scheme.function
+  hilight .hilight.cssv 0 "opacity\\}(" .scheme.function
+  hilight .hilight.cssv 0 "path\\}(" .scheme.function
+  hilight .hilight.cssv 0 "perspective\\}(" .scheme.function
+  hilight .hilight.cssv 0 "polygon\\}(" .scheme.function
+  hilight .hilight.cssv 0 "radial-gradient\\}(" .scheme.function
+  hilight .hilight.cssv 0 "repeat\\}(" .scheme.function
+  hilight .hilight.cssv 0 "repeating-radial-gradient\\}(" .scheme.function
+  hilight .hilight.cssv 0 "rotate3d\\}(" .scheme.function
+  hilight .hilight.cssv 0 "rotateX\\}(" .scheme.function
+  hilight .hilight.cssv 0 "rotateY\\}(" .scheme.function
+  hilight .hilight.cssv 0 "rotateZ\\}(" .scheme.function
+  hilight .hilight.cssv 0 "saturate\\}(" .scheme.function
+  hilight .hilight.cssv 0 "scale3d\\}(" .scheme.function
+  hilight .hilight.cssv 0 "scaleX\\}(" .scheme.function
+  hilight .hilight.cssv 0 "scaleY\\}(" .scheme.function
+  hilight .hilight.cssv 0 "sepia\\}(" .scheme.function
+  hilight .hilight.cssv 0 "skew\\}(" .scheme.function
+  hilight .hilight.cssv 0 "skewX\\}(" .scheme.function
+  hilight .hilight.cssv 0 "skewY\\}(" .scheme.function
+  hilight .hilight.cssv 0 "steps\\}(" .scheme.function
+  hilight .hilight.cssv 0 "translate3d\\}(" .scheme.function
+  hilight .hilight.cssv 0 "translateX\\}(" .scheme.function
+  hilight .hilight.cssv 0 "translateY\\}(" .scheme.function
+  hilight .hilight.cssv 0 "translateZ\\}(" .scheme.function
   hilight .hilight.cssv 0  "expression\\}("       .scheme.function
   hilight .hilight.cssv 0  "linear-gradient\\}("  .scheme.function
   hilight .hilight.cssv 0  "max\\}("              .scheme.function
@@ -361,6 +686,39 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   !if &band .hilight.flags 0x08
     ; hilight constants, e.g. numbers
     hilight .hilight.cssv 1  "\\d+"               .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+ch" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+cap" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+ic" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+lh" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+rlh" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+rem" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+vw" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+vmin" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+vmax" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+vb" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+vi" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+dvh" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+dvw" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+svh" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+svw" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+lvh" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+lvw" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+cqw" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+cqh" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+cqi" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+cqb" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+fr" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+s" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+ms" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+Hz" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+kHz" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+dpi" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+dpcm" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+dppx" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+rad" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+grad" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+turn" .scheme.constant
+    hilight .hilight.cssv 1  "-?[0-9.]+Q" .scheme.constant
     hilight .hilight.cssv 1  "#\\h\\h\\h+"        .scheme.constant
     hilight .hilight.cssv 1  "-?[0-9.]+%"         .scheme.constant
     hilight .hilight.cssv 1  "-?[0-9.]+cm"        .scheme.constant
@@ -385,10 +743,130 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
     hilight .hilight.cssv 0  "[0-9]\\{pt\\}[ ;]"  .scheme.operator
     hilight .hilight.cssv 0  "[0-9]\\{px\\}[ ;]"  .scheme.operator
     hilight .hilight.cssv 0  "[0-9]\\{vh\\}[ ;]"  .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{ch\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{cap\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{ic\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{lh\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{rlh\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{rem\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{vw\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{vmin\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{vmax\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{vb\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{vi\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{dvh\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{dvw\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{svh\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{svw\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{lvh\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{lvw\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{cqw\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{cqh\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{cqi\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{cqb\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{fr\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{s\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{ms\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{Hz\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{kHz\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{dpi\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{dpcm\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{dppx\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{rad\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{grad\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{turn\\}[ ;]" .scheme.operator
+    hilight .hilight.cssv 0  "[0-9]\\{Q\\}[ ;]" .scheme.operator
   !endif
   ; token values
   hilight .hilight.cssv 1  "!important"           .scheme.error
   hilight .hilight.cssv 1  "absolute"             .scheme.prepro
+  hilight .hilight.cssv 1 "alternate"      .scheme.prepro
+  hilight .hilight.cssv 1 "alternate-reverse" .scheme.prepro
+  hilight .hilight.cssv 1 "balance"        .scheme.prepro
+  hilight .hilight.cssv 1 "blur"           .scheme.prepro
+  hilight .hilight.cssv 1 "border-box"     .scheme.prepro
+  hilight .hilight.cssv 1 "break-all"      .scheme.prepro
+  hilight .hilight.cssv 1 "break-word"     .scheme.prepro
+  hilight .hilight.cssv 1 "clip"           .scheme.prepro
+  hilight .hilight.cssv 1 "column-reverse" .scheme.prepro
+  hilight .hilight.cssv 1 "content-box"    .scheme.prepro
+  hilight .hilight.cssv 1 "contents"       .scheme.prepro
+  hilight .hilight.cssv 1 "cover"          .scheme.prepro
+  hilight .hilight.cssv 1 "currentColor"   .scheme.prepro
+  hilight .hilight.cssv 1 "dense"          .scheme.prepro
+  hilight .hilight.cssv 1 "ease"           .scheme.prepro
+  hilight .hilight.cssv 1 "ease-in"        .scheme.prepro
+  hilight .hilight.cssv 1 "ease-in-out"    .scheme.prepro
+  hilight .hilight.cssv 1 "ease-out"       .scheme.prepro
+  hilight .hilight.cssv 1 "end"            .scheme.prepro
+  hilight .hilight.cssv 1 "fill"           .scheme.prepro
+  hilight .hilight.cssv 1 "fit-content"    .scheme.prepro
+  hilight .hilight.cssv 1 "flex-end"       .scheme.prepro
+  hilight .hilight.cssv 1 "flex-start"     .scheme.prepro
+  hilight .hilight.cssv 1 "flow-root"      .scheme.prepro
+  hilight .hilight.cssv 1 "forwards"       .scheme.prepro
+  hilight .hilight.cssv 1 "grab"           .scheme.prepro
+  hilight .hilight.cssv 1 "grabbing"       .scheme.prepro
+  hilight .hilight.cssv 1 "grid"           .scheme.prepro
+  hilight .hilight.cssv 1 "infinite"       .scheme.prepro
+  hilight .hilight.cssv 1 "initial"        .scheme.prepro
+  hilight .hilight.cssv 1 "inline-flex"    .scheme.prepro
+  hilight .hilight.cssv 1 "inline-grid"    .scheme.prepro
+  hilight .hilight.cssv 1 "keep-all"       .scheme.prepro
+  hilight .hilight.cssv 1 "linear"         .scheme.prepro
+  hilight .hilight.cssv 1 "min-content"    .scheme.prepro
+  hilight .hilight.cssv 1 "move"           .scheme.prepro
+  hilight .hilight.cssv 1 "not-allowed"    .scheme.prepro
+  hilight .hilight.cssv 1 "paused"         .scheme.prepro
+  hilight .hilight.cssv 1 "pre"            .scheme.prepro
+  hilight .hilight.cssv 1 "pre-line"       .scheme.prepro
+  hilight .hilight.cssv 1 "pre-wrap"       .scheme.prepro
+  hilight .hilight.cssv 1 "preserve-3d"    .scheme.prepro
+  hilight .hilight.cssv 1 "progress"       .scheme.prepro
+  hilight .hilight.cssv 1 "revert"         .scheme.prepro
+  hilight .hilight.cssv 1 "revert-layer"   .scheme.prepro
+  hilight .hilight.cssv 1 "row"            .scheme.prepro
+  hilight .hilight.cssv 1 "row-reverse"    .scheme.prepro
+  hilight .hilight.cssv 1 "running"        .scheme.prepro
+  hilight .hilight.cssv 1 "scale-down"     .scheme.prepro
+  hilight .hilight.cssv 1 "smooth"         .scheme.prepro
+  hilight .hilight.cssv 1 "space-around"   .scheme.prepro
+  hilight .hilight.cssv 1 "space-between"  .scheme.prepro
+  hilight .hilight.cssv 1 "space-evenly"   .scheme.prepro
+  hilight .hilight.cssv 1 "start"          .scheme.prepro
+  hilight .hilight.cssv 1 "sticky"         .scheme.prepro
+  hilight .hilight.cssv 1 "stretch"        .scheme.prepro
+  hilight .hilight.cssv 1 "subgrid"        .scheme.prepro
+  hilight .hilight.cssv 1 "swap"           .scheme.prepro
+  hilight .hilight.cssv 1 "system-ui"      .scheme.prepro
+  hilight .hilight.cssv 1 "text"           .scheme.prepro
+  hilight .hilight.cssv 1 "ui-monospace"   .scheme.prepro
+  hilight .hilight.cssv 1 "ui-sans-serif"  .scheme.prepro
+  hilight .hilight.cssv 1 "ui-serif"       .scheme.prepro
+  hilight .hilight.cssv 1 "wait"           .scheme.prepro
+  hilight .hilight.cssv 1 "wrap"           .scheme.prepro
+  hilight .hilight.cssv 1 "wrap-reverse"   .scheme.prepro
+  hilight .hilight.cssv 1 "zoom-in"        .scheme.prepro
+  hilight .hilight.cssv 1 "zoom-out"       .scheme.prepro
+  hilight .hilight.cssv 1 "aqua"           .scheme.constant
+  hilight .hilight.cssv 1 "cyan"           .scheme.constant
+  hilight .hilight.cssv 1 "fuchsia"        .scheme.constant
+  hilight .hilight.cssv 1 "gold"           .scheme.constant
+  hilight .hilight.cssv 1 "gray"           .scheme.constant
+  hilight .hilight.cssv 1 "grey"           .scheme.constant
+  hilight .hilight.cssv 1 "indigo"         .scheme.constant
+  hilight .hilight.cssv 1 "lime"           .scheme.constant
+  hilight .hilight.cssv 1 "magenta"        .scheme.constant
+  hilight .hilight.cssv 1 "maroon"         .scheme.constant
+  hilight .hilight.cssv 1 "navy"           .scheme.constant
+  hilight .hilight.cssv 1 "olive"          .scheme.constant
+  hilight .hilight.cssv 1 "orange"         .scheme.constant
+  hilight .hilight.cssv 1 "pink"           .scheme.constant
+  hilight .hilight.cssv 1 "purple"         .scheme.constant
+  hilight .hilight.cssv 1 "silver"         .scheme.constant
+  hilight .hilight.cssv 1 "teal"           .scheme.constant
+  hilight .hilight.cssv 1 "violet"         .scheme.constant
+  hilight .hilight.cssv 1 "yellow"         .scheme.constant
   hilight .hilight.cssv 1  "auto"                 .scheme.prepro
   hilight .hilight.cssv 1  "baseline"             .scheme.prepro
   hilight .hilight.cssv 1  "blink"                .scheme.prepro
@@ -456,7 +934,7 @@ set-variable .fhook-css.item-list-r1 "Item \CCb\\1\CCA"
   hilight .hilight.cssv 1  "square"               .scheme.prepro
   hilight .hilight.cssv 1  "static"               .scheme.prepro
   hilight .hilight.cssv 1  "sub"                  .scheme.prepro
-  hilight .hilight.cssv 1  "supper"               .scheme.prepro
+  hilight .hilight.cssv 1  "super"                .scheme.prepro
   hilight .hilight.cssv 1  "table"                .scheme.prepro
   hilight .hilight.cssv 1  "table-cell"           .scheme.prepro
   hilight .hilight.cssv 1  "text-bottom"          .scheme.prepro

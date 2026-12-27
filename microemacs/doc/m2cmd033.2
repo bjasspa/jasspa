@@ -126,6 +126,13 @@ template strings and regular expressions are supported. The lines of a template 
 .IP \fC0x40\fR
 Indent JSX tags, this is only valid with \fC0x20\fR. It should not be set for TypeScript, where \fC<x>\fR can be a type
 cast, except for \fC.tsx\fR files.
+.IP \fC0x80\fR
+Indent as Python, this is only valid when C mode is defined, no other indent settings are used. As the indentation is part
+of the code only a new line is indented and
+.Ht tab 2
+moves the line to the next possible level, see
+.Ht python 9
+for more information.
 .LP
 .I look-back
 specifies the maximum number of lines, prior to the current line,  considered  when  calculating  the indentation of a

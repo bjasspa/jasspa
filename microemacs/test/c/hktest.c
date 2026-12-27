@@ -65,3 +65,21 @@ int hktest_func_digit(int a)
             '(', u8'"', '\'');
     return a;
 }
+
+enum hktest_item_enum {
+    hktest_code_red,
+    hktest_code_blue
+};
+
+const char *const hktest_func_const(int a)
+{
+    const char *hktest_body_const = nullptr;
+    typeof(a) hktest_code_t = 0b1010u + 10ull; /* hktest_comment todo */
+    return hktest_body_const;
+}
+
+[[nodiscard]] constexpr int hktest_func_attr(int a)
+{
+    int hktest_body_attr = a;
+    return hktest_body_attr;
+}

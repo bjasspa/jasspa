@@ -305,6 +305,10 @@ define-macro ifill-paragraph
 !emacro
 
 define-macro restyle-region
+  !if &exi &ind &spr ".%s.no-restyle" $buffer-fhook
+    ml-write "[Can not restyle, use indent-increase or indent-decrease]"
+    !return
+  !endif
   ml-write "[Restyling...]"
   set-variable #l0 $mouse
   set-variable #l1 $system

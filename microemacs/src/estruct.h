@@ -1031,12 +1031,21 @@ typedef struct meKill {
 #define HICMODE    0x04   /* this indent uses the built in cmode      */
 #define HIGFBELL   0x08   /* Ring bell if gotoFence fails             */
 #define HICINDTPLV 0x10   /* C-mode indent top level (outside braces) */
-#define HICJSCRIPT 0x20   /* C-mode uses the JavaScript line indent       */
-#define HICJSXTAG  0x40   /* JavaScript line indent supports JSX tags      */
-/* internal indent flags */
-#define HIGOTCONT  0x80
+#define HICJSCRIPT 0x20   /* C-mode uses the JavaScript line indent   */
+#define HICJSXTAG  0x40   /* JavaScript line indent supports JSX tags */
+#define HICPYTHON  0x80   /* C-mode uses the Python line indent       */
+#define HIGOTCONT  0x80   /* INTERNAL ONLY: not used by C-Mode        */
 
 #define meHICMODE_SIZE 9
+
+/* reasons for indenting a line */
+#define INDENT_TAB    0         /* tab pressed or restyle                     */
+#define INDENT_TYPED  1         /* newline about to be inserted or an indent
+                                 * char such as a } was typed                 */
+#define INDENT_NEW    2         /* newline inserted                           */
+/* indentLine return value, the line can not be indented so insert a tab */
+#define INDENT_NONE   2
+
 #define meIndentGetFlags(ind)                meHilightGetFlags(ind)
 #define meIndentGetLookBackLines(ind)        meHilightGetLookBackLines(ind)
 #define meIndentSetLookBackLines(ind,v)      meHilightSetLookBackLines(ind,v)

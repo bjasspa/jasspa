@@ -629,7 +629,7 @@ extern	void	mlerase(int flag);
 #if MEOPT_HILIGHT
 extern	int	hilight(int f, int n);
 extern  void    hilightCurLineOffsetEval(meWindow *wp);
-extern  int     indentLine(int *inComment);
+extern  int     indentLine(int why, int *inComment);
 extern  meUShort hilightLine(meVideoLine *vp1, meUByte mode);
 extern  void    hilightLookBack(meWindow *);
 extern	int	meIndentGetIndent(meUByte indent, meUShort bIndentWidth);
@@ -978,6 +978,7 @@ extern	int	gotoFence(int f, int n);
 #endif
 #if MEOPT_HILIGHT
 extern  int     doCindent(meHilight *indentDef, int *inComment);
+extern  int     doPyIndent(meHilight *indentDef, int why);
 extern	int	indentInsert(void);
 #endif
 #if MEOPT_WORDPRO

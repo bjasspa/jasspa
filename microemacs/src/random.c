@@ -1264,6 +1264,9 @@ meTab(int f, int n)
     meWindow *cwp=frameCur->windowCur;
     meBuffer *cbp=cwp->buffer;
     int ii;
+#if MEOPT_HILIGHT
+    int jj;
+#endif
 
     if(n<=0)
         return meTRUE;
@@ -1271,8 +1274,9 @@ meTab(int f, int n)
 #if MEOPT_HILIGHT
     if((cbp->indent) &&
        ((meSystemCfg & meSYSTEM_TABINDANY) ||
-        ((meSystemCfg & meSYSTEM_TABINDFST) && (cwp->dotOffset == 0))))
-        return indentLine(&ii);
+        ((meSystemCfg & meSYSTEM_TABINDFST) && (cwp->dotOffset == 0))) &&
+       ((ii=indentLine(INDENT_TAB,&jj)) != INDENT_NONE))
+        return ii;
 #endif
 
     if((ii=bufferSetEdit()) <= 0)               /* Check we can change the buffer */
@@ -1476,11 +1480,27 @@ winsert(void)	/* insert a newline and indentation for Wrap indent mode */
 int
 indentInsert(void)
 {
-    meWindow *cwp;
-    int inComment, doto;
+    meWindow *cwp=frameCur->windowCur;
+    int inComment, doto, python, keep=-1;
     meUByte *str, *comCont;
 
-    indentLine(&inComment);
+    if((python = (meIndentGetFlags(indents[cwp->buffer->indent]) & (HICMODE|HICPYTHON)) == (HICMODE|HICPYTHON)) != 0)
+    {
+        doto = cwp->dotOffset;
+        cwp->dotOffset = 0;
+        inComment = gotoFrstNonWhite();
+        if((inComment == 0) || (cwp->dotOffset >= doto))
+        {
+            /* The line is blank or being moved down, keep its indent */
+            keep = getwcol(cwp);
+            if(meLineSetIndent(cwp->dotOffset,0,1) <= 0)
+                return meFALSE;
+        }
+        else
+            cwp->dotOffset = doto;
+    }
+    if(!python)
+        indentLine(INDENT_TYPED,&inComment);
 
     /* put in the newline */
     if(lineInsertNewline(0) <= 0)
@@ -1488,10 +1508,11 @@ indentInsert(void)
 #if MEOPT_UNDO
     meUndoAddInsChar(1);
 #endif
-    if(indentLine(&inComment) <= 0)
+    if(keep >= 0)
+        return (keep) ? meLineSetIndent(0,keep,1):meTRUE;
+    if(indentLine(INDENT_NEW,&inComment) <= 0)
         return meFALSE;
 
-    cwp = frameCur->windowCur;
     if(inComment && ((comCont=meIndentGetCommentContinue(indents[cwp->buffer->indent])) != NULL))
     {
         doto = cwp->dotOffset;
@@ -2317,7 +2338,7 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth)
             cwp->dotOffset += (forwFlag) ? 1:-1;
     }
 #if MEOPT_HILIGHT
-    else if(cwp->buffer->indent && (meHilightGetFlags(indents[cwp->buffer->indent]) & HICMODE))
+    else if(cwp->buffer->indent && ((meHilightGetFlags(indents[cwp->buffer->indent]) & (HICMODE|HICPYTHON)) == HICMODE))
         inCom = 0;
 #endif
     else
@@ -2842,6 +2863,12 @@ find_bracket_fence:
             if(findfence('(',0,0) <= 0)
                 return -1;
             moveToNonWhite(0,&mtnwFlag,0);
+            if(prevCToken(cwp,(meUByte *)"constexpr",9))
+            {
+                /* C++ if constexpr(...) */
+                cwp->dotOffset -= 8;
+                moveToNonWhite(0,&mtnwFlag,0);
+            }
             if(prevCToken(cwp,(meUByte *)"if",2))
             {
                 lp = cwp->dotLine;
@@ -2952,7 +2979,7 @@ getJsWordType(meUByte *ss, int len, int first, meJsState *js)
 }
 
 static int
-getJsLineIndent(meWindow *cwp, meLine *lp)
+getLineIndentCol(meWindow *cwp, meLine *lp)
 {
     cwp->dotLine = lp;
     cwp->dotOffset = 0;
@@ -3197,7 +3224,7 @@ open_bracket:
         ii = 0;
     else
     {
-        ii = getJsLineIndent(cwp,js->lp);
+        ii = getLineIndentCol(cwp,js->lp);
         if((js->type == '<') ? ((cc == '>') || ((cc == '/') && (nc == '>'))):
            (js->type == '>') ? ((cc == '<') && (nc == '/')):
            (cc == ((js->type == '(') ? ')':((js->type == '[') ? ']':'}'))))
@@ -3228,7 +3255,7 @@ open_bracket:
     }
     if((js->last == 'H') || ((js->last == 'w') && (js->word == JSW_ELSE)))
     {
-        ii = getJsLineIndent(cwp,js->wlp);
+        ii = getLineIndentCol(cwp,js->wlp);
         return ii + ((cc == '{') ? meIndentGetBraceIndent(indentDef,bp):stt);
     }
     switch(js->last)
@@ -3260,6 +3287,303 @@ open_bracket:
     if(val)
         ii += meIndentGetContinueIndent(indentDef,bp);
     return ii;
+}
+
+#define PYS_MAX   100           /* max nested brackets & blocks */
+
+/* block types, used to find the line an else etc can go with */
+#define PYB_IF    0x01          /* if, elif */
+#define PYB_LOOP  0x02          /* for, while */
+#define PYB_TRY   0x04
+#define PYB_EXCPT 0x08
+#define PYB_TELSE 0x10          /* the else of a try */
+#define PYB_CASE  0x20
+
+typedef struct {
+    meLine *lp;                 /* line the bracket is on */
+    int col;                    /* indent of the last line within the bracket, -1 if none */
+    meUShort aoff;              /* offset of any text following the bracket, else 0 */
+    meUByte type;
+} mePyBracket;
+
+typedef struct {
+    mePyBracket brk[PYS_MAX];
+    int blkCol[PYS_MAX];        /* indent of each block up to the last statement */
+    meUByte blkType[PYS_MAX];
+    int brkNo, blkNo;
+    int width;                  /* indent width */
+    int next;                   /* indent for the next statement */
+    int cont;                   /* if continued by a '\' the indent for the next line, else -1 */
+    meUByte quote;              /* in a multi-line string */
+} mePyState;
+
+/* Get the block types a line can follow, 0 if any, and the type of the block it starts */
+static int
+getPyLineType(meUByte *ss, meUByte *type)
+{
+    static struct { char *word; meUByte follow, type; } words[]={
+        {"if",0,PYB_IF}, {"elif",PYB_IF,PYB_IF}, {"for",0,PYB_LOOP}, {"while",0,PYB_LOOP}, {"try",0,PYB_TRY},
+        {"except",PYB_TRY|PYB_EXCPT,PYB_EXCPT}, {"finally",PYB_TRY|PYB_EXCPT|PYB_TELSE,0},
+        {"else",PYB_IF|PYB_LOOP|PYB_EXCPT,0}, {"case",PYB_CASE,PYB_CASE}, {NULL,0,0} };
+    meUByte *es;
+    int ii, ll;
+
+    *type = 0;
+    if(!meStrncmp(ss,"async ",6))
+        for(ss+=6 ; *ss == ' ' ; ss++)
+            ;
+    for(es=ss ; isWord(*es) ; es++)
+        ;
+    ll = (int) (es - ss);
+    for(ii=0 ; words[ii].word != NULL ; ii++)
+        if(((int) strlen(words[ii].word) == ll) && !memcmp(words[ii].word,ss,ll))
+        {
+            if(words[ii].type == PYB_CASE)
+            {
+                /* case is not a reserved word, check it's not a variable */
+                while((*es == ' ') || (*es == '\t'))
+                    es++;
+                if((es == ss+ll) || (*es == '=') || (*es == '\0'))
+                    break;
+            }
+            *type = words[ii].type;
+            return words[ii].follow;
+        }
+    return 0;
+}
+
+/* Get the state of Python code at the start of the given line, must work forward from the start of the buffer to know
+ * whether the line is within a multi-line string or brackets */
+static void
+getPyState(meWindow *cwp, meHilight *indentDef, meLine *tlp, mePyState *ps)
+{
+    static char *ends[]={"return","raise","break","continue","pass",NULL};
+    meLine *lp;
+    mePyBracket *pb;
+    meUByte *ss, *ws, cc, last=0, type;
+    int col=0, end=0, ii, ll;
+
+    ps->brkNo = ps->blkNo = ps->next = 0;
+    ps->width = meIndentGetStatementIndent(indentDef,cwp->buffer);
+    ps->cont = -1;
+    ps->quote = 0;
+    for(lp=meLineGetNext(cwp->buffer->baseLine) ; lp != tlp ; lp=meLineGetNext(lp))
+    {
+        ss = lp->text;
+        if(!ps->quote)
+        {
+            while((*ss == ' ') || (*ss == '\t'))
+                ss++;
+            if(*ss == '\0')
+            {
+                ps->cont = -1;
+                continue;
+            }
+            ii = getLineIndentCol(cwp,lp);
+            if(ps->brkNo && (!meStrncmp(ss,"def ",4) || !meStrncmp(ss,"class ",6)))
+                /* must be a missing close bracket */
+                ps->brkNo = 0;
+            if(ps->brkNo)
+            {
+                if((*ss != ')') && (*ss != ']') && (*ss != '}'))
+                    ps->brk[ps->brkNo-1].col = ii;
+            }
+            else if(ps->cont >= 0)
+                ps->cont = ii;
+            else if(*ss == '#')
+            {
+                ps->next = ii;
+                continue;
+            }
+            else
+            {
+                /* the start of a statement, use the width the file is using */
+                if((last == ':') && (ii > col))
+                    ps->width = ii - col;
+                col = ii;
+                while(ps->blkNo && (ps->blkCol[ps->blkNo-1] > col))
+                    ps->blkNo--;
+                if(ps->blkNo && (ps->blkCol[ps->blkNo-1] == col))
+                    ps->blkNo--;
+                else if(ps->blkNo == PYS_MAX)
+                    ps->blkNo--;
+                ii = getPyLineType(ss,&type);
+                if((type == 0) && (ii & PYB_EXCPT) && !(ii & PYB_TRY) && (ps->blkType[ps->blkNo] == PYB_EXCPT))
+                    type = PYB_TELSE;
+                ps->blkCol[ps->blkNo] = col;
+                ps->blkType[ps->blkNo++] = type;
+                for(ws=ss ; isWord(*ws) ; ws++)
+                    ;
+                ll = (int) (ws - ss);
+                for(ii=0 ; ends[ii] != NULL ; ii++)
+                    if(((int) strlen(ends[ii]) == ll) && !memcmp(ends[ii],ss,ll))
+                        break;
+                end = (ends[ii] != NULL);
+            }
+        }
+        last = 0;
+        while((cc=*ss) != '\0')
+        {
+            if(ps->quote)
+            {
+                if((cc == '\\') && (ss[1] != '\0'))
+                    ss++;
+                else if((cc == ps->quote) && (ss[1] == cc) && (ss[2] == cc))
+                {
+                    ps->quote = 0;
+                    last = cc;
+                    ss += 2;
+                }
+                ss++;
+                continue;
+            }
+            if(cc == '#')
+                break;
+            ss++;
+            if((cc == ' ') || (cc == '\t'))
+                continue;
+            last = cc;
+            if((cc == '"') || (cc == '\''))
+            {
+                if((ss[0] == cc) && (ss[1] == cc))
+                {
+                    ps->quote = cc;
+                    ss += 2;
+                    continue;
+                }
+                while((*ss != '\0') && (*ss != cc))
+                    ss += ((*ss == '\\') && (ss[1] != '\0')) ? 2:1;
+                if(*ss != '\0')
+                    ss++;
+                else if(ss[-1] == '\\')
+                    last = '\\';
+            }
+            else if((cc == '(') || (cc == '[') || (cc == '{'))
+            {
+                if(ps->brkNo < PYS_MAX)
+                {
+                    pb = ps->brk + ps->brkNo++;
+                    pb->lp = lp;
+                    pb->col = -1;
+                    pb->type = (cc == '(') ? ')':(cc+2);
+                    while((*ss == ' ') || (*ss == '\t'))
+                        ss++;
+                    pb->aoff = ((*ss == '\0') || (*ss == '#')) ? 0:(meUShort) (ss - lp->text);
+                }
+            }
+            else if(ps->brkNo && (cc == ps->brk[ps->brkNo-1].type))
+                ps->brkNo--;
+        }
+        if(ps->quote || ps->brkNo)
+            continue;
+        if(last == '\\')
+        {
+            if(ps->cont < 0)
+                ps->cont = col + ps->width;
+            continue;
+        }
+        ps->cont = -1;
+        if(last == ':')
+            ps->next = col + ps->width;
+        else if(end && (ps->blkNo > 1))
+            ps->next = ps->blkCol[ps->blkNo-2];
+        else
+            ps->next = col;
+    }
+}
+
+/* Indent the current line for Python. As the indent is part of the code existing indents are not changed unless asked
+ * for, the action depends on the reason:
+ *   INDENT_TYPED - a close bracket or : was typed, line up the bracket or an else etc which is not in line with an if.
+ *   INDENT_NEW   - new line, set to the most likely indent.
+ *   INDENT_TAB   - tab pressed, step back to the previous block, returning to the most likely after the left hand edge.
+ * returns INDENT_NONE if the line is within a string */
+int
+doPyIndent(meHilight *indentDef, int why)
+{
+    meWindow *cwp=frameCur->windowCur;
+    meLine *lp=cwp->dotLine, *tlp=lp;
+    meUShort off=cwp->dotOffset, coff;
+    mePyState ps;
+    mePyBracket *pb;
+    meUByte *ss, type;
+    int ii, ind, cind, best, follow;
+
+    getPyState(cwp,indentDef,lp,&ps);
+    cind = getLineIndentCol(cwp,lp);
+    coff = cwp->dotOffset;
+    ss = lp->text + coff;
+    if(ps.quote)
+    {
+        cwp->dotLine = lp;
+        cwp->dotOffset = off;
+        if(why != INDENT_NEW)
+            return INDENT_NONE;
+        /* same as the last line with any text, there must be one with the open quotes */
+        do
+            lp = meLineGetPrev(lp);
+        while((getLineIndentCol(cwp,lp) >= 0) && (cwp->dotOffset == meLineGetLength(lp)));
+        ind = getwcol(cwp);
+        lp = tlp;
+    }
+    else if(ps.brkNo)
+    {
+        pb = ps.brk + ps.brkNo - 1;
+        if(*ss == pb->type)
+            ind = getLineIndentCol(cwp,pb->lp);
+        else if(pb->col >= 0)
+            ind = pb->col;
+        else if(pb->aoff)
+        {
+            cwp->dotLine = pb->lp;
+            cwp->dotOffset = pb->aoff;
+            ind = getwcol(cwp);
+        }
+        else
+            ind = getLineIndentCol(cwp,pb->lp) + ps.width;
+    }
+    else if(ps.cont >= 0)
+        ind = ps.cont;
+    else
+    {
+        ind = ps.next;
+        if((follow = getPyLineType(ss,&type)) != 0)
+        {
+            /* find the nearest block this can go with */
+            best = -1;
+            for(ii=0 ; ii<ps.blkNo ; ii++)
+                if((ps.blkType[ii] & follow) && ((why == INDENT_NEW) || (ps.blkCol[ii] <= cind)))
+                    best = ps.blkCol[ii];
+            if((why == INDENT_TAB) && (best == cind))
+            {
+                /* move out to the next one */
+                best = -1;
+                for(ii=0 ; ii<ps.blkNo ; ii++)
+                    if((ps.blkType[ii] & follow) && (ps.blkCol[ii] < cind))
+                        best = ps.blkCol[ii];
+            }
+            if((why == INDENT_TAB) && (best < 0))
+                for(ii=0 ; ii<ps.blkNo ; ii++)
+                    if(ps.blkType[ii] & follow)
+                        best = ps.blkCol[ii];
+            if(best >= 0)
+                ind = best;
+            else if(why == INDENT_TYPED)
+                ind = cind;
+        }
+        else if(why == INDENT_TYPED)
+            ind = cind;
+        else if((why == INDENT_TAB) && (cind > 0) && (cind <= ind))
+        {
+            for(ind=0,ii=0 ; (ii<ps.blkNo) && (ps.blkCol[ii] < cind) ; ii++)
+                ind = ps.blkCol[ii];
+        }
+    }
+    cwp->dotLine = lp;
+    cwp->dotOffset = (off < coff) ? coff:off;
+    if((ind == cind) || ((why == INDENT_TYPED) && ((ps.brkNo) ? (*ss != ps.brk[ps.brkNo-1].type):(ps.cont >= 0))))
+        return meTRUE;
+    return meLineSetIndent(coff,ind,1);
 }
 
 /* do C indent, returns -ve if failed (god knows how) the indent on success. */

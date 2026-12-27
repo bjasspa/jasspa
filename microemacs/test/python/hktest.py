@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # hktest_comment header
-# hktest_comment_cont
+# hktest_comment_cont hktest_indent
 import os
 
 hktest_code_a = 1  # hktest_comment one
@@ -11,6 +11,10 @@ hktest_code_f = """hktest_string_d "quoted"
 hktest_code_h = '''hktest_string_f don't
 # hktest_string_g'''; hktest_code_i = 1
 hktest_code_j = f"{os.sep} # hktest_string_h"; hktest_code_k = 1
+hktest_code_n = max(
+    [1_000, 0x1F],
+    key=lambda x: x[0]
+)
 hktest_code_l = r'\d # hktest_string_i'; hktest_code_m = 1
 
 
@@ -38,6 +42,15 @@ def hktest_func_one(a, b=1):
         a += 1
     else:
         a -= 1
+    match a:
+        case 1:
+            a = (b,
+                 a)
+        case _:
+            a = max(
+                b,
+                a
+            )
     return hktest_body_one + a
 
 

@@ -28,8 +28,22 @@ p.hktest_item_element, a:hover {
     hktest_body_attr: 1;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 600px) and hktest_item_media {
     .hktest_code_d {
         hktest_body_media: 1;
+    }
+}
+
+main > article:not(.hktest_item_not)::before, details[open] summary::marker {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    hktest_body_grid: 1; /* hktest_comment two */
+}
+
+@keyframes hktest_item_frames {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        hktest_body_frames: 1;
     }
 }

@@ -34,6 +34,10 @@ otherwise the command has no effect.
 .PP
 .B restyle-region
 modifies the indentation between \fIpoint\fR and \fImark\fR.
+.PP
+A file hook can set \fB.fhook-\fIXXX\fB.no-restyle\fR to stop both commands, this is used by
+.Ht python 9
+where the indentation is part of the code.
 .SH NOTES
 \fBrestyle-buffer\fR   and   \fBrestyle-region\fR   are   macros   defined  in
 \fCformat.emf\fR.

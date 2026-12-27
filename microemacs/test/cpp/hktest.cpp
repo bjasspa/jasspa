@@ -104,3 +104,21 @@ int hktest_func_digit(int a)
             '(', u8'"', '\'');
     return a;
 }
+
+enum hktest_item_enum { hktest_code_red, hktest_code_blue };
+
+enum class hktest_item_enumc : unsigned
+{
+    hktest_code_green
+};
+
+const char *hktest_code_raw = R"sql(hktest_string_e "a" from b)sql"; // hktest_comment six
+const char *hktest_code_raw2 = R"(hktest_string_f /* hktest_string_g )x" // { )"; int hktest_code_l;
+
+[[nodiscard]] constexpr int hktest_func_attr(int a) noexcept
+{
+    int hktest_body_attr = a;
+    if constexpr (sizeof(a) > 2)
+        return 0;
+    return hktest_body_attr;
+}
