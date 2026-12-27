@@ -4362,6 +4362,10 @@ ffWriteFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
 #ifdef _WIN32
         meUInt fa = meFileGetAttributes(fname);
         if(fa == INVALID_FILE_ATTRIBUTES)
+#elif (defined _UNIX)
+        /* not meTestExist as that follows links, so a dangling link would never be deleted */
+        struct stat statbuf;
+        if(lstat((char *)fname,&statbuf) != 0)
 #else
         if(meTestExist(fname))
 #endif
