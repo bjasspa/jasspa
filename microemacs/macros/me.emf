@@ -87,6 +87,7 @@ define-macro-file ftp
 23 major-mode "make" "makefile" "makefile .mak .mk .gmk" 1 "^#![ \t]*/.*make"
 29 major-mode "tcl" ".tcl .tk" "Tcl/Tk" 1 "^#![ \t]*/.*\\(wish\\|tclsh\\)"
 29 major-mode "r" ".r .rtk" "R/S-Plus" -1 "^#![ \t]*/.*Rscript" r-doc
+31 major-mode "js" "javascript" ".js .mjs .cjs .jsx" "JavaScript" 1 "^#![ \t]*/.*\\(node\\|deno\\|bun\\)\\>"
 16 major-mode "\\1" -2 "-[*!]-[ \t]*\\([^ \t\n:;]+\\).*?-[*!]-"
 16 major-mode "\\1" -2 "-[*!]-[ \t]*mode:[ \t]*\\([^ \t\n:;]+\\).*?-[*!]-"
 21 major-mode "php" ".php .php3 .php4 .php5 .phtml .inc" -1 "^<\\?php\\>"
@@ -142,7 +143,6 @@ define-macro-file ftp
 5 major-mode "ipipe" "*compile* *icommand* *claude* *shell*" ishell claude gdb dbx perldb
 9 major-mode "iss" "Inno Setup Script"
 5 major-mode "java" ".java .jav"
-9 major-mode "js" "JavaScript"
 13 major-mode "json" ".json .ipynb" "JSON" json-parse
 1 major-mode "jsp"
 1 major-mode "jst"
@@ -189,7 +189,7 @@ define-macro-file ftp
 1 major-mode "swift"
 15 major-mode "tcldoc" "tcl-doctools" ".tman" "TCL doctools"
 3 major-mode "texi" "texinfo"
-11 major-mode "ts" "typescript" "TypeScript"
+15 major-mode "ts" "typescript" ".ts .tsx .mts .cts" "TypeScript"
 3 major-mode "txt" "text"
 13 major-mode "typst" ".typ .typst .ttyp .ttypst" "Typst Markup"
 1 major-mode "vala"

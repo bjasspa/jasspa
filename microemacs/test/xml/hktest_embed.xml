@@ -10,14 +10,19 @@
     var hktest_code_xi; /* hktest_comment js */
   </script>
   <p>hktest_code_xj</p>
-  <script type="text/vbscript"> hktest_code_xl = "hktest_string_vb ' x" ' hktest_comment vb </script><p>hktest_code_xm</p>
-  <script type="text/vbscript">
-    hktest_code_xn = "hktest_string_vb ' x" ' hktest_comment vb
+  <script type="text/javascript"> var hktest_code_xl = `hktest_string_js // x`; // hktest_comment js </script><p>hktest_code_xm</p>
+  <script type="text/javascript">
+    var hktest_code_xn = `hktest_string_js // x`; // hktest_comment js
   </script>
   <p>hktest_code_xo</p>
-  <script type="text/vbscript"> Rem hktest_comment rem </script><p>hktest_code_xr</p>
+  <script type="text/vbscript"> hktest_code_xq = "hktest_string_vb ' x" ' hktest_comment vb </script><p>hktest_code_xr</p>
+  <script type="text/vbscript">
+    hktest_code_xs = "hktest_string_vb ' x" ' hktest_comment vb
+  </script>
+  <p>hktest_code_xt</p>
+  <script type="text/vbscript"> Rem hktest_comment rem </script><p>hktest_code_xw</p>
   <script type="text/vbscript">
     Rem hktest_comment rem
   </script>
-  <p>hktest_code_xt</p>
+  <p>hktest_code_xy</p>
 </root>

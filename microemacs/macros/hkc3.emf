@@ -10,12 +10,12 @@
 define-macro fhook-c3
   set-variable $buffer-mask "luh1"
   @# buffer-init
-  set-variable $buffer-indent-width 2
   buffer-init-hooks
 !emacro
 
 set-variable .fhook-c3.setup &reg "/history/fhook/c3" "bdfghinopTx"
 set-variable .fhook-c3.setup-mask "abdefghikmnoptux"
+set-variable .fhook-c3.indent-width 2
 set-variable .fhook-c3.comment "|/*| */|*| * | * |fr|"
 
 set-variable .fhook-c3.collapse-open  "^fn[ \t][^;]*$"

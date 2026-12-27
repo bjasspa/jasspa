@@ -1031,6 +1031,8 @@ typedef struct meKill {
 #define HICMODE    0x04   /* this indent uses the built in cmode      */
 #define HIGFBELL   0x08   /* Ring bell if gotoFence fails             */
 #define HICINDTPLV 0x10   /* C-mode indent top level (outside braces) */
+#define HICJSCRIPT 0x20   /* C-mode uses the JavaScript line indent       */
+#define HICJSXTAG  0x40   /* JavaScript line indent supports JSX tags      */
 /* internal indent flags */
 #define HIGOTCONT  0x80
 

@@ -11,12 +11,12 @@
 define-macro fhook-dart
   set-variable $buffer-mask "luh1"
   @# buffer-init
-  set-variable $buffer-indent-width 2
   buffer-init-hooks
 !emacro
 
 set-variable .fhook-dart.setup &reg "/history/fhook/dart" "bdfghinopTx"
 set-variable .fhook-dart.setup-mask "abdefghikmnoptux"
+set-variable .fhook-dart.indent-width 2
 set-variable .fhook-dart.file-cid "#!/usr/bin/env dart"
 set-variable .fhook-dart.comment "|/*| */|*| * | * |fr|"
 

@@ -20,20 +20,25 @@
     var hktest_code_xs; /* hktest_comment js */
   </script>
   <p>hktest_code_xt</p>
-  <p>hktest_code_xu <style> .hktest_code_xv { color: red } /* hktest_comment css */ </style> hktest_code_xw</p>
-  <style>
-    .hktest_code_xx { color: red } /* hktest_comment css */
-  </style>
+  <p>hktest_code_xu <script> var hktest_code_xv = `hktest_string_js // x`; // hktest_comment js </script> hktest_code_xw</p>
+  <script>
+    var hktest_code_xx = `hktest_string_js // x`; // hktest_comment js
+  </script>
   <p>hktest_code_xy</p>
-  <p>hktest_code_xz <style> a:hover { content: "hktest_string_css /* x"; color: red; } .hktest_code_za { top: 1px } </style> hktest_code_zb</p>
+  <p>hktest_code_xz <style> .hktest_code_za { color: red } /* hktest_comment css */ </style> hktest_code_zb</p>
   <style>
-    a:hover { content: "hktest_string_css /* x"; color: red; } .hktest_code_zc { top: 1px }
+    .hktest_code_zc { color: red } /* hktest_comment css */
   </style>
   <p>hktest_code_zd</p>
-  <p>hktest_code_ze <style> .hktest_code_zf { color: red } </style> hktest_code_zg</p>
+  <p>hktest_code_ze <style> a:hover { content: "hktest_string_css /* x"; color: red; } .hktest_code_zf { top: 1px } </style> hktest_code_zg</p>
   <style>
-    .hktest_code_zh { color: red }
+    a:hover { content: "hktest_string_css /* x"; color: red; } .hktest_code_zh { top: 1px }
   </style>
   <p>hktest_code_zi</p>
+  <p>hktest_code_zj <style> .hktest_code_zk { color: red } </style> hktest_code_zl</p>
+  <style>
+    .hktest_code_zm { color: red }
+  </style>
+  <p>hktest_code_zn</p>
 </body>
 </html>

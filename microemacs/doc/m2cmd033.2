@@ -118,6 +118,14 @@ fails.
 Indent top level code, i.e. code  outside  braces;  this is only valid when C mode is defined.  Code can only exist in
 functions for most  pre-compiled  languages  such as C, so a naked \fCif\fR  statement is misplaced and indented to 0,
 whereas other languages such as Javascript can have code anywhere in the file, set this flag for these languages.
+.IP \fC0x20\fR
+Indent as JavaScript or TypeScript, this is only valid when C mode is defined and \fC0x10\fR is not required. The same
+indent settings are used but the lines within brackets are indented from the start of the line with the open bracket,
+a line is only a continuation if it starts or the last line ends with an operator, as the '\fC;\fR' is optional, and
+template strings and regular expressions are supported. The lines of a template string are not changed.
+.IP \fC0x40\fR
+Indent JSX tags, this is only valid with \fC0x20\fR. It should not be set for TypeScript, where \fC<x>\fR can be a type
+cast, except for \fC.tsx\fR files.
 .LP
 .I look-back
 specifies the maximum number of lines, prior to the current line,  considered  when  calculating  the indentation of a
@@ -937,8 +945,7 @@ macro sets its
 to a valid indent level and
 .Hl aborts !abort 4
 rather that return, the line will be indented to the value of \fB.indent\fR instead. 
-If \fB.indent\fR is set to a negative number the indent of the line is not changed. The macro is not called by the
-built in C indentation mode.
+If \fB.indent\fR is set to a negative number the indent of the line is not changed.
 .SH EXAMPLE
 Examples  of  indentation  method  creations  can  be  found  in  macro  files
 \fChkemf.emf\fR,  \fChktcl.emf\fR and  \fChkvrml.emf\fR. The following example

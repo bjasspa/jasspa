@@ -2894,6 +2894,374 @@ find_bracket_fence:
 }
 
 
+#define JSS_MAX  256
+
+/* word types */
+#define JSW_NONE  0
+#define JSW_NAME  1
+#define JSW_OPER  2             /* keyword which is followed by a value, e.g. return */
+#define JSW_COND  3             /* if, for, while - followed by (...) and a statement */
+#define JSW_SWTCH 4
+#define JSW_ELSE  5             /* else, do - followed by a statement */
+
+typedef struct {
+    meLine *lp;                 /* line whose indent this bracket's contents are relative to */
+    meLine *alp;                /* line the bracket is on */
+    meLine *wlp;                /* line of the last if, for, while, else or do */
+    meLine *plp;                /* lp of the last (...) closed */
+    meLine *pclp;               /* and the line it was closed on */
+    meUShort aoff;              /* offset of any text following the bracket, else 0 */
+    meUByte type;               /* bracket type: ({[ $=${ `=template <=JSX tag >=JSX content */
+    meUByte last;               /* last char, 'w'=word, 'v'=other value, 'H'=if (...) etc */
+    meUByte word;               /* last word type */
+    meUByte swtch;              /* brackets are the body of a switch */
+    meUByte decl;               /* in a let, const or var statement */
+    meUByte label;              /* in a case or default */
+} meJsState;
+
+static meUByte
+getJsWordType(meUByte *ss, int len, int first, meJsState *js)
+{
+    static char *words[]={"return","typeof","yield","await","delete","void","new","throw","in","of","instanceof","extends",
+                          "if","for","while","switch","else","do","case","default","let","const","var",NULL};
+    int ii;
+
+    if(js->last == '.')
+        return JSW_NAME;
+    for(ii=0 ; words[ii] != NULL ; ii++)
+        if(((int) strlen(words[ii]) == len) && !memcmp(words[ii],ss,len))
+            break;
+    if(ii < 12)
+        /* 'for await (' is still a for */
+        return ((ii == 3) && (js->word == JSW_COND)) ? JSW_COND:JSW_OPER;
+    if(ii < 15)
+        /* '} while(..)' is the end of a do */
+        return ((ii == 14) && (js->last == '}') && !first) ? JSW_NAME:JSW_COND;
+    if(ii == 15)
+        return JSW_SWTCH;
+    if(ii < 18)
+        return JSW_ELSE;
+    if(ii < 20)
+    {
+        js->label = js->swtch;
+        return JSW_OPER;
+    }
+    if(ii < 23)
+        js->decl = 1;
+    return JSW_NAME;
+}
+
+static int
+getJsLineIndent(meWindow *cwp, meLine *lp)
+{
+    cwp->dotLine = lp;
+    cwp->dotOffset = 0;
+    gotoFrstNonWhite();
+    return getwcol(cwp);
+}
+
+/* Get the indent of the current line for JavaScript & TypeScript. This works forward from the start of the buffer as
+ * the start of template strings, regular expressions & JSX can not be found reliably going backwards. Returns -ve if
+ * the line should be left alone, if in a comment sets inComment and returns the column of its start. */
+static int
+getJsOffset(meHilight *indentDef, int *inComment)
+{
+    meWindow *cwp=frameCur->windowCur;
+    meBuffer *bp=cwp->buffer;
+    meJsState stk[JSS_MAX], *js=stk;
+    meLine *lp, *clp=NULL, *tlp=cwp->dotLine;
+    meUByte *ss, *ws, cc, nc;
+    meUShort coff=0;
+    int ii, val, jsx, stt;
+
+    *inComment = 0;
+    stt = meIndentGetStatementIndent(indentDef,bp);
+    jsx = (meIndentGetFlags(indentDef) & HICJSXTAG);
+    memset(js,0,sizeof(meJsState));
+
+    for(lp=meLineGetNext(bp->baseLine) ; lp != tlp ; lp=meLineGetNext(lp))
+    {
+        ss = lp->text;
+        if((ss[0] == '#') && (ss[1] == '!'))
+            continue;
+        while((cc=*ss) != '\0')
+        {
+            if(clp != NULL)
+            {
+                if((ss = meStrstr(ss,"*/")) == NULL)
+                    break;
+                ss += 2;
+                clp = NULL;
+                continue;
+            }
+            nc = ss[1];
+            if(js->type == '`')
+            {
+                if((cc == '\\') && (nc != '\0'))
+                    ss++;
+                else if(cc == '`')
+                    (--js)->last = 'v';
+                else if((cc == '$') && (nc == '{'))
+                {
+                    ss++;
+                    cc = '$';
+                    goto open_bracket;
+                }
+                ss++;
+                continue;
+            }
+            if(js->type == '>')
+            {
+                if((cc == '<') && (nc == '/'))
+                {
+                    while((*ss != '\0') && (*ss != '>'))
+                        ss++;
+                    (--js)->last = 'v';
+                    if(*ss == '\0')
+                        break;
+                }
+                else if((cc == '{') || (cc == '<'))
+                    goto open_bracket;
+                ss++;
+                continue;
+            }
+            if((cc == ' ') || (cc == '\t'))
+            {
+                ss++;
+                continue;
+            }
+            if((cc == '/') && (nc == '/'))
+                break;
+            if((cc == '/') && (nc == '*'))
+            {
+                clp = lp;
+                coff = (meUShort) (ss - lp->text);
+                ss += 2;
+                continue;
+            }
+            if((cc == '"') || (cc == '\''))
+            {
+                while(((nc=*++ss) != '\0') && (nc != cc))
+                    if((nc == '\\') && (ss[1] != '\0'))
+                        ss++;
+                if(nc != '\0')
+                    ss++;
+                js->last = 'v';
+                js->word = JSW_NONE;
+                continue;
+            }
+            if(js->type == '<')
+            {
+                if((cc == '/') && (nc == '>'))
+                {
+                    ss++;
+                    (--js)->last = 'v';
+                }
+                else if(cc == '>')
+                    js->type = '>';
+                else if(cc == '{')
+                    goto open_bracket;
+                ss++;
+                continue;
+            }
+            if(isWord(cc) || (cc == '$') || (cc == '#') || (cc >= 0x80))
+            {
+                ws = ss;
+                while((ws > lp->text) && isSpace(ws[-1]))
+                    ws--;
+                ii = (ws == lp->text);
+                ws = ss;
+                do
+                    cc = *++ss;
+                while(isWord(cc) || (cc == '$') || (cc >= 0x80));
+                js->word = getJsWordType(ws,(int) (ss-ws),ii,js);
+                js->last = 'w';
+                if((js->word == JSW_COND) || (js->word == JSW_ELSE))
+                    js->wlp = lp;
+                continue;
+            }
+            /* could a value start here? */
+            val = (js->last == 'w') ? ((js->word == JSW_OPER) || (js->word == JSW_ELSE)):
+                ((js->last != 'v') && (js->last != ')') && (js->last != ']') && (js->last != '}'));
+            if((cc == '/') && val)
+            {
+                ii = 0;
+                while(((nc=*++ss) != '\0') && ((nc != '/') || ii))
+                {
+                    if((nc == '\\') && (ss[1] != '\0'))
+                        ss++;
+                    else if(nc == '[')
+                        ii = 1;
+                    else if(nc == ']')
+                        ii = 0;
+                }
+                if(nc != '\0')
+                    ss++;
+                js->last = 'v';
+                js->word = JSW_NONE;
+                continue;
+            }
+            if((cc == '<') && val && jsx && (isAlpha(nc) || (nc == '>')))
+            {
+                /* check it's not a generic, i.e. <T,>(x) or <T extends X>(x) */
+                ws = ss+1;
+                while(isWord(*ws) || (*ws == '.') || (*ws == '-') || (*ws == ':'))
+                    ws++;
+                if((*ws == '\0') || (*ws == '>') || (*ws == '/') || (isSpace(*ws) && meStrncmp(ws+1,"extends ",8)))
+                    goto open_bracket;
+            }
+            if((cc == '(') || (cc == '[') || (cc == '{') || (cc == '`'))
+            {
+open_bracket:
+                if((js - stk) >= JSS_MAX-1)
+                    return -1;
+                js[1].swtch = ((cc == '{') && (js->last == ')') && (js->word == JSW_SWTCH));
+                /* for 'if(a &&\n b) {' use the line with the '(' */
+                js[1].lp = ((cc == '{') && (js->pclp == lp)) ? js->plp:lp;
+                js++;
+                js->alp = lp;
+                js->wlp = js->plp = js->pclp = NULL;
+                js->type = cc;
+                js->last = js->word = js->decl = js->label = 0;
+                ws = ++ss;
+                while((*ws == ' ') || (*ws == '\t'))
+                    ws++;
+                js->aoff = ((*ws == '\0') || ((*ws == '/') && ((ws[1] == '/') || (ws[1] == '*')))) ? 0:(meUShort) (ws - lp->text);
+                continue;
+            }
+            ss++;
+            if((cc == ')') || (cc == ']') || (cc == '}'))
+            {
+                if((js == stk) || (js->type != ((cc == ')') ? '(':((cc == ']') ? '[':'{'))))
+                {
+                    if((cc == '}') && (js->type == '$'))
+                        js--;
+                    /* else a mismatched bracket, ignore it */
+                    continue;
+                }
+                js--;
+                if(cc == ')')
+                {
+                    js->plp = js[1].lp;
+                    js->pclp = lp;
+                    if((js->last == 'w') && (js->word == JSW_COND))
+                    {
+                        js->last = 'H';
+                        continue;
+                    }
+                    if(js->word != JSW_SWTCH)
+                        js->word = JSW_NONE;
+                }
+                else
+                    js->word = JSW_NONE;
+                js->last = cc;
+                continue;
+            }
+            js->word = JSW_NONE;
+            if((cc == ';') || ((cc == ':') && js->label))
+            {
+                js->last = ';';
+                js->decl = js->label = 0;
+            }
+            else if(((cc == '+') || (cc == '-')) && (nc == cc))
+            {
+                ss++;
+                js->last = 'v';
+            }
+            else if((cc == '>') && ((ss - lp->text) > 1) && (ss[-2] != '=') && !isSpace(ss[-2]))
+                /* end of a type, e.g. Array<string> */
+                js->last = 'v';
+            else if((cc == '!') && !val && (nc != '='))
+                /* TypeScript a! */
+                js->last = 'v';
+            else
+                js->last = cc;
+        }
+    }
+    if(clp != NULL)
+    {
+        *inComment = 1;
+        cwp->dotLine = clp;
+        cwp->dotOffset = coff;
+        return getwcol(cwp);
+    }
+    if(js->type == '`')
+        return -1;
+
+    ss = tlp->text;
+    while((*ss == ' ') || (*ss == '\t'))
+        ss++;
+    cc = ss[0];
+    nc = (cc == '\0') ? '\0':ss[1];
+    if(js->type == '\0')
+        ii = 0;
+    else
+    {
+        ii = getJsLineIndent(cwp,js->lp);
+        if((js->type == '<') ? ((cc == '>') || ((cc == '/') && (nc == '>'))):
+           (js->type == '>') ? ((cc == '<') && (nc == '/')):
+           (cc == ((js->type == '(') ? ')':((js->type == '[') ? ']':'}'))))
+            return ii;
+        if(((js->type == '(') || (js->type == '[')) && js->aoff)
+        {
+            val = ii + meIndentGetContinueMax(indentDef,bp);
+            cwp->dotLine = js->alp;
+            cwp->dotOffset = js->aoff;
+            ii = getwcol(cwp);
+            if((meIndentGetContinueMax(indentDef,bp) > 0) && (ii > val))
+                ii = val;
+            /* already aligned so no need to indent a continued line */
+            return ii;
+        }
+        ii += stt;
+        if((js->type == '<') || (js->type == '>'))
+            return ii;
+        if(js->swtch)
+        {
+            ii += meIndentGetSwitchIndent(indentDef,bp);
+            if((!meStrncmp(ss,"case",4) && !isWord(ss[4])) || (!meStrncmp(ss,"default",7) && !isWord(ss[7])))
+            {
+                ii += meIndentGetCaseIndent(indentDef,bp);
+                return (ii < 0) ? 0:ii;
+            }
+        }
+    }
+    if((js->last == 'H') || ((js->last == 'w') && (js->word == JSW_ELSE)))
+    {
+        ii = getJsLineIndent(cwp,js->wlp);
+        return ii + ((cc == '{') ? meIndentGetBraceIndent(indentDef,bp):stt);
+    }
+    switch(js->last)
+    {
+    case '\0':
+    case ';':
+        return ii;
+    case ',':
+        val = js->decl;
+        break;
+    case 'w':
+    case 'v':
+    case ')':
+    case ']':
+    case '}':
+        /* As the ';' is optional this is only a continuation if this line starts with an operator */
+        if((cc == '+') || (cc == '-') || (cc == '&') || (cc == '|'))
+            val = ((cc == '&') || (cc == '|') || (nc != cc));
+        else if(cc == '.')
+            val = (nc != '.');
+        else if((cc == '*') || (cc == '/') || (cc == '<') || (cc == '>'))
+            val = ((nc == ' ') || (nc == '=') || (nc == cc && cc != '/'));
+        else
+            val = ((cc == '?') || (cc == ':') || (cc == '=') || (cc == '%') || (cc == '^'));
+        break;
+    default:
+        val = 1;
+    }
+    if(val)
+        ii += meIndentGetContinueIndent(indentDef,bp);
+    return ii;
+}
+
 /* do C indent, returns -ve if failed (god knows how) the indent on success. */
 int
 doCindent(meHilight *indentDef, int *inComment)
@@ -2972,7 +3340,7 @@ doCindent(meHilight *indentDef, int *inComment)
             }
         }
     }
-    else if(cc == '#')
+    else if((cc == '#') && !(meIndentGetFlags(indentDef) & HICJSCRIPT))
     {
         *inComment = 0;
         ind = 0;
@@ -3050,6 +3418,13 @@ use_contcomm:
                 (meLineGetChar(cwp->dotLine,cwp->dotOffset+1) == ii))
             {
                 /* Matched our position with the current position, use this as the indent. */
+                if(meIndentGetFlags(indentDef) & HICJSCRIPT)
+                {
+                    cwp->dotLine = oldlp;
+                    cwp->dotLineNo = lineno;
+                    cwp->dotOffset = curPos;
+                    return meTRUE;
+                }
                 if((ii = getCoffset(indentDef,onBrace,inComment)) < 0)
                     ii = 0;
                 addInd = curInd - ii;
@@ -3085,7 +3460,15 @@ use_contcomm:
          */
         addInd += meIndentGetContinueIndent(indentDef,cwp->buffer);
     }
-    if(ind)
+    if(meIndentGetFlags(indentDef) & HICJSCRIPT)
+    {
+        ind = getJsOffset(indentDef,inComment);
+        if(*inComment)
+            ind += comInd;
+        else if(ind < 0)
+            ind = curInd;
+    }
+    else if(ind)
     {
         ii = getCoffset(indentDef,onBrace,inComment);
         ind = (ii < 0) ? 0:ii;

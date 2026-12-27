@@ -11,7 +11,7 @@
 ; Notes:       See gentagsc.emf for usage & info
 ;
 set-variable %tag-id "js"
-set-variable %tag-filemask ":*.js:"
+set-variable %tag-filemask ":*.js:*.mjs:*.cjs:*.jsx:"
 !iif &not &exi gentags  execute-file "gentagsc"
 
 define-macro jstags-add-file
@@ -21,9 +21,9 @@ define-macro jstags-add-file
   ml-write &spr "[Parsing file %s]" #l9
   beginning-of-buffer
   !repeat
-    !force search-buffer "me" "^[ \t]*function[ \t]+\\([[a-zA-Z0-9_]+\\)[ \t]*("
+    !force search-buffer "me" "^[ \t]*\\(\\(export\\|default\\|async\\)[ \t]+\\)*\\(function[ \t]*\\*[ \t]*\\|function[ \t]+\\|class[ \t]+\\)\\([a-zA-Z0-9_$]+\\)"
     !iif &not $status !break
-    gentags-add-tag @s1
+    gentags-add-tag @s4
   !done
 !emacro
 
