@@ -63,6 +63,7 @@ set-variable #l2 &ind &spr ".hilight.%stag" #l0
     indent #l1 x "<script\\s+language=\"?vbscript[^>]*>" t .indent.vbscript
     indent .indent.vbscript w "</script>" -t 0
     indent .indent.vbscript w "'[^<]*</script>" -t 0
+    indent .indent.vbscript w "\\srem\\s[^<]*</script>" -t 0
   !endif
   indent #l2 t "</script>" 0
   ; a vb comment, the ' would be taken as the start of a string

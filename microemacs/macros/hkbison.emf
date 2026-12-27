@@ -81,9 +81,12 @@ set-variable .fhook-bison.item-list-r3 "Func \CCb\\6\CCA"
   ; C style hilighting
   ; comments, strings and quotes
   hilight .hilight.bison 0x3a "#" "\\"       .scheme.prepro
-  hilight .hilight.bison   20 "/\\*" "*/" ""   .scheme.comment
+  hilight .hilight.bison   20 "/\\*" "*/" "" .scheme.comment
   ; the following is strictly C++ commenting - but people don't seem to know the difference
-  hilight .hilight.bison   18 "//"           .scheme.comment
+  hilight .hilight.bison    2 "//"           .scheme.comment
+  ; after a # line, a bracket so a /* within it is ignored & with a space so not the // of a url
+  ; the second / is in [] as a token with the same text would replace the one above
+  hilight .hilight.bison 0x1014 "\\s\\{/[/]" "\n" "" .scheme.comment
   hilight .hilight.bison    4 "\"" "\"" "\\" .scheme.string
   hilight .hilight.bison    0 "'.'"          .scheme.quote
   hilight .hilight.bison    0 "'\\\\.'"      .scheme.quote
@@ -93,13 +96,14 @@ set-variable .fhook-bison.item-list-r3 "Func \CCb\\6\CCA"
   hilight .hilight.bison    0 "\\\\[\"'ntrb(){}$/*|\\\\!]" .scheme.quote
   ; Comment TODO's, i.e. /* TODO I need to do this */
   hilight .hilight.bison   20 "/\\*\\s*[tT][oO][dD][oO]" "*/" "" .scheme.error
-  hilight .hilight.bison   18 "//\\s*[tT][oO][dD][oO]"           .scheme.error
+  hilight .hilight.bison    2 "//\\s*[tT][oO][dD][oO]"           .scheme.error
+  hilight .hilight.bison 0x1014 "\\s\\{/[/]\\s*[tT][oO][dD][oO]" "\n" "" .scheme.error
   ; Function names and goto labels
   !if &band .hilight.flags 0x04
-    hilight .hilight.bison    0 "^\\w+\\}\\s(" .scheme.function
-    hilight .hilight.bison    0 "^\\w+\\}(" .scheme.function
+    hilight .hilight.bison  0 "^\\w+\\}\\s(" .scheme.function
+    hilight .hilight.bison  0 "^\\w+\\}("    .scheme.function
   !endif
-  hilight .hilight.bison    0 "^\\w+\\}:" .scheme.link
+  hilight .hilight.bison    0 "^\\w+\\}:"    .scheme.link
   ; keywords
   hilight .hilight.bison    1 "break"        .scheme.keyword
   hilight .hilight.bison    1 "case"         .scheme.keyword

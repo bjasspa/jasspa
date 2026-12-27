@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #define hktest_item_define 1
+#define hktest_item_define2 "http://hktest_code_z" // hktest_comment /* define
 
 typedef struct hktest_item_struct {
     int hktest_code_member;
@@ -11,7 +12,8 @@ typedef struct hktest_item_struct {
 int hktest_code_a; /* hktest_comment one */ int hktest_code_b;
 /* hktest_comment two
  * hktest_comment_cont three */
-int hktest_code_c;
+int hktest_code_c;// hktest_comment nospace
+int hktest_code_y;
 // hktest_comment four
 int hktest_code_d; // hktest_comment five
 const char *hktest_code_e = "/* hktest_string_a"; int hktest_code_f;

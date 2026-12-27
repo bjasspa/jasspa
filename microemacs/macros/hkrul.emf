@@ -37,7 +37,10 @@ set-variable .fhook-rul.collapse-mnext "-1"
 !if &and &sin "h" .fhook-rul.setup &band .hilight.flags 0x02
   0 hilight .hilight.rul 3 20            $global-scheme
   hilight .hilight.rul 0x1a "#" "\\"     .scheme.prepro
-  hilight .hilight.rul 2  "//"           .scheme.comment
+  hilight .hilight.rul 2 "//"           .scheme.comment
+  ; after a # line, a bracket so a /* within it is ignored & with a space so not the // of a url
+  ; the second / is in [] as a token with the same text would replace the one above
+  hilight .hilight.rul 0x1014 "\\s\\{/[/]" "\n" "" .scheme.comment
   hilight .hilight.rul 20 "/\\*" "*/" "" .scheme.comment
   hilight .hilight.rul 4 "\"" "\"" "\\"  .scheme.string
   hilight .hilight.rul 0x804 "'" "'" "\\" .scheme.string

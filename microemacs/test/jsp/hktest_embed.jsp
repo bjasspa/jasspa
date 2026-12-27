@@ -25,9 +25,10 @@
         hktest_code_xx = "hktest_string_vb ' x" ' hktest_comment vb
     </script>
     <p>hktest_code_xy</p>
+    <p>hktest_code_xz <script language="vbscript"> Rem hktest_comment rem </script> hktest_code_zb</p>
     <script language="vbscript">
         Rem hktest_comment rem
     </script>
-    <p>hktest_code_za</p>
+    <p>hktest_code_zd</p>
 </body>
 </html>

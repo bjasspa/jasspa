@@ -94,6 +94,7 @@ set-variable .fhook-xml.exact -1
     indent .hilight.xml  x "<script\\s+language=\"?vbscript[^>]*>" t .indent.vbscript
     indent .indent.vbscript w "</script>" -t 0
     indent .indent.vbscript w "'[^<]*</script>" -t 0
+    indent .indent.vbscript w "\\srem\\s[^<]*</script>" -t 0
   !endif
   indent .hilight.xmlT t "</script>" 0
   indent .hilight.xml  o "</script>" -t

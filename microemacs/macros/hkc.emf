@@ -123,7 +123,10 @@ set-variable .fhook-c.item-list-r7 "Strc \CCd\\1\CCA"
   hilight .hilight.c 0x3a "#" "\\"       .scheme.prepro
   hilight .hilight.c   20 "/\\*" "*/" "" .scheme.comment
   ; the following is strictly C++ commenting - but people don't seem to know the difference
-  hilight .hilight.c    2 "//"           .scheme.comment
+  hilight .hilight.c 2 "//"           .scheme.comment
+  ; after a # line, a bracket so a /* within it is ignored & with a space so not the // of a url
+  ; the second / is in [] as a token with the same text would replace the one above
+  hilight .hilight.c 0x1014 "\\s\\{/[/]" "\n" "" .scheme.comment
   hilight .hilight.c    4 "\"" "\"" "\\" .scheme.string
   hilight .hilight.c    0 "'.'"          .scheme.quote
   hilight .hilight.c    0 "'\\\\.'"      .scheme.quote
@@ -132,7 +135,8 @@ set-variable .fhook-c.item-list-r7 "Strc \CCd\\1\CCA"
   hilight .hilight.c    0 "'\\\\''"      .scheme.quote
   ; Comment TODO's, i.e. /* TODO I need to do this */
   hilight .hilight.c   20 "/\\*\\s*[tT][oO][dD][oO]" "*/" "" .scheme.error
-  hilight .hilight.c   18 "//\\s*[tT][oO][dD][oO]"           .scheme.error
+  hilight .hilight.c    2 "//\\s*[tT][oO][dD][oO]"           .scheme.error
+  hilight .hilight.c 0x1014 "\\s\\{/[/]\\s*[tT][oO][dD][oO]" "\n" "" .scheme.error
   ; Function names and goto labels
   !if &band .hilight.flags 0x04
     hilight .hilight.c    0 "^\\w+\\}\\s(" .scheme.function

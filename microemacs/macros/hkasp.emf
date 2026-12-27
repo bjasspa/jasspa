@@ -75,6 +75,7 @@ execute-file "htmlcore" "asp"
     indent .hilight.asp x ".<%" t .indent.vbscript
     indent .indent.vbscript w "%>" -t 0
     indent .indent.vbscript w "'[^%]*%>" -t 0
+    indent .indent.vbscript w "\\srem\\s[^%]*%>" -t 0
   !endif
 !endif
 

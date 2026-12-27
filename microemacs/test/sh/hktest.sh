@@ -35,7 +35,12 @@ hktest_func_two()
 }
 
 cat <<EOF
-hktest_code_l
+it's hktest_string_h " # `
 EOF
+hktest_code_n=1
+cat <<-'END'
+don't hktest_string_i
+END
+hktest_code_l=$((1 << 2)) # hktest_comment shift
 hktest_code_m=1
 hktest_func_one "$hktest_code_a"

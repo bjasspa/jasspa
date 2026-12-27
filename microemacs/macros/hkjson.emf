@@ -39,8 +39,8 @@ set-variable .fhook-json.command-desc  "|JSON \Hparse|JSON \Hformat|JSON \Hcompa
   !endif
   0 hilight .hilight.json 0                $global-scheme
   hilight .hilight.json 4 "\"" "\"" "\\"   .scheme.string
-  hilight .hilight.json 1 "\"\\w+\"\\}:"   .scheme.keyword
-  hilight .hilight.json 1 "\"\\w+\" +\\}:" .scheme.keyword
+  hilight .hilight.json 0 "\"[^\\\\\"\n]+\"\\}:"   .scheme.keyword
+  hilight .hilight.json 0 "\"[^\\\\\"\n]+\" +\\}:" .scheme.keyword
   hilight .hilight.json 1 "false"          .scheme.constant
   hilight .hilight.json 1 "null"           .scheme.constant
   hilight .hilight.json 1 "true"           .scheme.constant

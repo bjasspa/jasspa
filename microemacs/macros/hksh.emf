@@ -51,6 +51,7 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
     set-variable .hilight.sh  &pinc .hilight.next 1
     set-variable .hilight.shS &pinc .hilight.next 1
     set-variable .hilight.shV &pinc .hilight.next 1
+    set-variable .hilight.shH &pinc .hilight.next 1
   !endif
 
   ; Make file highlighting
@@ -82,6 +83,11 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   hilight .hilight.sh 0     "||"              .scheme.operator
   hilight .hilight.sh 0     ">>"              .scheme.operator
   hilight .hilight.sh 0     "<<"              .scheme.operator
+  hilight .hilight.sh 0     "<<<"             .scheme.operator
+  ; here-documents, the end cannot be matched to the start so only the usual names
+  hilight .hilight.sh 0x80 "<<-?\\s?['\"\\\\]?EOF['\"]?" .hilight.shH .scheme.operator
+  hilight .hilight.sh 0x80 "<<-?\\s?['\"\\\\]?EOT['\"]?" .hilight.shH .scheme.operator
+  hilight .hilight.sh 0x80 "<<-?\\s?['\"\\\\]?END['\"]?" .hilight.shH .scheme.operator
   hilight .hilight.sh 0     "!="              .scheme.operator
   hilight .hilight.sh 0     "=="              .scheme.operator
   ; O/S commands
@@ -163,6 +169,15 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   hilight .hilight.sh 1     "unhash"          .scheme.keyword
   hilight .hilight.sh 1     "until"           .scheme.keyword
   hilight .hilight.sh 1     "while"           .scheme.keyword
+  ; here-document hilighting
+  0 hilight .hilight.shH 0                    .scheme.string
+  hilight .hilight.shH 0    "\\\\."           .scheme.string
+  hilight .hilight.shH 4    "\\$" "\\}\\W" "" .scheme.variable
+  hilight .hilight.shH 4    "\\${" "}" ""     .scheme.variable
+  hilight .hilight.shH 4    "\\$(" ")" ""     .scheme.variable
+  hilight .hilight.shH 0x180 "\\s*EOF$" .hilight.sh .scheme.operator
+  hilight .hilight.shH 0x180 "\\s*EOT$" .hilight.sh .scheme.operator
+  hilight .hilight.shH 0x180 "\\s*END$" .hilight.sh .scheme.operator
   ; String hilighting
   0 hilight .hilight.shS 0                    .scheme.string
   hilight .hilight.shS 4    "\\$" "\\}\\W" "" .scheme.variable

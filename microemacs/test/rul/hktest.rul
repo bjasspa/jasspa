@@ -2,6 +2,8 @@
  * hktest_comment_cont hktest_indent */
 #include "hktest_code_a.h"
 #define hktest_code_b 1 /* hktest_comment one */
+#define hktest_code_y 1 // hktest_comment /* define
+STRING hktest_code_x;// hktest_comment nospace
 STRING hktest_code_c; /* hktest_comment two */ STRING hktest_code_d;
 prototype hktest_code_e(NUMBER);
 

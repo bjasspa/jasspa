@@ -30,6 +30,18 @@ final class hktest_item_class {
     private func hktest_func_private(_ a: Int) -> Int {
         return a
     }
+
+    private func hktest_func_private2(_ a: Int) -> Int
+    {
+        if (a == 1) {
+            return 0
+        }
+        if (a == 2)
+        {
+            return 0
+        }
+        return a
+    }
 }
 
 extension String {

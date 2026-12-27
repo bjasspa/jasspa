@@ -35,13 +35,14 @@
     hktest_code_zh = "hktest_string_vb ' x" ' hktest_comment vb
   </script>
   <p>hktest_code_zi</p>
+  <p>hktest_code_zj <script language="vbscript"> Rem hktest_comment rem </script> hktest_code_zl</p>
   <script language="vbscript">
     Rem hktest_comment rem
   </script>
-  <p>hktest_code_zk</p>
+  <p>hktest_code_zn</p>
   <?php
     /// hktest_comment param @param
-    $hktest_code_zl = 1; # hktest_comment param
+    $hktest_code_zo = 1; # hktest_comment param
   ?>
 </body>
 </html>

@@ -38,6 +38,10 @@ set-variable .fhook-m4.item-list-r2 "Macr \CCb\\3\CCA"
   ;hilight .hilight.m4    4  "``" "''" "\\"     .scheme.string ; This is not good
   ;hilight .hilight.m4    4  "`" "'" "\\"       .scheme.string ; This is not good
   hilight .hilight.m4    2 "#"                  .scheme.comment
+  ; a # in quotes is not a comment, only done for simple quotes on one line
+  hilight .hilight.m4    0 "`#[^`'\n]*'"        $global-scheme
+  hilight .hilight.m4    0 "`[^`'#$\n]*#[^`'\n]*'" $global-scheme
+  hilight .hilight.m4    0 "`[^`'#$\n]*\\$[0-9*@][^`'#$\n]*#[^`'\n]*'" $global-scheme
   ; keywords
   hilight .hilight.m4    1 "builtin"            .scheme.keyword
   hilight .hilight.m4    1 "changecom"          .scheme.keyword

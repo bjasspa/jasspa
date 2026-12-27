@@ -4,10 +4,17 @@
 #include <vector>
 
 #define hktest_item_define 1
+#define hktest_item_define2 1 // hktest_comment /* define
 
 namespace hktest_code_ns {
 int hktest_code_z = 0;
 }
+
+namespace a hktest_code_macro(x) {
+}
+
+name_t hktest_func_name(int a);
+namespace_t hktest_func_names(int a);
 
 class hktest_item_class
 {

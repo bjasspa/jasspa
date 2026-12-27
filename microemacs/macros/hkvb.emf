@@ -51,7 +51,7 @@ set-variable .fhook-vb.collapse-mnext "-1"
   hilight .hilight.vb 4 "\"" "\"" ""   .scheme.string
   hilight .hilight.vb 2 "^#"           .scheme.prepro
   hilight .hilight.vb 18 "'"           .scheme.comment
-  hilight .hilight.vb 0x33 "rem"       .scheme.comment
+  hilight .hilight.vb 0x13 "rem"       .scheme.comment
   hilight .hilight.vb 0 "^\\w+:"       .scheme.link
   ; Operators
   hilight .hilight.vb 0 "<>"           .scheme.operator
@@ -149,6 +149,7 @@ set-variable .fhook-vb.collapse-mnext "-1"
   ; Define the indentation tokens
   0 indent .hilight.vb 1 20
   indent .hilight.vb i "'"
+  indent .hilight.vb I "rem"
   indent .hilight.vb i "^#"
   indent .hilight.vb e "\"" "\"" ""
   indent .hilight.vb N "Declare" -t
