@@ -4361,42 +4361,9 @@ ffWriteFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
     {
 #ifdef _WIN32
         meUInt fa = meFileGetAttributes(fname);
-#endif
-        if((flags & (meRWFLAG_BACKUP|meRWFLAG_DELETE)) == meRWFLAG_DELETE)
-        {
-            /* if backing up as well the file is already effectively deleted */
-#ifdef _WIN32
-            if(fa & (FILE_ATTRIBUTE_READONLY|FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM))
-                meFileSetAttributes(fname,FILE_ATTRIBUTE_NORMAL);
-            if(fa & FILE_ATTRIBUTE_DIRECTORY)
+        if(fa == INVALID_FILE_ATTRIBUTES)
 #else
-            if(!meTestDir(fname))
-#endif
-            {
-                io->type |= meIOTYPE_DIR;
-#ifdef _WIN32
-                ii = (RemoveDirectory((const char *)fname) == 0);
-#else
-                ii = rmdir((char *) fname);
-#ifdef _UNIX
-                if(ii && (errno == ENOTDIR))
-                    /* this happens when its a symbolic link */
-                    ii = meUnlink(fname);
-#endif
-#endif
-            }
-            else
-                ii = meUnlink(fname);
-            if(ii)
-            {
-                mlwrite(MWCLEXEC|MWABORT,(meUByte *)"[Failed to delete file \"%s\"]",fname);
-                return -5;
-            }
-        }
-#ifdef _WIN32
-        else if(fa == INVALID_FILE_ATTRIBUTES)
-#else
-        else if(meTestExist(fname))
+        if(meTestExist(fname))
 #endif
             io->flags |= meIOFLAG_NEWFILE;
         else if(flags & meRWFLAG_BACKUP)
@@ -4509,6 +4476,37 @@ ffWriteFileOpen(meIo *io, meUByte *fname, meUInt flags, meBuffer *bp)
             }
             else
                 mlwrite(MWABORT|MWPAUSE,(meUByte *)"[Unable to backup file %s]",fname);
+        }
+        else if(flags & meRWFLAG_DELETE)
+        {
+            /* if not backing up as well then file is to be deleted */
+#ifdef _WIN32
+            if(fa & (FILE_ATTRIBUTE_READONLY|FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM))
+                meFileSetAttributes(fname,FILE_ATTRIBUTE_NORMAL);
+            if(fa & FILE_ATTRIBUTE_DIRECTORY)
+#else
+            if(!meTestDir(fname))
+#endif
+            {
+                io->type |= meIOTYPE_DIR;
+#ifdef _WIN32
+                ii = (RemoveDirectory((const char *)fname) == 0);
+#else
+                ii = rmdir((char *) fname);
+#ifdef _UNIX
+                if(ii && (errno == ENOTDIR))
+                    /* this happens when its a symbolic link */
+                    ii = meUnlink(fname);
+#endif
+#endif
+            }
+            else
+                ii = meUnlink(fname);
+            if(ii)
+            {
+                mlwrite(MWCLEXEC|MWABORT,(meUByte *)"[Failed to delete file \"%s\"]",fname);
+                return -5;
+            }
         }
         if(!(flags & meRWFLAG_WRITE))
         {
