@@ -1453,7 +1453,7 @@ define-macro delete-file-delayed
         !return
       !endif
       !if &not &band .state 0x80
-        set-variable #l4 @mc5 "Cannot trivially move: M to copy & delete, C to copy (?/m/c) ? " "cCmM" "M - Copy and delete, C - copy only, C-g - Abort ? "
+        set-variable #l4 @mc5 "Cannot trivially move: M to copy & delete, C to copy only (?/m/c) ? " "cCmM" "M - Copy and delete, C - copy only, C-g - Abort ? "
         !if &iseq #l4 "c"
           set-variable .mode &bxor .mode 0xc0
           set-variable #p9 "Copy"
