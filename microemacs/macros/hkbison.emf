@@ -69,8 +69,8 @@ set-variable .fhook-bison.item-list-s1 "^\\([a-zA-Z_.][\\w.]*\\)[ \t]*:"
 set-variable .fhook-bison.item-list-r1 "Rule \CCb\\1\CCA"
 set-variable .fhook-bison.item-list-s2 "^\\([a-z_.][a-z0-9_.]*\\)[ \t]*$"
 set-variable .fhook-bison.item-list-r2 "Rule \CCb\\1\CCA"
-set-variable .fhook-bison.item-list-s3 "^\\(static[ \t]+\\|extern[ \t]+\\)?\\(const[ \t]+\\)?\\(union[ \t]+\\)?\\(struct[ \t]+\\)?\\(\\w+[\\* \\t]+\\)?\\(\\w+\\)[ \t]*("
-set-variable .fhook-bison.item-list-r3 "Func \CCb\\6\CCA"
+set-variable .fhook-bison.item-list-s3 "^\\(\\(static\\|extern\\|inline\\|__inline\\|__inline__\\|__forceinline\\|_Noreturn\\|const\\|volatile\\|union\\|struct\\|enum\\|unsigned\\|signed\\|long\\|short\\)[ \t]+\\)*\\(\\w+[* \t]+\\)?\\(\\w+\\)[ \t]*("
+set-variable .fhook-bison.item-list-r3 "Func \CCb\\4\CCA"
 
 !if &and &sin "h" .fhook-bison.setup &band .hilight.flags 0x02
   ; Hi-light LEX/YACC Mode

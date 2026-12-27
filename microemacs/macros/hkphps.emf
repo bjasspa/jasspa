@@ -19,8 +19,8 @@ define-macro fhook-phps
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-phps.setup &reg "/history/fhook/phps" "bdfghinopxl"
-set-variable .fhook-phps.setup-mask "abdefghikmnoptuxl#"
+set-variable .fhook-phps.setup &reg "/history/fhook/phps" "dfghinopxl"
+set-variable .fhook-phps.setup-mask "adefghikmnoptuxl#"
 set-variable .fhook-phps.comment "|//||/|// | //|r|"
 set-variable .fhook-phps.tags "phptags"
 set-variable .fhook-phps.indent-width 2

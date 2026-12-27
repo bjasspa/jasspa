@@ -19,6 +19,9 @@ cbl \- Cobol (85) files
 .B hkcobol.emf
 \- Cobol (85) hook definition
 .br
+.B cobol.eaf
+\- Cobol abbreviation file
+.br
 .B default.etf
 \- Cobol (85) template file
 .ad
@@ -35,6 +38,12 @@ the template provides minimal hilighting the language syntax.
 .IP "\fBNavigation via Item List\fR"
 The program, sections and paragraphs of the file may be listed using
 .Ht item-list 3 .
+.IP "\fBAbbreviations\fR"
+An abbreviation file is provided for Cobol, used by writing a short abbreviation like
+"\fBev\fR" (EVALUATE) or "\fBpg\fR" (a new program, typed in the first column) and then pressing the key-binding for the
+.Ht expand-abbrev-handle 3
+command. They are listed by
+.Ht abbrev-list 3 .
 .SH NOTES
 Comment lines have a \fB*\fR in column 7, comments starting with \fB*>\fR may be
 anywhere.
@@ -46,6 +55,8 @@ The Cobol hilight file is in it's infancy and a number of it's tokens may be
 misplaced.
 .SH "SEE ALSO"
 .na
+.Ht abbrev-list 3 ,
+.Ht expand-abbrev-handle 3 ,
 .Ht item-list 3 .
 .sp 1
 .Hl "Supported File Types" FileTypes -

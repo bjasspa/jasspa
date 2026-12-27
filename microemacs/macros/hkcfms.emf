@@ -17,8 +17,8 @@ define-macro fhook-cfms
   buffer-init-hooks
 !emacro
 15 major-mode "cfms" "" "" "CFM Script" 
-set-variable .fhook-cfms.setup &reg "/history/fhook/cfms" "bdfghinopxl"
-set-variable .fhook-cfms.setup-mask "abdefghikmnoptuxl#"
+set-variable .fhook-cfms.setup &reg "/history/fhook/cfms" "dfghinopxl"
+set-variable .fhook-cfms.setup-mask "adefghikmnoptuxl#"
 set-variable .fhook-cfms.indent-width 2
 
 ; Setup collapse

@@ -132,10 +132,10 @@ ETFS=	adoc.etf	awk.etf		bibtex.etf	c3.etf		\
 #EAFS:sh=ls *.eaf
 EAFS=	ada.eaf		adoc.eaf	asp.eaf		autoit.eaf	\
 	awk.eaf		\
-	c.eaf		c3.eaf		cfml.eaf	cpp.eaf		\
-	cs.eaf		d.eaf		\
-	dart.eaf	dot.eaf		emf.eaf		\
-	erlang.eaf	euphor.eaf	\
+	c.eaf		c3.eaf		cfml.eaf	cobol.eaf	\
+	cpp.eaf		cs.eaf		\
+	d.eaf		dart.eaf	dot.eaf		\
+	emf.eaf		erlang.eaf	euphor.eaf	\
 	f.eaf		fusion.eaf	go.eaf		groovy.eaf	\
 	haxe.eaf	hask.eaf	hkasp.eaf	hkc.eaf		\
 	hkcpp.eaf	\
@@ -143,11 +143,11 @@ EAFS=	ada.eaf		adoc.eaf	asp.eaf		autoit.eaf	\
 	hknroff.eaf	hkphp.eaf	html.eaf	\
 	java.eaf	js.eaf		jsp.eaf		jst.eaf		\
 	julia.eaf	kotlin.eaf	latex.eaf	lua.eaf		\
-	md.eaf		nim.eaf		octave.eaf	\
+	md.eaf		mod2.eaf	nim.eaf		octave.eaf	\
 	pascal.eaf	perl.eaf	php.eaf		plsql.eaf	\
 	ps1.eaf		puml.eaf	python.eaf	\
-	r.eaf		rd.eaf		rust.eaf	scala.eaf	\
-	sh.eaf		sgml.eaf	swift.eaf	\
+	r.eaf		rd.eaf		ruby.eaf	rust.eaf	\
+	scala.eaf	sgml.eaf	sh.eaf		swift.eaf	\
 	tcl.eaf		tcldoc.eaf	ts.eaf		txt.eaf		\
 	typst.eaf	\
 	vala.eaf	vlang.eaf	vhdl.eaf	zig.eaf

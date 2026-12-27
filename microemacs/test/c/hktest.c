@@ -45,3 +45,23 @@ int main(int argc, char *argv[])
     hktest_func_two();
     return hktest_func_one(argc);
 }
+
+static inline unsigned int hktest_func_inline(int a)
+{
+    int hktest_body_inline = 1'000;
+    if(a > 0xff'ff)
+        a = 2;
+    a = max(1'000'000,
+            '(', u8'"', '\'');
+    return a;
+}
+
+int hktest_func_digit(int a)
+{
+    int hktest_body_digit = 1'000;
+    if(a > 0xff'ff)
+        a = 2;
+    a = max(1'000'000,
+            '(', u8'"', '\'');
+    return a;
+}

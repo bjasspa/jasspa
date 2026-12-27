@@ -15,8 +15,8 @@ define-macro fhook-slang
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-slang.setup &reg "/history/fhook/slang" "bdfghnopx"
-set-variable .fhook-slang.setup-mask "abdefghikmnoptux"
+set-variable .fhook-slang.setup &reg "/history/fhook/slang" "dfghnopx"
+set-variable .fhook-slang.setup-mask "adefghikmnoptux"
 set-variable .fhook-slang.tags "ctags"
 set-variable .fhook-slang.comment "|%||%|% | %|r|"
 set-variable .fhook-slang.command-flag  "|th|th|t|t|t|t|t|t|"

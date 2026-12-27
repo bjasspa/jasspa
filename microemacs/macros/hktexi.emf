@@ -16,8 +16,8 @@ define-macro fhook-texi
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-texi.setup &reg "/history/fhook/texi" "bghiopx"
-set-variable .fhook-texi.setup-mask "abeghikmoptux"
+set-variable .fhook-texi.setup &reg "/history/fhook/texi" "ghiopx"
+set-variable .fhook-texi.setup-mask "aeghikmoptux"
 set-variable .fhook-texi.comment "|@c |||@c |||"
 set-variable .fhook-texi.item-list-s1 "^@\\(chapter\\|unnumbered\\|appendix\\|top\\)[ \t]+\\([^\n]+\\)"
 set-variable .fhook-texi.item-list-r1 "H1 \CCb\\2\CCA"

@@ -17,8 +17,8 @@ define-macro fhook-spec
   buffer-init-hooks
 !emacro
 
-set-variable .fhook-spec.setup &reg "/history/fhook/spec" "bghinopx"
-set-variable .fhook-spec.setup-mask "aebghikmnoptux"
+set-variable .fhook-spec.setup &reg "/history/fhook/spec" "ghinopx"
+set-variable .fhook-spec.setup-mask "aeghikmnoptux"
 set-variable .fhook-spec.comment "|#||#|# | #||"
 ; Hilighting
 !if &and &sin "h" .fhook-spec.setup &band .hilight.flags 0x02

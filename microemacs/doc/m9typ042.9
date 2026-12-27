@@ -20,6 +20,9 @@ Ruby \- Ruby programming language
 .B hkruby.emf
 \- Ruby programming language file hook definition
 .br
+.B ruby.eaf
+\- Ruby abbreviation file
+.br
 .B default.etf
 \- Ruby programming language template file
 .ad
@@ -61,6 +64,12 @@ Item listing is available and the key  constructs of the file may be listed in
 the \fIitem-list\fR.
 .IP "\fBIndentation\fR"
 Automatic indentation is provided with a default indent of 2, including a buffer re-style.
+.IP "\fBAbbreviations\fR"
+An abbreviation file is provided for Ruby, used by writing a short abbreviation like
+"\fBde\fR" (def) or "\fBea\fR" (each) and then pressing the key-binding for the
+.Ht expand-abbrev-handle 3
+command. They are listed by
+.Ht abbrev-list 3 .
 .IP "\fBShort Cuts\fR"
 The short cut keys used within the buffer are:
 .IP

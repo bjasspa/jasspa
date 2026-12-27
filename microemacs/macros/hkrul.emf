@@ -16,8 +16,8 @@ define-macro fhook-rul
   buffer-init-hooks
 !emacro
 
-set-variable .fhook-rul.setup &reg "/history/fhook/rul" "bdfghnopx"
-set-variable .fhook-rul.setup-mask "abdefghikmnoptux"
+set-variable .fhook-rul.setup &reg "/history/fhook/rul" "dfghnopx"
+set-variable .fhook-rul.setup-mask "adefghikmnoptux"
 set-variable .fhook-rul.comment "|/*| */|*| * | * |fr|"
 set-variable .fhook-rul.comment-1 "|//||/|// | //||"
 set-variable .fhook-rul.exact -1

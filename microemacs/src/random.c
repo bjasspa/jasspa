@@ -2087,6 +2087,20 @@ hash_skip:
     }
 }
 
+/* returns true if the ' at the given offset is a digit separator, e.g. 1'000 or 0xff'ff, rather
+ * than the start or end of a character. Note L'a' and u8'a' are characters */
+static int
+isDigitSeparator(meLine *lp, meUShort off)
+{
+    meUByte cc;
+
+    if((off == 0) || !isXDigit(meLineGetChar(lp,off+1)))
+        return meFALSE;
+    while((off > 0) && ((cc = meLineGetChar(lp,off-1)),(isAlphaNum(cc) || (cc == '\''))))
+        off--;
+    return isDigit(meLineGetChar(lp,off));
+}
+
 static int
 findQuoteFence(meUByte qtype, meUByte flags, meUByte forwFlag)
 {
@@ -2352,7 +2366,9 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth)
             /* If we're looking for a bracket then check for a bracket,
              * i.e. a ",',(,),[,],{,}
              */
-            if((cc == '"') || (cc == '\''))
+            if((cc == '\'') && isDigitSeparator(cwp->dotLine,cwp->dotOffset))
+                ;
+            else if((cc == '"') || (cc == '\''))
             {
                 meLine *qlp;
                 meUShort qoff;
@@ -2761,6 +2777,8 @@ find_bracket_fence:
                 normCont &= ~1;
             break;
         case '\'':
+            if(isDigitSeparator(cwp->dotLine,cwp->dotOffset))
+                break;
         case '"' :
             /* only return if findQuoteFence returns meFALSE, returns
              * -1 if we could be in a comment */

@@ -94,3 +94,13 @@ int main(int argc, char *argv[])
     hktest_item_class a(argc);
     return a.method(hktest_func_template(1)) + (int) hktest_func_vector("a").size();
 }
+
+int hktest_func_digit(int a)
+{
+    int hktest_body_digit = 1'000;
+    if(a > 0xff'ff)
+        a = 2;
+    a = max(1'000'000,
+            '(', u8'"', '\'');
+    return a;
+}
