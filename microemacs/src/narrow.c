@@ -43,6 +43,55 @@
 
 #if MEOPT_NARROW
 
+static meAnchor *
+meNarrowGetAnchor(meBuffer *bp, meNarrow *nrrw, meLine *lp)
+{
+    meAnchor *aa=bp->anchorList;
+    while((aa != NULL) && ((aa->name != nrrw->name) || (aa->line != lp)))
+        aa = aa->next;
+    return aa;
+}
+
+/* set the scheme of the line to that of the newest narrow on it, if any */
+static void
+meNarrowSetLineScheme(meBuffer *bp, meLine *lp)
+{
+    meNarrow *nn=bp->narrow;
+
+    while((nn != NULL) && (!nn->scheme || (meNarrowGetAnchor(bp,nn,lp) == NULL)))
+        nn = nn->next;
+    lp->flag = (lp->flag & ~meLINE_SCHEME_MASK) | meLINE_CHANGED;
+    if(nn != NULL)
+        lp->flag |= nn->scheme << meLINE_SCHEME_SHIFT;
+}
+
+/* The lines of any narrow newer than nrrw on the same line go before those of nrrw, so when nrrw is removed first they must
+ * be moved to the start of its lines, and back again if that is undone */
+static void
+meNarrowMoveNewer(meBuffer *bp, meNarrow *nrrw, meLine *flp, meLine *tlp)
+{
+    meNarrow *nn;
+    meAnchor *aa;
+    int schm=0;
+
+    for(nn=bp->narrow ; (nn != NULL) && (nn != nrrw) ; nn=nn->next)
+    {
+        if(!nn->expanded && ((aa=meNarrowGetAnchor(bp,nn,flp)) != NULL))
+        {
+            int frwd=aa->frwd;
+            meAnchorSet(bp,nn->name,tlp,0,(meUShort) ((tlp == bp->baseLine) &&
+                                                      ((nn->name & meNARROW_TYPE_MASK) == meNARROW_TYPE_TO_BOTTOM)),1);
+            aa->frwd = frwd;
+            schm |= nn->scheme;
+        }
+    }
+    if(schm)
+    {
+        meNarrowSetLineScheme(bp,flp);
+        meNarrowSetLineScheme(bp,tlp);
+    }
+}
+
 meNarrow *
 meBufferCreateNarrow(meBuffer *bp, meLine *slp, meLine *elp, meInt sln, meInt eln, 
                      meInt name, meScheme scheme, meUByte *markupLine, meInt markupCmd, meInt undoCall)
@@ -66,7 +115,9 @@ meBufferCreateNarrow(meBuffer *bp, meLine *slp, meLine *elp, meInt sln, meInt el
     if((nrrw = meMalloc(sizeof(meNarrow))) == NULL)
         return NULL;
     
-    while((cn != NULL) && (cn->name > name))
+    /* must be kept newest first as they must be expanded in the reverse order they were created, otherwise when one ends
+     * at the start of another the lines are put back in the wrong order. This also means the first has the highest number */
+    while((cn != NULL) && (meNarrowNameGetOrder(cn->name) > meNarrowNameGetOrder(name)))
     {
         pn = cn;
         cn = cn->next;
@@ -130,6 +181,9 @@ meBufferCreateNarrow(meBuffer *bp, meLine *slp, meLine *elp, meInt sln, meInt el
     nrrw->elp = meLineGetPrev(elp);
     nrrw->sln = sln;
     nrrw->expanded = meFALSE;
+    if(undoCall)
+        meNarrowMoveNewer(bp,nrrw,slp,elp);
+    lineEditCount++;
     slp->prev->next = elp;
     elp->prev = slp->prev;
     bp->lineCount -= nln;
@@ -182,6 +236,7 @@ meBufferExpandNarrow(meBuffer *bp, register meNarrow *nrrw, meUByte *firstLine, 
 {
     meWindow *wp;
     meLine *lp1, *lp2;
+    meNarrow *nn;
     meInt noLines, markup;
     
     meAssert(nrrw->expanded == meFALSE);
@@ -204,12 +259,17 @@ meBufferExpandNarrow(meBuffer *bp, register meNarrow *nrrw, meUByte *firstLine, 
     else
         nrrw->markupLine = NULL;
     
+    lineEditCount++;
     nrrw->slp->prev = lp1;
     lp1->next = nrrw->slp;
     nrrw->elp->next = lp2;
     lp2->prev = nrrw->elp;
     bp->lineCount += noLines;
-    nrrw->expanded = meTRUE;
+    /* keep the order they are expanded in as they can only be collapsed in the reverse order */
+    for(nn=bp->narrow ; nn!=NULL ; nn=nn->next)
+        if(nn->expanded > nrrw->expanded)
+            nrrw->expanded = nn->expanded;
+    nrrw->expanded++;
     
     meFrameLoopBegin();
     for (wp=loopFrame->windowList; wp!=NULL; wp=wp->next)
@@ -312,6 +372,8 @@ meBufferRemoveNarrow(meBuffer *bp, register meNarrow *nrrw, meUByte *firstLine, 
                           nrrw->name,scheme,nrrw->markupCmd,nrrw->markupLine);
     }
 #endif
+    if(nrrw->markupLine == NULL)
+        meNarrowMoveNewer(bp,nrrw,bp->dotLine,nrrw->slp);
     if(nrrw->next != NULL)
         nrrw->next->prev = nrrw->prev;
     if(nrrw->prev != NULL)
@@ -332,38 +394,8 @@ meBufferRemoveNarrow(meBuffer *bp, register meNarrow *nrrw, meUByte *firstLine, 
     }
     else if(nrrw->scheme && 
             (((lp = bp->dotLine)->flag & meLINE_SCHEME_MASK) == (nrrw->scheme << meLINE_SCHEME_SHIFT)))
-    {
         /* the narrow had a scheme, remove it */
-        lp->flag &= ~meLINE_SCHEME_MASK;
-        lp->flag |= meLINE_CHANGED;
-        if(lp->flag & meLINE_ANCHOR_NARROW)
-        {
-            /* there is another narrow on this line, find it */
-            meAnchor *aa=bp->anchorList;
-            while(aa != NULL)
-            {
-                if((meAnchorGetLine(aa) == lp) && (meAnchorGetType(aa) == meANCHOR_NARROW))
-                {
-                    /* found the narrow anchor, now find the narrow */
-                    nn = bp->narrow;
-                    while(nn != NULL)
-                    {
-                        if(nn->name != aa->name)
-                        {
-                            /* got the narrow, has this got a scheme? */
-                            if(nn->scheme)
-                                /* use this narrows scheme */
-                                lp->flag |= nn->scheme << meLINE_SCHEME_SHIFT;
-                            break;
-                        }
-                        nn = nn->next;
-                    }
-                    break;
-                }
-                aa = meAnchorGetNext(aa);
-            }
-        }
-    }
+        meNarrowSetLineScheme(bp,lp);
     if(!undoCall && (((nrrw->name & meNARROW_TYPE_MASK) == meNARROW_TYPE_TO_TOP) ||
                      ((nrrw->name & meNARROW_TYPE_MASK) == meNARROW_TYPE_TO_BOTTOM)))
     {
@@ -381,7 +413,7 @@ meBufferRemoveNarrow(meBuffer *bp, register meNarrow *nrrw, meUByte *firstLine, 
     meFree(nrrw);
 }
 
-static meNarrow *
+meNarrow *
 meLineGetNarrow(meBuffer *bp, meLine *lp)
 {
     meNarrow *nrrw;
@@ -405,6 +437,16 @@ meLineGetNarrow(meBuffer *bp, meLine *lp)
     return NULL;
 }
 
+/* the narrow whose markup line this is, there may also be newer narrows on the line */
+static meNarrow *
+meLineGetMarkupNarrow(meBuffer *bp, meLine *lp)
+{
+    meNarrow *nrrw=bp->narrow;
+    while((nrrw != NULL) && (nrrw->expanded || !nrrw->markupCmd || (meNarrowGetAnchor(bp,nrrw,lp) == NULL)))
+        nrrw = nrrw->next;
+    return nrrw;
+}
+
 void
 meBufferExpandNarrowAll(meBuffer *bp)
 {
@@ -421,131 +463,123 @@ meBufferExpandNarrowAll(meBuffer *bp)
 void
 meBufferCollapseNarrowAll(meBuffer *bp)
 {
-    meNarrow *nrrw;
+    meNarrow *nrrw, *nn;
     meWindow *wp;
     meInt noLines;
     
-    /* redoing the narrows must be done in the right order,
-     * i.e. last in the list first! So go to the last and
-     * then use the prev pointers to move back.
-     */
-    if((nrrw = bp->narrow) == NULL)
-        return;
-    
-    while(nrrw->next != NULL)
-        nrrw = nrrw->next;
-    
-    do
+    /* redoing the narrows must be done in the right order, i.e. last expanded first */
+    for(;;)
     {
-        if(nrrw->expanded)
+        nrrw = NULL;
+        for(nn=bp->narrow ; nn!=NULL ; nn=nn->next)
+            if(nn->expanded && ((nrrw == NULL) || (nn->expanded > nrrw->expanded)))
+                nrrw = nn;
+        if(nrrw == NULL)
+            break;
+        noLines = nrrw->noLines;
+        if(nrrw->markupLine != NULL)
         {
-            noLines = nrrw->noLines;
-            if(nrrw->markupLine != NULL)
-            {
-                meAssert(meLineGetPrev(nrrw->markupLine) == nrrw->slp->prev);
-                meAssert(meLineGetNext(nrrw->markupLine) == nrrw->elp->next);
-                meLineGetNext(meLineGetPrev(nrrw->markupLine)) = nrrw->markupLine;
-                meLineGetPrev(meLineGetNext(nrrw->markupLine)) = nrrw->markupLine;
-                noLines--;
-            }
-            else
-            {
-                nrrw->slp->prev->next = nrrw->elp->next;
-                nrrw->elp->next->prev = nrrw->slp->prev;
-            }
-            bp->lineCount -= noLines;
-            nrrw->expanded = meFALSE;
-            meAnchorGet(bp,nrrw->name);
-            meFrameLoopBegin();
-            for (wp=loopFrame->windowList; wp!=NULL; wp=wp->next)
-            {
-                if (wp->buffer == bp)
-                {
-                    if(wp->dotLineNo >= bp->dotLineNo)
-                        wp->dotLineNo -= noLines;
-                    if(wp->markLineNo >= bp->dotLineNo)
-                        wp->markLineNo -= noLines;
-                    wp->updateFlags |= WFMAIN|WFMOVEL;
-                }
-            }
-            meFrameLoopEnd();
+            meAssert(meLineGetPrev(nrrw->markupLine) == nrrw->slp->prev);
+            meAssert(meLineGetNext(nrrw->markupLine) == nrrw->elp->next);
+            meLineGetNext(meLineGetPrev(nrrw->markupLine)) = nrrw->markupLine;
+            meLineGetPrev(meLineGetNext(nrrw->markupLine)) = nrrw->markupLine;
+            noLines--;
         }
-        nrrw = nrrw->prev;
-    } while(nrrw != NULL);
+        else
+        {
+            nrrw->slp->prev->next = nrrw->elp->next;
+            nrrw->elp->next->prev = nrrw->slp->prev;
+        }
+        bp->lineCount -= noLines;
+        nrrw->expanded = meFALSE;
+        meAnchorGet(bp,nrrw->name);
+        meFrameLoopBegin();
+        for (wp=loopFrame->windowList; wp!=NULL; wp=wp->next)
+        {
+            if (wp->buffer == bp)
+            {
+                if(wp->dotLineNo >= bp->dotLineNo)
+                    wp->dotLineNo -= noLines;
+                if(wp->markLineNo >= bp->dotLineNo)
+                    wp->markLineNo -= noLines;
+                wp->updateFlags |= WFMAIN|WFMOVEL;
+            }
+        }
+        meFrameLoopEnd();
+    }
 }
 
+/* Expand a narrow within a region, returns its first line. Removing one can remove others, such as the other half of a top &
+ * bottom pair and any it is within, and their markup lines are freed. Anchors on those are moved to the first narrowed line
+ * so use them to keep the start & end of the region. */
+static meLine *
+meRegionExpandNarrow(meBuffer *bp, meNarrow *nrrw, meLine **startLine, meLine **endLine, meInt remove)
+{
+    meLine *flp=nrrw->slp, **lps[3];
+    meAnchor *aa;
+    int ii;
+    
+    if(!remove)
+    {
+        meBufferExpandNarrow(bp,nrrw,NULL,0);
+        return nrrw->slp;
+    }
+    lps[0] = &flp;
+    lps[1] = startLine;
+    lps[2] = endLine;
+    for(ii=0 ; ii<3 ; ii++)
+        meAnchorSet(bp,meANCHOR_REGION+ii,*lps[ii],0,0,1);
+    meBufferRemoveNarrow(bp,nrrw,NULL,0);
+    for(ii=0 ; ii<3 ; ii++)
+    {
+        for(aa=bp->anchorList ; aa!=NULL ; aa=aa->next)
+            if(aa->name == meANCHOR_REGION+ii)
+                *lps[ii] = aa->line;
+        meAnchorDelete(bp,meANCHOR_REGION+ii);
+    }
+    return flp;
+}
+
+/* The region probably includes one or more narrows, find them and expand them. Returns the change in the region's size */
 meInt
 meBufferRegionExpandNarrow(meBuffer *bp, meLine **startLine, meUShort soffset, meLine *endLine, meUShort eoffset, meInt remove)
 {
-    /* the kill probably includes one or more narrows, find them, expand then and
-     * add them to the size of the kill */
-    meLine *slp, *plp, *clp, *nlp, *elp;
+    meLine *slp, *clp, *flp;
     meNarrow *nrrw;
-    meInt len, adjLen=0;
+    meInt adjLen=0;
     
-    clp = *startLine;
-    if(clp == endLine)
+    slp = *startLine;
+    if(slp == endLine)
         return 0;
-    slp = meLineGetPrev(clp);
-    
-    /* if at the start of the line and this is a narrow markup line then this narrow should be included */
-    if((soffset == 0) && (clp != bp->baseLine) &&
-       ((meLineGetFlag(clp) & (meLINE_ANCHOR_NARROW|meLINE_MARKUP|meLINE_PROTECT)) == (meLINE_ANCHOR_NARROW|meLINE_MARKUP|meLINE_PROTECT)) &&
-       ((nrrw = meLineGetNarrow(bp,clp)) != NULL) && nrrw->markupCmd)
-    {
-        plp = slp;
-        elp = meLineGetNext(clp);
-        adjLen -= meLineGetLength(clp) + 1;
-        if(remove)
-            meBufferRemoveNarrow(bp,nrrw,NULL,0);
-        else
-            meBufferExpandNarrow(bp,nrrw,NULL,0);
-        meAssert(meLineGetPrev(elp) != clp) ; /* check it was a markup */
-        nlp = meLineGetNext(plp);
-    }
-    else
-    {
-        plp = clp;
-        nlp = meLineGetNext(clp);
-        elp = NULL;
-    }
     if(eoffset)
         endLine = meLineGetNext(endLine);
-    while((clp = nlp) != endLine)
+    for(clp=slp ; clp!=endLine ; clp=meLineGetNext(clp))
+        adjLen -= meLineGetLength(clp) + 1;
+    
+    /* if at the start of the line and this is a narrow markup line then this narrow should be included, the lines of any
+     * other narrow on it are before the region */
+    if((soffset == 0) && 
+       ((meLineGetFlag(slp) & (meLINE_ANCHOR_NARROW|meLINE_MARKUP|meLINE_PROTECT)) == (meLINE_ANCHOR_NARROW|meLINE_MARKUP|meLINE_PROTECT)) &&
+       ((nrrw = meLineGetMarkupNarrow(bp,slp)) != NULL))
+        clp = slp = meRegionExpandNarrow(bp,nrrw,&slp,&endLine,remove);
+    else
+        clp = meLineGetNext(slp);
+    while(clp != endLine)
     {
-        if(elp == clp)
-            /* reached the end of the narrowed out section */
-            elp = NULL;
-        nlp = meLineGetNext(clp);
-        len = meLineGetLength(clp);
         if((meLineGetFlag(clp) & meLINE_ANCHOR_NARROW) &&
            ((nrrw = meLineGetNarrow(bp,clp)) != NULL))
         {
-            if(remove)
-                meBufferRemoveNarrow(bp,nrrw,NULL,0);
-            else
-                meBufferExpandNarrow(bp,nrrw,NULL,0);
-            if(meLineGetPrev(nlp) == clp)
-                /* the current line was not  a narrow markup line */
-                nlp = clp;
-            else if(elp == NULL)
-                /* the current line was a narrow markup line that was
-                 * counted as part of the original kill, subtract the
-                 * length of this from the kill */
-                adjLen -= len + 1;
-            if(elp == NULL)
-                elp = nlp;
-            nlp = meLineGetNext(plp);
+            flp = meRegionExpandNarrow(bp,nrrw,&slp,&endLine,remove);
+            if(clp == slp)
+                slp = flp;
+            clp = flp;
         }
         else
-        {
-            if(elp != NULL)
-                /* currently trundling down a narrowed out section add to adjLen */
-                adjLen += len + 1;
-            plp = clp;
-        }
+            clp = meLineGetNext(clp);
     }
-    *startLine = meLineGetNext(slp);
+    for(clp=slp ; clp!=endLine ; clp=meLineGetNext(clp))
+        adjLen += meLineGetLength(clp) + 1;
+    *startLine = slp;
     return adjLen;
 }
 

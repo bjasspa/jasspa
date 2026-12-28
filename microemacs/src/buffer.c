@@ -1135,6 +1135,7 @@ bclear(register meBuffer *bp)
     register meLine    *lp;
     register int      s;
     
+    lineEditCount++;
 #if MEOPT_IPIPES
     if(meModeTest(bp->mode,MDPIPE))
     {

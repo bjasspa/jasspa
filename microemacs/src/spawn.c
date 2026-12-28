@@ -1893,6 +1893,7 @@ ipipeRead(meIPipe *ipipe)
     }
 #endif
 #endif
+    lineEditCount++;
     meAnchorGet(bp,'I');
     if(meModeTest(bp->mode,MDLOCK))
     {

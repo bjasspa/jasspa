@@ -1577,7 +1577,8 @@ setVar(meUByte *vname, meUByte *vvalue, meRegister *regs)
         case EVRECENTKEYS:
             if(vvalue[0] != '\0')
                 return meFALSE;
-            TTkeyBuf[TTnextKeyIdx] = 0;
+            /* TTnextKeyIdx can be KEYBUFSIZ */
+            TTkeyBuf[(TTnextKeyIdx == KEYBUFSIZ) ? 0:TTnextKeyIdx] = 0;
             break;
 #endif
         case EVRESULT:                      /* Result string - assignable */
@@ -1737,12 +1738,12 @@ handle_namesvar:
             meKey cc;
             for(ii=100,jj=TTnextKeyIdx,kk=0 ; --ii>0 ; )
             {
+                if(jj == KEYBUFSIZ)
+                    jj = 0;
                 if(((cc=TTkeyBuf[jj++]) == 0) ||
                    ((kk+=meGetStringFromChar(cc,evalResult+kk)) > meBUF_SIZE_MAX-20))
                     break;
                 evalResult[kk++] = ' ';
-                if(jj == KEYBUFSIZ)
-                    jj = 0;
             }
             evalResult[kk] = '\0';
             return evalResult;

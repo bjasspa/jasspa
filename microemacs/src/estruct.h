@@ -656,6 +656,7 @@ typedef struct meAnchor {
 #define meANCHOR_NARROW        0x02000000
 #define meANCHOR_POSITION_DOT  0x03000000
 #define meANCHOR_POSITION_MARK 0x04000000
+#define meANCHOR_REGION        0x05000000
 #define meANCHOR_EXSTRPOS      0x000000fe
 
 #define meAnchorGetNext(aa)     ((aa)->next)
@@ -733,17 +734,19 @@ typedef struct meNarrow {
     meInt              sln;                     /* Narrows start line number                 */
     meInt              name;                    /* anchor name                               */
     meInt              markupCmd;               /* Command called to create markup line text */
+    meInt              expanded;                /* Set to order when temporarily expanded    */
     meUByte            scheme;                  /* Line scheme used                          */
-    meUByte            expanded;                /* Flag whether it is temporarily expanded   */
 } meNarrow;
 
 /* the following is encoded in the narrow name */
 #define meNARROW_TYPE_OUT       0x00100000
 #define meNARROW_TYPE_TO_BOTTOM 0x00200000
 #define meNARROW_TYPE_TO_TOP    0x00300000
-#define meNARROW_TYPE_ALT       0x00400000          /* ipipe alternate screen, must be the greatest so it sorts first */
+#define meNARROW_TYPE_ALT       0x00400000          /* ipipe alternate screen */
 #define meNARROW_TYPE_MASK      0x00f00000
 #define meNARROW_NUMBER_MASK    0x000fffff
+/* number then type */
+#define meNarrowNameGetOrder(name)     ((((name) & meNARROW_NUMBER_MASK) << 4) | (((name) & meNARROW_TYPE_MASK) >> 20))
 #define meNarrowNameGetMarkupArg(name) (((name) & meNARROW_TYPE_MASK) >> 20)
 
 #endif

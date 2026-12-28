@@ -1646,6 +1646,11 @@ meNewline(int f, int n)
     return meTRUE;
 }
 
+#if MEOPT_FENCE
+static int cbkIsValid(void);
+static void cbkKeepAbove(long lno);
+#endif
+
 /* forward-delete-char. This is real easy, because the basic delete routine
  * does all of the work. Watches for negative arguments, and does the right
  * thing. If any argument is present, it kills rather than deletes, to prevent
@@ -1654,6 +1659,10 @@ int
 forwDelChar(int f, int n)
 {
     int s, keep;
+#if MEOPT_FENCE
+    long lno;
+    int cbk;
+#endif
 
     if(n == 0)
         return meTRUE;
@@ -1663,6 +1672,15 @@ forwDelChar(int f, int n)
         if((s = meWindowBackwardChar(frameCur->windowCur, n)) <= 0)
             return s;
     }
+#if MEOPT_FENCE
+    lno = frameCur->windowCur->dotLineNo;
+    cbk = cbkIsValid();
+#if MEOPT_NARROW
+    /* this could remove a narrow from above the line */
+    if(frameCur->windowCur->buffer->narrow != NULL)
+        cbk = 0;
+#endif
+#endif
     if((s = bufferSetEdit()) <= 0)             /* Check we can change the buffer */
         return s;
 
@@ -1673,7 +1691,12 @@ forwDelChar(int f, int n)
 
     /* Always make ldelete save the deleted stuff in a kill buffer
      * unless only one character and not in letter kill mode. */
-    return ldelete(meWindowCharsToBytes(frameCur->windowCur,n),keep);
+    s = ldelete(meWindowCharsToBytes(frameCur->windowCur,n),keep);
+#if MEOPT_FENCE
+    if(cbk)
+        cbkKeepAbove(lno);
+#endif
+    return s;
 }
 
 /* backward-delete-char. Normally bound to C-h */
@@ -1834,6 +1857,111 @@ typedef struct {
 static mlsLINE mlsLines[mlsKEPT];
 static meUInt mlsCount=0;
 static int mlsKeep=0;
+/* The open brackets found while indenting a line are kept for the next, otherwise restyling a long function scans back over
+ * all of it for every line. Each entry gives where scanning back from a character gets to, this is either:
+ *   CBK_NEXT - the next character getCoffset acts on, i.e. the open bracket it is in, skipping all the matched ones
+ *   CBK_PAIR - the open bracket matching a close bracket
+ * An entry replaces any within the text it skips so there are only a few for each level of nesting. They are kept in order,
+ * the last in the buffer first, and are all above the line being indented so indenting or deleting text there only loses
+ * those from that line on, any other change (see lineEditCount) drops them all */
+#define cbkMAX   128
+#define CBK_NEXT 0
+#define CBK_PAIR 1
+typedef struct {
+    meLine  *lp, *tlp;
+    long     lno, tlno;
+    meUShort off, toff;
+    meUByte  type, flags, cc;
+} cbkENTRY;
+static cbkENTRY cbkList[cbkMAX];
+static int cbkNo=0;
+static int cbkOn=0;             /* set while indenting a line */
+static meBuffer *cbkBuff=NULL;
+static meUInt cbkEdit=0;
+static int cbkIndent=0, cbkFlags=0, cbkTypes=0;
+
+#define cbkBefore(l1,o1,l2,o2) (((l1) < (l2)) || (((l1) == (l2)) && ((o1) < (o2))))
+
+/* lose all entries on or after the given line */
+static void
+cbkTrim(long lno)
+{
+    int ii=0;
+    while((ii < cbkNo) && (cbkList[ii].lno >= lno))
+        ii++;
+    if(ii && ((cbkNo -= ii) > 0))
+        memmove(cbkList,cbkList+ii,cbkNo*sizeof(cbkENTRY));
+}
+
+static int
+cbkIsValid(void)
+{
+    return (cbkNo && (cbkBuff == frameCur->windowCur->buffer) && (cbkEdit == lineEditCount));
+}
+
+/* Call after a change to the text of the current buffer from the given line on if cbkIsValid was true before it */
+static void
+cbkKeepAbove(long lno)
+{
+    cbkTrim(lno);
+    cbkEdit = lineEditCount;
+}
+
+/* If there is an entry for the current position move to where it goes and return the character there */
+static int
+cbkGoto(meWindow *cwp, int type, meUByte flags, meUByte *cc)
+{
+    cbkENTRY *cb=cbkList, *ce=cbkList+cbkNo;
+    
+    while((cb != ce) && cbkBefore(cwp->dotLineNo,cwp->dotOffset,cb->lno,cb->off))
+        cb++;
+    for( ; (cb != ce) && (cb->lp == cwp->dotLine) && (cb->off == cwp->dotOffset) ; cb++)
+    {
+        if((cb->type == type) && (cb->flags == flags))
+        {
+            cwp->dotLine = cb->tlp;
+            cwp->dotLineNo = cb->tlno;
+            cwp->dotOffset = cb->toff;
+            *cc = cb->cc;
+            return meTRUE;
+        }
+    }
+    return meFALSE;
+}
+
+static void
+cbkAdd(int type, meUByte flags, meUByte cc, meLine *lp, long lno, meUShort off, meLine *tlp, long tlno, meUShort toff)
+{
+    cbkENTRY *cb;
+    int ii=0, jj;
+    
+    while((ii < cbkNo) && cbkBefore(lno,off,cbkList[ii].lno,cbkList[ii].off))
+        ii++;
+    /* replace those from here to where it goes, keep the other type if at the same place */
+    for(jj=ii ; (jj < cbkNo) && cbkBefore(tlno,toff,cbkList[jj].lno,cbkList[jj].off) ; jj++)
+        if((cbkList[jj].type != type) && (cbkList[jj].lno == lno) && (cbkList[jj].off == off))
+            cbkList[ii++] = cbkList[jj];
+    if((jj == ii) && (cbkNo == cbkMAX))
+    {
+        /* full, lose the outer most */
+        if(ii == cbkNo)
+            return;
+        cbkNo--;
+    }
+    memmove(cbkList+ii+1,cbkList+jj,(cbkNo-jj)*sizeof(cbkENTRY));
+    cbkNo += ii+1-jj;
+    cb = cbkList+ii;
+    cb->type = type;
+    cb->flags = flags;
+    cb->cc = cc;
+    cb->lp = lp;
+    cb->lno = lno;
+    cb->off = off;
+    cb->tlp = tlp;
+    cb->tlno = tlno;
+    cb->toff = toff;
+}
+
 /* offset of the open quote of the last C# @"..." found by mlsGetOpen */
 static int mlsVerbOff=0;
 
@@ -2196,7 +2324,9 @@ mlsFindFence(meWindow *cwp, meUByte forwFlag)
         off = -1;
     else
     {
-        for(es=ss ; (es != text) && (ss-es <= mlsMAX_DELIM) && (es[-1] > ' ') && (es[-1] != ')') ; es--)
+        if(!(mlsTypes & HICSTRRAW))
+            return meFALSE;
+        for(es=ss ; (es != text) && (ss-es < mlsMAX_DELIM) && (es[-1] > ' ') && (es[-1] != ')') ; es--)
             ;
         if((es == text) || (es[-1] != ')'))
             return meFALSE;
@@ -2273,6 +2403,23 @@ mlsIndentLine(int why, int inText)
     }
     if((why == INDENT_TAB) && inText)
         return INDENT_NONE;
+    return meTRUE;
+}
+
+/* A quick check for the last line with any text before lp not ending with a '\', only returns true if it is certain, i.e.
+ * there is no '\' and as there is no '/' the end can not be in a comment */
+static int
+noLineContinue(meBuffer *bp, meLine *lp)
+{
+    meUByte *ss;
+
+    while((lp=meLineGetPrev(lp)) != bp->baseLine)
+    {
+        for(ss=lp->text ; (*ss == ' ') || (*ss == '\t') ; ss++)
+            ;
+        if(*ss != '\0')
+            return ((meStrchr(ss,'\\') == NULL) && (meStrchr(ss,'/') == NULL));
+    }
     return meTRUE;
 }
 
@@ -2502,7 +2649,7 @@ hash_skip:
                             goto hash_skip;
                         }
                     }
-                    if((*flags == (MTNW_NOTINHASH|MTNW_KNOWN)) && (comCont >= 0))
+                    if((*flags == (MTNW_NOTINHASH|MTNW_KNOWN)) && (comCont >= 0) && !noLineContinue(cwp->buffer,lp))
                     {
 
                         /* If not in a hash and the current line has no
@@ -2714,7 +2861,7 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth)
 {
     meWindow *cwp;
     meUByte inCom, cc;
-    int inAps;
+    int inAps, useCbk;
 
     /* safe-guard ME crash caused by too many fences creating recursion nightmare */
     if(++depth > 255)
@@ -2795,6 +2942,9 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth)
         }
         return 1;
     }
+    useCbk = (cbkOn && !forwFlag && (ch != '*') && (ch != '/'));
+    if(useCbk && cbkGoto(cwp,CBK_PAIR,0,&cc))
+        return (cc == ch) ? 1:0;
     /* scan until we find it, or reach the end of file */
     /* check the previous char, if its a ' then we could be in a quote */
     if((cwp->dotOffset > 0) && (meLineGetChar(cwp->dotLine, cwp->dotOffset-1) == '\''))
@@ -2816,7 +2966,9 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth)
 
     for(;;)
     {
-        if((cc=moveToNonWhite(forwFlag,&inCom,depth)) == 0)
+        if(!useCbk || !cbkGoto(cwp,CBK_NEXT,inCom,&cc))
+            cc = moveToNonWhite(forwFlag,&inCom,depth);
+        if(cc == 0)
             break;
         if(cc == '/')
         {
@@ -3090,18 +3242,33 @@ getCoffset(meHilight *indentDef, int onBrace, int *inComment)
     meWindow *cwp=frameCur->windowCur;
     meLine *oldlp;
     meLine *lp, *blp=NULL;
-    long lno;
+    long lno, oldlno, slno=0, clno;
     int ii, normCont=1, brakCont=0, indent=0, gotsome=0;
-    meUShort off;
+    meUShort off, soff=0, coff;
     meUByte cc, mtnwFlag=0;
+    meLine *slp=NULL, *clp;
 
     *inComment = 0;
     oldlp = cwp->dotLine;
+    oldlno = cwp->dotLineNo;
     cwp->dotOffset = 0;
     /* scan until we find it, or reach the end of file */
     while(!indent)
     {
-        switch((cc=moveToNonWhite(0,&mtnwFlag,0)))
+        /* once the last statement has been looked at only the brackets this is in matter. slp is where the scan back for
+         * the next started, it is not set when looking for the 'if' of an 'else' */
+        if((slp == NULL) || !cbkGoto(cwp,CBK_NEXT,mtnwFlag,&cc))
+            cc = moveToNonWhite(0,&mtnwFlag,0);
+        clp = cwp->dotLine;
+        clno = cwp->dotLineNo;
+        coff = cwp->dotOffset;
+        if((slp != NULL) && ((cc == '\0') || (cc == '{') || (cc == '(') || (cc == '[') ||
+                             ((cc == '#') && (mtnwFlag == MTNW_KNOWN) && (coff == 0))))
+        {
+            cbkAdd(CBK_NEXT,mtnwFlag,cc,slp,slno,soff,clp,clno,coff);
+            slp = NULL;
+        }
+        switch(cc)
         {
         case 0:
             if(!(meIndentGetFlags(indentDef)&HICINDTPLV))
@@ -3132,11 +3299,18 @@ find_bracket_fence:
                 *inComment = 1;
                 return getwcol(cwp);
             }
+            if(cbkOn && !gotsome && (ii == 1))
+                cbkAdd(CBK_PAIR,0,cc,clp,clno,coff,cwp->dotLine,cwp->dotLineNo,cwp->dotOffset);
             if(cc == '{')
             {
                 ii = getwcol(cwp);
                 if((ii == 0) || (ii < meIndentGetBraceIndent(indentDef,cwp->buffer)))
                 {
+                    if(slp != NULL)
+                    {
+                        cbkAdd(CBK_NEXT,mtnwFlag,'}',slp,slno,soff,clp,clno,coff);
+                        cbkAdd(CBK_PAIR,0,'{',clp,clno,coff,cwp->dotLine,cwp->dotLineNo,cwp->dotOffset);
+                    }
                     if(brakCont < 0)
                         return -brakCont;
                     return 0;
@@ -3373,6 +3547,12 @@ find_bracket_fence:
                 normCont &= ~1;
             gotsome = 1;
         }
+        if(cbkOn && (slp == NULL) && (onBrace <= 1))
+        {
+            slp = cwp->dotLine;
+            slno = cwp->dotLineNo;
+            soff = cwp->dotOffset;
+        }
     }
 
     if(brakCont < 0)
@@ -3380,6 +3560,7 @@ find_bracket_fence:
     if(normCont)
     {
         cwp->dotLine =	oldlp;
+        cwp->dotLineNo = oldlno;
         cwp->dotOffset = 0;
         if(moveToNonWhite(0,&mtnwFlag,0) == ')')
         {
@@ -4126,6 +4307,19 @@ doCindent(meHilight *indentDef, int why, int *inComment)
     /* save the original cursor position */
     oldlp = cwp->dotLine;
     lineno = cwp->dotLineNo;
+    if((cbkBuff != cwp->buffer) || (cbkEdit != lineEditCount) || (cbkIndent != cwp->buffer->indent) ||
+       (cbkFlags != meIndentGetFlags(indentDef)) || (cbkTypes != mlsTypes))
+    {
+        cbkNo = 0;
+        cbkBuff = cwp->buffer;
+        cbkEdit = lineEditCount;
+        cbkIndent = cwp->buffer->indent;
+        cbkFlags = meIndentGetFlags(indentDef);
+        cbkTypes = mlsTypes;
+    }
+    else
+        cbkTrim(lineno);
+    cbkOn = 1;
     curPos = cwp->dotOffset;
     inText = (curPos > 0);
     cwp->dotOffset = 0;
@@ -4272,11 +4466,13 @@ use_contcomm:
                 /* Matched our position with the current position, use this as the indent. */
                 if(meIndentGetFlags(indentDef) & HICJSCRIPT)
                 {
+                    cbkOn = 0;
                     cwp->dotLine = oldlp;
                     cwp->dotLineNo = lineno;
                     cwp->dotOffset = curPos;
                     return meTRUE;
                 }
+                cwp->dotLineNo = lineno-1;
                 if((ii = getCoffset(indentDef,onBrace,inComment)) < 0)
                     ii = 0;
                 addInd = curInd - ii;
@@ -4286,6 +4482,7 @@ use_contcomm:
             }
         }
         cwp->dotLine = oldlp;
+        cwp->dotLineNo = lineno;
         cwp->dotOffset = curOff;
     }
     else if(cc == '{')
@@ -4320,6 +4517,7 @@ use_contcomm:
         else if(ind < 0)
         {
             /* in a template string */
+            cbkOn = 0;
             cwp->dotLine = oldlp;
             cwp->dotLineNo = lineno;
             cwp->dotOffset = curPos;
@@ -4338,6 +4536,7 @@ use_contcomm:
 
     mlsNone = 0;
     mlsKeep = 0;
+    cbkOn = 0;
     cwp->dotLine = oldlp;
     cwp->dotLineNo = lineno;
     cwp->dotOffset = curPos;
@@ -4352,7 +4551,11 @@ use_contcomm:
             return meTRUE;
     }
 #endif
-    return meLineSetIndent(curOff,ind,1);
+    ii = cbkIsValid();
+    ind = meLineSetIndent(curOff,ind,1);
+    if(ii)
+        cbkKeepAbove(lineno);
+    return ind;
 }
 
 #endif /* MEOPT_HILIGHT */

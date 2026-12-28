@@ -749,6 +749,7 @@ extern  void	meLineResetAnchors(meInt flags, meBuffer *bp, meLine *lp,
 extern  void	meLineSwap(meBuffer *bp, meLine *lp, meLine *nlp);
 extern	int	bufferSetEdit(void);
 extern	void	lineSetChanged(int flag);
+extern	meUInt	lineEditCount;
 extern  meUByte *lineMakeSpace(int n);
 extern	int	lineInsertChar(int n, int c);
 extern	int	lineInsertString(int n, meUByte *cp);
@@ -777,6 +778,9 @@ extern	int	bufferInsertString(int f, int n);
 extern	int	bufferInsertNewline(int f, int n);
 extern	int	mldelete(meInt n, meUByte *kstring);
 extern	int	ldelete(meInt n, int kflag);
+#if MEOPT_NARROW
+extern	void	ldeleteNarrow(meInt n, int kflag, meUByte *kstring, int keepName);
+#endif
 extern	int	killInit(int contKill);
 extern	meUByte *killAddNode(meInt count);
 extern	void    killInsertNode(meKillNode *nbl);
@@ -857,6 +861,7 @@ meBufferCreateNarrow(meBuffer *bp, meLine *slp, meLine *elp, meInt sln, meInt el
                      meInt name, meScheme scheme, meUByte *markupLine, meInt markupCmd, meInt undoCall);
 extern void
 meBufferRemoveNarrow(meBuffer *bp, register meNarrow *nrrw, meUByte *firstLine, meInt undoCall);
+extern meNarrow *meLineGetNarrow(meBuffer *bp, meLine *lp);
 extern void  meBufferExpandNarrowAll(meBuffer *bp);
 extern void  meBufferCollapseNarrowAll(meBuffer *bp);
 extern meInt meBufferRegionExpandNarrow(meBuffer *bp, meLine **startLine, meUShort soffset,
