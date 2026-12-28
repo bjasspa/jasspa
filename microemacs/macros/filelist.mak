@@ -30,8 +30,8 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	docutl.emf	dos.emf		draw.emf	\
 	ehftools.emf	emftags.emf	encodutl.emf	etfinsrt.emf	\
 	fahtzee.emf	fattrib.emf	favorite.emf	fileopen.emf	\
-	filetool.emf	filetype.emf	find.emf	fold.emf	\
-	format.emf	freebsd.emf	ftp.emf		\
+	filetool.emf	filetype.emf	find.emf	fmtutil.emf	\
+	fold.emf	format.emf	freebsd.emf	ftp.emf		\
 	games.emf	gdiff.emf	gentagsc.emf	gentags.emf	\
 	git.emf		hearts.emf	\
 	hkada.emf	hkadoc.emf	hkapache.emf	hkapt.emf	\
@@ -70,7 +70,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkvala.emf	hkvb.emf	hkverilg.emf	hkvhdl.emf	\
 	hkvlang.emf	hkvrml.emf	hkwiki.emf	\
 	hkxml.emf	hkyaml.emf	hkzig.emf	\
-	hpux.emf	htmlcore.emf	htmltool.emf	htmlutil.emf	\
+	hpux.emf	htmlcore.emf	htmlfmt.emf	htmltool.emf	htmlutil.emf	\
 	info.emf	insdate.emf	irix.emf	itemlist.emf	\
 	javatags.emf	jsonview.emf	jst2html.emf	jst2ltx.emf	\
 	jst2rtf.emf	jst2text.emf	jstags.emf	jstutl.emf	\

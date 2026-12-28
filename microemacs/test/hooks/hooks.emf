@@ -418,6 +418,10 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   !endif
   !force restyle-buffer
   set-variable #l3 $status
+  !if &exi &ind &spr ".%s.no-restyle" $buffer-fhook
+    &not #l3 hkt-check "indent" "a hook which can not be restyled was"
+    !return
+  !endif
   hkt-diff
   &and #l3 &not #l1 hkt-check "indent" &spr "line %d is re-indented to '%s'" #l1 &rep #l2 "\t" "\\t"
 !emacro

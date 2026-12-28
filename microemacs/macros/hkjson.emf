@@ -28,10 +28,10 @@ define-macro fhook-json
 set-variable .fhook-json.setup &reg "/history/fhook/json" "ghiop"
 set-variable .fhook-json.setup-mask "adeghikmoptu"
 set-variable .fhook-json.command-flag  "|th|th|th|th|th|"
-set-variable .fhook-json.command-name  "|json-parse|json-format|json-compact|json-context||"
+set-variable .fhook-json.command-name  "|json-parse|json-format|json-minify|json-context|json-verify|"
 set-variable .fhook-json.command-nbind "||||||"
 set-variable .fhook-json.command-kbind "||||||"
-set-variable .fhook-json.command-desc  "|JSON \Hparse|JSON \Hformat|JSON \Hcompact|JSON conte\Hxt||"
+set-variable .fhook-json.command-desc  "|JSON \Hparse|JSON \Hformat|JSON \Hminify|JSON conte\Hxt|JSON \Hverify|"
 
 !if &and &sin "h" .fhook-json.setup &band .hilight.flags 0x02
   !if &not &exist .hilight.json

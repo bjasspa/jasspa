@@ -28,6 +28,7 @@
 ;
 ; Define extern file macros first
 0 define-macro-file langutl spell-rules-init
+0 define-macro-file fmtutil fmt-run fmt-verify
 0 define-macro-file filetool file-tool-run file-tool-exec file-tool-exec-default
 0 define-macro-file osd osd-main osd-find-buffer osd-dialog osd-xdialog osd-entry osd-close osd-pinstall me-find-file
 0 define-macro-file utils frame-handle ascii-time str-urlencode str-to-regex filemask-to-regex file-list macro-history-add copy-registry create-file-path reread-settings return-get-next-line mouse-get-next-line
@@ -49,7 +50,8 @@ define-macro-file majormod major-mode-setup major-mode-help major-mode-tool add-
 define-macro-file favorite favorites-add favorites-edit favorites-goto favorites
 define-macro-file password password-to-phonic generate-password insert-password
 define-macro-file toolbar toolbar toolbar-close toolbar-open toolbar-mode-line
-define-macro-file jsonview json-format json-compact json-context json-validate
+define-macro-file htmlfmt html-format html-minify html-verify
+define-macro-file jsonview json-format json-minify json-verify json-context
 define-macro-file encodutl buffer-is-utf8 change-buffer-encoding describe-char
 define-macro-file spell spell-word spell-buffer spell-edit-word find-word
 define-macro-file narrow narrow-search-forward narrow-search-backward
@@ -185,7 +187,7 @@ define-macro-file ftp
 5 major-mode "sgml" ".sgm .sgml .dtd"
 5 major-mode "slang" ".sl"
 1 major-mode "spec"
-1 major-mode "sql" sql-format
+1 major-mode "sql" sql-format sql-minify sql-verify
 1 major-mode "swift"
 15 major-mode "tcldoc" "tcl-doctools" ".tman" "TCL doctools"
 3 major-mode "texi" "texinfo"

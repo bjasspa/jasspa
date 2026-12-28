@@ -3473,7 +3473,8 @@ special_bound:
                         break ;
                     }
                 }
-                else if((type == XA_STRING) && (fmt > 0) && (nitems == 0) && (left == 0) && (meAtoms[meATOM_UTF8_STRING] != None))
+                else if((type == XA_STRING) && (fmt > 0) && (nitems == 0) && (left == 0) && (meAtoms[meATOM_UTF8_STRING] != None) &&
+                        (event.xselection.target != XA_STRING))
                 {
                     /* Xquartz returns this when a utf8 clipboard can't be converted to a plain string, request as UTF8 string and break without setting CLIP_RECEIVED */ 
                     XFree(buff);
@@ -3487,6 +3488,17 @@ special_bound:
                 
                 /* Always flag that we got the event */
                 clipState |= CLIP_RECEIVED ;
+            }
+            else if((event.xselection.selection == clipboardA) && (event.xselection.property == None))
+            {
+                /* There is no owner or it can't supply the type asked for, an old one may only have a plain string */
+                if((clipState & CLIP_RECEIVING) && (event.xselection.target != XA_STRING))
+                {
+                    XConvertSelection(mecm.xdisplay,clipboardA,XA_STRING,meAtoms[meATOM_COPY_TEXT],meFrameGetXWindow(frameCur),CurrentTime);
+                    XFlush(mecm.xdisplay);
+                }
+                else
+                    clipState |= CLIP_RECEIVED ;
             }
             else
                 xdndSelectionNotify (&event, meXEventGetFrame(&event));

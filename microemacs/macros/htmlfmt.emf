@@ -1,0 +1,386 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    The html-format, html-minify and html-verify commands.
+; Authors:     Steven Phillips
+;
+!iif &not &exist fmt-run  execute-file "fmtutil"
+
+; Find the next tag, comment etc from the cursor, leaving the cursor after it, alpha mark \x82 at its start and setting
+; .html-next.err if it has no end, .html-next.name to the tag name in lower case and .html-next.type to one of:
+;   ""  there are no more
+;   S   a start tag             E   an end tag
+;   V   a tag with no content, i.e. it has no end tag or ends with />
+;   R   a tag with content which is not HTML, up to and including its end tag. When @# is 1 this includes <pre>
+;   C   a comment               I   a comment which is an instruction, such as <!--[if or <!--#include
+;   D   <!DOCTYPE               O   <? ?>, <% %>, CDATA etc
+0 define-macro html-next
+  set-variable .html-next.err ""
+  set-variable .html-next.name ""
+  set-variable .html-next.type ""
+  !force search-buffer "me" "<\\(/?[a-zA-Z][^ \t\r\n/<>]*\\|!--\\|!\\[CDATA\\[\\|[!?%]\\)"
+  !iif &not $status  !return
+  set-variable #l0 @s1
+  set-variable #l1 &len @s0
+  #l1 backward-char
+  set-alpha-mark "\x82"
+  #l1 forward-char
+  !if &seq #l0 "!--"
+    set-variable .html-next.type "C"
+    !iif &xse &mid @wl $window-col 3 "\\(\\[if\\|<!\\[\\|#\\|!\\).*"  set-variable .html-next.type "I"
+    ; the shortest comment is <!-->
+    2 backward-char
+    set-variable #l2 "-->"
+  !elif &seq #l0 "![CDATA["
+    set-variable .html-next.type "O"
+    set-variable #l2 "]]>"
+  !elif &seq #l0 "!"
+    set-variable .html-next.type &cond &ise &mid @wl $window-col 7 "doctype" "D" "O"
+    set-variable #l2 ">"
+  !elif &sin #l0 "?%"
+    set-variable .html-next.type "O"
+    set-variable #l2 &cat #l0 ">"
+  !else
+    set-variable .html-next.name &slo &cond &seq &lef #l0 1 "/" &rig #l0 1 #l0
+    ; the end of the tag, a > in a value or in server code is not it
+    !repeat
+      !force search-buffer "me" "[>\"']\\|<[%?]"
+      !iif &not $status  !break
+      set-variable #l3 @s0
+      !iif &seq #l3 ">"  !break
+      set-variable #l3 &cond &equ &len #l3 2 &cat &rig #l3 1 ">" #l3
+      !force search-buffer "Me" #l3
+    !until &not $status
+    !if &not $status
+      set-variable .html-next.err &spr "<%s> tag is not closed" .html-next.name
+      !return
+    !endif
+    !if &seq &lef #l0 1 "/"
+      set-variable .html-next.type "E"
+      !return
+    !endif
+    2 backward-char
+    set-variable #l3 @wc
+    2 forward-char
+    !if &or &seq #l3 "/" &lfind .html-next.void .html-next.name
+      set-variable .html-next.type "V"
+      set-variable .html-next.slash &seq #l3 "/"
+      !return
+    !endif
+    set-variable .html-next.type "S"
+    !iif &not &or &lfind "|script|style|textarea|title|xmp|" .html-next.name &and @# &seq .html-next.name "pre"  !return
+    set-variable .html-next.type "R"
+    !force search-buffer "mE" &spr "</%s[ \t\r\n]*>" .html-next.name
+    !iif &not $status  set-variable .html-next.err &spr "<%s> has no </%s>" .html-next.name .html-next.name
+    !return
+  !endif
+  !force search-buffer "Me" #l2
+  !iif &not $status  set-variable .html-next.err &spr "<%s has no %s" #l0 #l2
+!emacro
+set-variable .html-next.void "|area|base|basefont|bgsound|br|col|embed|frame|hr|img|input|isindex|keygen|link|meta|param|source|track|wbr|"
+
+; The macros used by fmt-run and fmt-verify, see fmtutil.emf
+0 define-macro html-text-sniff
+  set-variable .fmt-run.ok 0
+  beginning-of-buffer
+  !while &and &sin @wc " \t\r\n" &les $window-line $window-eline
+    forward-char
+  !done
+  !iif &or &not &seq @wc "<" &ise &mid @wl $window-col 5 "<?xml"  !return
+  !force search-buffer "mE" "<\\(!doctype[ \t\r\n]+html\\|/?\\(html\\|head\\|body\\|div\\|span\\|p\\|a\\|b\\|i\\|em\\|strong\\|font\\|br\\|hr\\|img\\|h[1-6]\\|ul\\|ol\\|li\\|dl\\|table\\|tr\\|td\\|th\\|form\\|input\\|button\\|select\\|label\\|script\\|style\\|link\\|meta\\|nav\\|main\\|header\\|footer\\|section\\|article\\|pre\\|code\\)[ \t\r\n/>]\\)"
+  set-variable .fmt-run.ok $status
+!emacro
+
+; Checks that every tag is closed in the right order, only the tags which can't have an end tag need not be
+0 define-macro html-text-verify
+  set-position "\x89"
+  set-variable #l0 0
+  set-variable #l1 0
+  beginning-of-buffer
+  ; in XHTML any tag can end with />
+  !force search-buffer "mE" "<!doctype[^>]*xhtml\\|<html[^>]*xmlns"
+  set-variable #l2 $status
+  beginning-of-buffer
+  !repeat
+    0 html-next
+    !if &len .html-next.err
+      goto-alpha-mark "\x82"
+      set-variable .fmt-run.err .html-next.err
+      !return
+    !endif
+    !iif &seq .html-next.type ""  !break
+    set-variable #l1 1
+    !if &seq .html-next.type "S"
+      goto-alpha-mark "\x82"
+      set-variable &spr ":b%d" &inc #l0 1 &spr "|%s|%d|%d|" .html-next.name $window-line $window-col
+      !iif &lfind "|svg|math|" .html-next.name  set-variable #l2 &add #l2 2
+      forward-char
+    !elif &seq .html-next.type "V"
+      !if &and .html-next.slash &not &or #l2 &lfind .html-next.void .html-next.name
+        goto-alpha-mark "\x82"
+        set-variable .fmt-run.err &spr "<%s/> does not close the tag, it needs a </%s>" .html-next.name .html-next.name
+        !return
+      !endif
+    !elif &seq .html-next.type "E"
+      set-variable #l3 ""
+      !iif #l0  set-variable #l3 &ind &spr ":b%d" #l0
+      !if &seq &lget #l3 1 .html-next.name
+        set-variable #l0 &sub #l0 1
+        !iif &lfind "|svg|math|" .html-next.name  set-variable #l2 &sub #l2 2
+      !else
+        goto-alpha-mark "\x82"
+        ; is it the start or the end tag which is missing?
+        set-variable #l4 #l0
+        !while #l4
+          !iif &seq &lget &ind &spr ":b%d" #l4 1 .html-next.name  !break
+          set-variable #l4 &sub #l4 1
+        !done
+        !if #l4
+          set-variable .fmt-run.err &spr "<%s> is not closed before the </%s> on line %d" &lget #l3 1 .html-next.name $window-line
+          set-variable $window-line &lget #l3 2
+          set-variable $window-col &lget #l3 3
+        !else
+          set-variable .fmt-run.err &spr "</%s> has no matching <%s>" .html-next.name .html-next.name
+        !endif
+        !return
+      !endif
+    !endif
+  !until 0
+  !if #l0
+    set-variable #l3 &ind &spr ":b%d" #l0
+    set-variable $window-line &lget #l3 2
+    set-variable $window-col &lget #l3 3
+    set-variable .fmt-run.err &spr "<%s> is not closed" &lget #l3 1
+  !elif &not #l1
+    set-variable .fmt-run.err "no HTML found"
+  !else
+    goto-position "\x89"
+  !endif
+!emacro
+
+; Reduce the white space between the attributes of the tag just taken to one space
+0 define-macro html-tidy-tag
+  set-variable #l0 &ind &spr ":p%d" :parts
+  !iif &not &xse #l0 "[^\x01]*\\([\t\r\n]\\|  \\| >\\)[^\x01]*"  !return
+  set-variable #l1 ""
+  !while &len #l0
+    !if &sin &lef #l0 1 " \t\r\n"
+      set-variable #l0 &trl &xrep #l0 "^[ \t\r\n]+" ""
+      !iif &not &seq #l0 ">"  set-variable #l1 &cat #l1 " "
+    !else
+      !force set-variable #l2 0
+      !iif &xse #l0 "\\(\"[^\"]*\"\\|'[^']*'\\|[^ \t\r\n\"']+\\)[^\x01]*"  set-variable #l2 &len @s1
+      ; leave anything odd as it is
+      !iif &not #l2  !return
+      set-variable #l1 &cat #l1 &lef #l0 #l2
+      set-variable #l0 &rig #l0 #l2
+    !endif
+  !done
+  set-variable &spr ":p%d" :parts #l1
+  set-variable &spr ":n%d" :parts &len #l1
+  !force -1 search-buffer "bme" "\x01[A-Z][0-9]+X*\x02"
+  set-variable #l2 &mid @wl $window-col 2
+  set-mark
+  &len @s0 forward-char
+  -1 kill-region
+  @# fmt-insert-part &rig #l2 1
+!emacro
+
+; Take all the tags, see fmt-take-part, with the types used by html-text-format:
+;   B  the start of a block             E  the end of a block
+;   H  a block which is not indented    V  a block with no content, or with content which is kept as it is
+;   I  an inline start tag              J  an inline end tag
+;   K  a <br>                           N  an inline tag with no content
+;   M  as N but best on its own line, i.e. comments and scripts
+; Comments are removed when @# is 0
+0 define-macro html-take-parts
+  set-variable :parts 0
+  beginning-of-buffer
+  !repeat
+    1 html-next
+    set-variable #l0 .html-next.type
+    !iif &seq #l0 ""  !return
+    set-variable #l1 .html-next.name
+    set-variable #l2 &lfind .html-take-parts.block #l1
+    !if &seq #l0 "S"
+      set-variable #l3 &cond #l2 "B" "I"
+      !iif &seq #l1 "html"  set-variable #l3 "H"
+    !elif &seq #l0 "E"
+      set-variable #l3 &cond #l2 "E" "J"
+      !iif &seq #l1 "html"  set-variable #l3 "H"
+    !elif &seq #l0 "V"
+      set-variable #l3 &cond &or #l2 &lfind "|base|basefont|col|frame|hr|link|meta|" #l1 "V" "N"
+      !iif &seq #l1 "br"  set-variable #l3 "K"
+    !elif &seq #l0 "R"
+      set-variable #l3 &cond &lfind "|script|style|" #l1 "M" &cond &seq #l1 "textarea" "N" "V"
+    !else
+      set-variable #l3 &cond &seq #l0 "D" "V" "M"
+    !endif
+    !if &and &seq #l0 "C" &not @#
+      set-mark
+      goto-alpha-mark "\x82"
+      -1 kill-region
+    !else
+      110 fmt-take-part #l3
+      !iif &sin #l0 "SEV"  110 html-tidy-tag
+    !endif
+  !until 0
+!emacro
+set-variable .html-take-parts.block "|address|article|aside|blockquote|body|caption|center|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frameset|h1|h2|h3|h4|h5|h6|head|header|hgroup|legend|li|main|menu|nav|noframes|ol|optgroup|option|p|section|summary|table|tbody|td|tfoot|th|thead|title|tr|ul|"
+
+0 define-macro html-strip-space
+  beginning-of-buffer
+  !force replace-string "[ \t\r]+" " "
+  beginning-of-buffer
+  !force replace-string "^ " ""
+  beginning-of-buffer
+  !force replace-string " $" ""
+!emacro
+
+; Replace all of regex @1 by @2, which has less lines, repeated as a match can not be over many lines
+0 define-macro html-replace-all
+  !repeat
+    set-variable #l0 $window-eline
+    beginning-of-buffer
+    !force replace-string @1 @2
+  !until &equ #l0 $window-eline
+!emacro
+
+; A break is only added where there is white space already or next to a block, where white space is not shown
+0 define-macro html-text-format
+  set-variable #l0 $buffer-indent-width
+  !iif &not #l0  set-variable #l0 4
+  1 html-take-parts
+  html-strip-space
+  ; keep one blank line, \x03
+  html-replace-all "\n\n\n+" "\n\n"
+  beginning-of-buffer
+  !force replace-string "\n\n" "\n\x03\n"
+  beginning-of-buffer
+  !force replace-string " ?\\(\x01[BEHV][0-9]+X*\x02\\) ?" "\n\\1\n"
+  beginning-of-buffer
+  !force replace-string "\\(\x01K[0-9]+X*\x02\\) ?" "\\1\n"
+  html-replace-all "\n\n+" "\n"
+  html-replace-all "\n\x03\n\x03" "\n\x03"
+  beginning-of-buffer
+  !force replace-string "\\(\x01B[0-9]+X*\x02\\)\n\x01E" "\\1\x01E"
+  beginning-of-buffer
+  !while &or &seq @wc "\n" &seq @wc "\x03"
+    !iif &equ $window-eline 1  !break
+    forward-delete-char
+  !done
+  set-variable #l1 0
+  !while &les $window-line $window-eline
+    beginning-of-line
+    !if &seq @wc "\x03"
+      forward-delete-char
+      forward-line
+      !continue
+    !endif
+    set-variable #l2 $window-line
+    ; the end tags at the start of the line are at the indent of their start tag
+    set-variable #l3 #l1
+    !repeat
+      set-variable #l4 $window-col
+      !force -1 search-buffer "me" "\x01[EJ][0-9]+X*\x02"
+      !iif &not $status  !break
+      !iif &sub $window-col &add #l4 &len @s0  !break
+      set-variable #l3 &sub #l3 1
+    !until 0
+    set-variable $window-line #l2
+    beginning-of-line
+    set-variable #l3 &mul #l0 &cond &gre #l3 0 #l3 0
+    !iif #l3  insert-string &spr "%n" #l3 " "
+    end-of-line
+    ; put a block with only a line of inline content on one line if it fits
+    set-variable #l5 $window-col
+    !if &and &les #l5 120 &xse @wl " *\x01B[0-9]+X*\x02"
+      forward-line
+      beginning-of-line
+      !if &xse &lef @wl 5 "\\([^\x01\x03]\\|\x01[IJKN]\\).*"
+        end-of-line
+        set-variable #l5 &add #l5 $window-col
+        !force forward-line
+        beginning-of-line
+        !if &seq &lef @wl 2 "\x01E"
+          set-variable #l4 &sin "\x02" @wl
+          !if &les &add #l5 #l4 121
+            2 backward-line
+            end-of-line
+            forward-delete-char
+            end-of-line
+            forward-delete-char
+          !endif
+        !endif
+      !endif
+      set-variable $window-line #l2
+      end-of-line
+    !endif
+    !if &gre $window-col 120
+      set-variable $window-col 120
+      !force -1 search-buffer "bme" " "
+      !if &not &and &equ $window-line #l2 &gre $window-col #l3
+        set-variable $window-line #l2
+        set-variable $window-col 120
+        !force -1 search-buffer "me" " "
+        !iif $status  backward-char
+      !endif
+      !if &and &equ $window-line #l2 &and &seq @wc " " &gre $window-col #l3
+        forward-delete-char
+        insert-newline
+      !endif
+      set-variable $window-line #l2
+    !endif
+    beginning-of-line
+    !repeat
+      !force -1 search-buffer "me" "\x01\\([BEIJ]\\)[0-9]+X*\x02"
+      !iif &not $status  !break
+      set-variable #l1 &add #l1 &cond &sin @s1 "BI" 1 -1
+    !until 0
+    set-variable $window-line #l2
+    forward-line
+  !done
+  ; no blank lines at the end
+  end-of-buffer
+  !while &gre $window-line 1
+    backward-char
+    !if &not &sin @wc " \n"
+      forward-char
+      !break
+    !endif
+  !done
+  set-mark
+  end-of-buffer
+  -1 kill-region
+  fmt-indent
+  fmt-return-parts
+!emacro
+
+0 define-macro html-text-minify
+  0 html-take-parts
+  html-strip-space
+  html-replace-all "\n\n+" "\n"
+  beginning-of-buffer
+  !while &and &seq @wc "\n" &gre $window-eline 2
+    forward-delete-char
+  !done
+  fmt-join-lines
+  beginning-of-buffer
+  !force replace-string "  +" " "
+  fmt-return-parts
+!emacro
+
+; The interface is that of fmt-run in fmtutil.emf
+define-macro html-format
+  &cond @? @# 0x1000 fmt-run "html" "HTML" "|html|asp|cfml|jsp|lhtml|php|" "format" @1 @2
+!emacro
+define-macro html-minify
+  &cond @? @# 0x1000 fmt-run "html" "HTML" "|html|asp|cfml|jsp|lhtml|php|" "minify" @1 @2
+!emacro
+define-macro html-verify
+  fmt-verify "html" "HTML" "|html|asp|cfml|jsp|lhtml|php|"
+!emacro

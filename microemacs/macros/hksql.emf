@@ -33,11 +33,11 @@ set-variable .fhook-sql.exact -1
 set-variable .fhook-sql.comment "|/*| */|*| * | * |fr|"
 set-variable .fhook-sql.comment-1 "|--||-|-- | --||"
 set-variable .fhook-sql.comment-2 "|rem|||rem |||"
-set-variable .fhook-sql.command-flag  "|thbo|"
-set-variable .fhook-sql.command-name  "|sql-format|"
-set-variable .fhook-sql.command-nbind "||"
-set-variable .fhook-sql.command-kbind "|C-c f|"
-set-variable .fhook-sql.command-desc  "|SQL \HFormat|"
+set-variable .fhook-sql.command-flag  "|thbo|th|th|"
+set-variable .fhook-sql.command-name  "|sql-format|sql-minify|sql-verify|"
+set-variable .fhook-sql.command-nbind "||||"
+set-variable .fhook-sql.command-kbind "|C-c f|||"
+set-variable .fhook-sql.command-desc  "|SQL \HFormat|SQL \HMinify|SQL \HVerify|"
 
 ; Set up the folds for the contents of a table and BEGIN .. END
 set-variable .fhook-sql.collapse-open   "^\\(begin\\|create [^\n(]*(\\|(\\)[ \t]*$"
@@ -808,38 +808,103 @@ define-macro sql-newline
   !done
 !emacro
 
-define-macro sql-format
-  set-variable #l1 0
-  !while &exi &spr ":*sql-format-%d*:" &inc #l1 1
-  !done
-  popup-window &spr "*sql-format-%d*" #l1
-  !if &band @# 1
-    -98 yank
-    yank
-  !else
-    !force set-variable #l1 @1
-    !iif &not $status  set-variable #l1 @ml "SQL string"
-    insert-string #l1
-  !endif
-  1 buffer-mode "magic"
-  -1 buffer-mode "exact"
+; Take the strings, quoted names and comments, see fmt-take-part, with the types:
+;   S  a string, quoted name or a comment which is an instruction to the server, kept as it is
+;   L  a -- comment on its own line       T  a -- comment after some code
+;   O  a /* */ comment on its own lines   B  a /* */ comment within some code
+;   G  a line of just GO or /, which must stay on its own line
+0 define-macro sql-take-parts
+  set-variable :parts 0
   beginning-of-buffer
-  set-variable #l9 0
   !repeat
-    !force 1 replace-string "'\\(\\([^']\\|''\\)*\\)'" &cat "'\x01" &inc #l9 1
-    !iif &not $status  !break
-    !if &gre &set #l2 &len @s1 2000
-      ml-write "[SQL Error: String value too long, max length 2000]"
-      !abort
+    ; the end is searched for on its own as a match can not be over many lines
+    !force search-buffer "mE" "['\"`[]\\|--\\|/\\*\\|\\$\\w*\\$\\|^[ \t]*\\(GO[ \t]*[0-9]*\\|/\\)[ \t]*$"
+    !iif &not $status  !return
+    set-variable #l0 @s0
+    set-variable #l1 &len #l0
+    set-variable #l2 1
+    set-variable #l3 "S"
+    set-alpha-mark "\x82"
+    !if &seq #l0 "--"
+      set-variable #l3 "T"
+      end-of-line
+    !elif &seq #l0 "/*"
+      ; the /*+ of Oracle and /*! of MySQL are used by the server
+      !iif &not &sin @wc "+!"  set-variable #l3 "B"
+      !force search-buffer "mE" "\\*/"
+      set-variable #l2 $status
+    !elif &seq #l0 "["
+      !force search-buffer "mE" "[][('\"\n]"
+      !iif &or &not $status &not &seq @s0 "]"  set-variable #l2 0
+    !elif &seq &lef #l0 1 "$"
+      !force search-buffer "Me" #l0
+      set-variable #l2 $status
+    !elif &sin #l0 "'\"`"
+      !force search-buffer "ME" #l0
+      set-variable #l2 $status
+    !else
+      set-variable #l3 "G"
     !endif
-    set-variable &ind &cat ":a" #l9 @s1
-    !iif &gre &set #l3 &sub #l2 2 0  insert-string &spr "%n" #l3 "X"
-    insert-string "\x02'"
-  !done
+    !if #l2
+      set-alpha-mark "\x83"
+      goto-alpha-mark "\x82"
+      #l1 backward-char
+      !if &sin #l3 "TB"
+        !iif &or &equ $window-col 0 &and &les $window-col 1000 &seq "" &trl &lef @wl $window-col  set-variable #l3 &cond &seq #l3 "T" "L" "O"
+      !endif
+      set-alpha-mark "\x82"
+      goto-alpha-mark "\x83"
+      ; the width of a string is needed to split the lines
+      &cond &seq #l3 "S" 95 0 fmt-take-part #l3
+    !else
+      goto-alpha-mark "\x82"
+    !endif
+  !until 0
+!emacro
+
+; Put the comments which end or have their own line on lines
+0 define-macro sql-place-comments
+  set-variable #l8 0
   beginning-of-buffer
-  !force replace-string "\n" " "
+  !repeat
+    !force search-buffer "mE" "\x01\\([BLTO]\\)[0-9]+\x02"
+    !iif &not $status  !return
+    set-variable #l0 @s1
+    set-variable #l1 &len @s0
+    ; the indent of the statement, a line made by this keeps that of the line it was split from
+    !iif &sub $window-line #l8  set-variable #l7 &sub &len @wl &len &trl @wl
+    #l1 backward-char
+    !if &and &gre $window-col 0 &not &seq "" &trl &lef @wl $window-col
+      backward-char
+      !iif &seq @wc " "  forward-delete-char
+      !if &not &seq @wc "\n"
+        !iif &sub $window-col &len &trr &lef @wl $window-col  forward-char
+      !endif
+      !force search-buffer "mE" "\x01[BLTO][0-9]+\x02"
+      #l1 backward-char
+      insert-string &cond &sin #l0 "LO" &spr "\n%n" #l7 " " " "
+    !endif
+    #l1 forward-char
+    !if &seq #l0 "B"
+      !iif &not &sin @wc " ,;)\n"  insert-string " "
+    !elif &not &seq @wc "\n"
+      !iif &seq @wc " "  forward-delete-char
+      ; indent what carries on the clause the line starts with, unless it is the start of another one
+      set-variable #l5 "\\(CREATE\\|CROSS\\|DELETE\\|FROM\\|FULL\\|GROUP\\|HAVING\\|INNER\\|INSERT\\|JOIN\\|LEFT\\|MERGE\\|OUTER\\|ORDER\\|RIGHT\\|SELECT\\|SET\\|UNION\\|UPDATE\\|VALUES\\|WHERE\\|WITH\\)\\>.*"
+      set-variable #l6 0
+      !if &xise &mid @wl #l7 20 #l5
+        !iif &not &or &xise &mid @wl $window-col 20 #l5 &sin @wc ")\x01"  set-variable #l6 4
+      !endif
+      insert-string &spr "\n%n" &add #l7 #l6 " "
+    !endif
+    set-variable #l8 $window-line
+  !until 0
+!emacro
+
+0 define-macro sql-strip-space
   beginning-of-buffer
-  !force replace-string "\t" " "
+  !force replace-string "[ \t\r]+" " "
+  fmt-join-lines
   beginning-of-buffer
   !force replace-string "  +" " "
   beginning-of-buffer
@@ -847,73 +912,188 @@ define-macro sql-format
   beginning-of-buffer
   !force replace-string "\\([,;(]\\) " "\\1"
   beginning-of-buffer
+  !force replace-string "^ " ""
+  beginning-of-buffer
   !force replace-string " +$" ""
   beginning-of-buffer
-  !if &band @# 2
-    !force replace-string ";[; ]*" ";"
+  !force replace-string " ?\\(\x01G[0-9]+\x02\\) ?" "\n\\1\n"
+  beginning-of-buffer
+  !iif &seq @wc "\n"  forward-delete-char
+!emacro
+
+; The macros used by fmt-run and fmt-verify, see fmtutil.emf
+0 define-macro sql-text-sniff
+  beginning-of-buffer
+  !force search-buffer "mE" "^[ \t(]*\\(SELECT\\|INSERT\\|UPDATE\\|DELETE\\|MERGE\\|WITH\\|CREATE\\|ALTER\\|DROP\\|DECLARE\\|EXEC\\|EXECUTE\\|TRUNCATE\\)\\>\\|\\<\\(SELECT\\|INSERT[ \t]+INTO\\|DELETE[ \t]+FROM\\|MERGE[ \t]+INTO\\)\\>"
+  set-variable .fmt-run.ok $status
+!emacro
+
+; Only checks that the quotes, comments and brackets are closed
+0 define-macro sql-text-verify
+  set-position "\x89"
+  set-variable #l0 0
+  set-variable #l3 0
+  beginning-of-buffer
+  !repeat
+    !force search-buffer "mE" "['\"`();[]\\|--\\|/\\*\\|\\$\\w*\\$\\|[^ \t\r\n'\"`();[/$-]+"
+    !iif &not $status  !break
+    set-variable #l3 1
+    set-variable #l1 @s0
+    set-variable #l2 &len #l1
+    !if &seq #l1 "("
+      set-variable &spr ":b%d" &inc #l0 1 &spr "|%d|%d|" $window-line &sub $window-col 1
+    !elif &seq #l1 ")"
+      !if &not #l0
+        backward-char
+        set-variable .fmt-run.err "')' has no matching '('"
+        !return
+      !endif
+      set-variable #l0 &sub #l0 1
+    !elif &seq #l1 ";"
+      !iif #l0  !break
+    !elif &sin &lef #l1 1 "'\"`"
+      set-alpha-mark "\x82"
+      !force search-buffer "mE" #l1
+      !if &not $status
+        goto-alpha-mark "\x82"
+        backward-char
+        set-variable .fmt-run.err &spr "string or name has no closing %s" #l1
+        !return
+      !endif
+    !elif &seq #l1 "["
+      set-alpha-mark "\x82"
+      ; not a quoted name if it has any of these in it
+      !force search-buffer "mE" "[][('\"\n]"
+      !iif &or &not $status &not &seq @s0 "]"  goto-alpha-mark "\x82"
+    !elif &seq #l1 "--"
+      end-of-line
+    !elif &seq #l1 "/*"
+      set-alpha-mark "\x82"
+      !force search-buffer "mE" "\\*/"
+      !if &not $status
+        goto-alpha-mark "\x82"
+        2 backward-char
+        set-variable .fmt-run.err "comment has no closing */"
+        !return
+      !endif
+    !elif &seq &lef #l1 1 "$"
+      set-alpha-mark "\x82"
+      !force search-buffer "mE" &rep #l1 "$" "\\$"
+      !iif &not $status  goto-alpha-mark "\x82"
+    !endif
+  !until 0
+  !if #l0
+    set-variable #l1 &ind &spr ":b%d" #l0
+    set-variable $window-line &lget #l1 1
+    set-variable $window-col &lget #l1 2
+    set-variable .fmt-run.err "'(' has no matching ')'"
+  !elif &not #l3
+    set-variable .fmt-run.err "no SQL found"
   !else
-    !force replace-string ";[; ]*" ";\n\n"
-    beginning-of-buffer
+    goto-position "\x89"
+  !endif
+!emacro
+
+0 define-macro sql-text-minify
+  set-variable #l0 &bmo "exact"
+  -1 buffer-mode "exact"
+  sql-take-parts
+  beginning-of-buffer
+  !force replace-string "\x01[BLTO][0-9]+\x02" " "
+  sql-strip-space
+  !force replace-string ";[; ]*" ";"
+  fmt-return-parts
+  !iif #l0  1 buffer-mode "exact"
+!emacro
+
+0 define-macro sql-text-format
+  set-variable #l8 &bmo "exact"
+  -1 buffer-mode "exact"
+  sql-take-parts
+  sql-strip-space
+  ; a comment after a ; is of the statement before it
+  !force replace-string ";\\(\x01T[0-9]+\x02\\)[; ]*" "\x03\\1\n\n"
+  beginning-of-buffer
+  !force replace-string ";[; ]*" ";\n\n"
+  beginning-of-buffer
+  !force replace-string "\x03" ";"
+  beginning-of-buffer
+  !repeat
+    !force search-buffer "mE" "\\<WITH [\\m]+ AS ?("
+    !iif &not $status  !break
     !repeat
-      !force search-buffer "mE" "\\<WITH [\\m]+ AS ?("
-      !iif &not $status  !break
-      !repeat
-        insert-string "\n  "
-        4 backward-char
-        goto-matching-fence
-        open-line
-        forward-char
-        !iif &not &xseq @wl "), ?\\([\\m]+ AS ?(\\).*"  !break
-        2 forward-char
-        open-line
-        forward-char
-        !iif &seq @wc " "  forward-delete-char
-        &len @s1 forward-char
-      !done
+      insert-string "\n  "
+      4 backward-char
+      goto-matching-fence
+      open-line
       forward-char
+      !iif &not &xseq @wl "), ?\\([\\m]+ AS ?(\\).*"  !break
+      2 forward-char
       open-line
       forward-char
       !iif &seq @wc " "  forward-delete-char
+      &len @s1 forward-char
     !done
-    set-variable #l0 120
-    ; first trivial formating is to put all unions on their own line
-    beginning-of-buffer
-    !repeat
-      !if &gre &set #l1 &len @wl #l0
-        set-variable #l1 &sub #l1 &len &trl @wl
-        set-variable #l2 $window-line
-        -1 replace-string " \\(UNION\\( ALL\\)?\\) " &spr "\n%n\\1\n%n" #l1 " " #l1 " "
-        ; if there was a UNION move the ORDER BY, which operated on the combined recordset onto its own line
-        !iif &gre $window-line #l2  -1 replace-string " \\(ORDER BY\\) " &spr "\n%n\\1 " #l1 " "
-      !endif
-      !force forward-line
-    !until &seq @wc ""
-    ; second is to spit on any non-bracketed priority tags
-    beginning-of-buffer
-    !repeat
-      !if &gre &len @wl #l0
-        sql-format-line1
-      !endif
-      !force forward-line
-    !until &seq @wc ""
-    beginning-of-buffer
-    !repeat
-      set-variable #l1 &sub &len @wl &len &trl @wl
-      1 sql-format-line2
-    !until &seq @wc ""
-  !endif
-  set-variable #l1 0
-  !while &gre #l9 &inc #l1 1
-    beginning-of-buffer
-    1 replace-string &spr "\x01%sX*\x02" #l1 ""
-    insert-string &ind &spr ":%s:a%s" $buffer-bname #l1
+    forward-char
+    open-line
+    forward-char
+    !iif &seq @wc " "  forward-delete-char
   !done
+  set-variable #l0 120
+  ; first trivial formating is to put all unions on their own line
   beginning-of-buffer
-  major-mode "sql"
+  !repeat
+    !if &gre &set #l1 &len @wl #l0
+      set-variable #l1 &sub #l1 &len &trl @wl
+      set-variable #l2 $window-line
+      -1 replace-string " \\(UNION\\( ALL\\)?\\) " &spr "\n%n\\1\n%n" #l1 " " #l1 " "
+      ; if there was a UNION move the ORDER BY, which operated on the combined recordset onto its own line
+      !iif &gre $window-line #l2  -1 replace-string " \\(ORDER BY\\) " &spr "\n%n\\1 " #l1 " "
+    !endif
+    !force forward-line
+  !until &seq @wc ""
+  ; second is to spit on any non-bracketed priority tags
+  beginning-of-buffer
+  !repeat
+    !if &gre &len @wl #l0
+      sql-format-line1
+    !endif
+    !force forward-line
+  !until &seq @wc ""
+  beginning-of-buffer
+  !repeat
+    set-variable #l1 &sub &len @wl &len &trl @wl
+    1 sql-format-line2
+  !until &seq @wc ""
+  sql-place-comments
+  beginning-of-buffer
+  !force replace-string "\n\n\n+" "\n\n"
+  ; no blank lines at the end
+  end-of-buffer
+  !while &gre $window-line 1
+    backward-char
+    !if &not &sin @wc " \n"
+      forward-char
+      !break
+    !endif
+  !done
   set-mark
   end-of-buffer
-  copy-region
-  beginning-of-buffer
+  -1 kill-region
+  fmt-indent
+  fmt-return-parts
+  !iif #l8  1 buffer-mode "exact"
+!emacro
+
+; The interface is that of fmt-run in fmtutil.emf
+define-macro sql-format
+  &cond @? @# 0x1000 fmt-run "sql" "SQL" "|sql|plsql|" "format" @1 @2
+!emacro
+define-macro sql-minify
+  &cond @? @# 0x1000 fmt-run "sql" "SQL" "|sql|plsql|" "minify" @1 @2
+!emacro
+define-macro sql-verify
+  fmt-verify "sql" "SQL" "|sql|plsql|"
 !emacro
 
 buffer-init-fhook "sql"
