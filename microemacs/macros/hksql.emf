@@ -877,9 +877,6 @@ define-macro sql-newline
     !if &and &gre $window-col 0 &not &seq "" &trl &lef @wl $window-col
       backward-char
       !iif &seq @wc " "  forward-delete-char
-      !if &not &seq @wc "\n"
-        !iif &sub $window-col &len &trr &lef @wl $window-col  forward-char
-      !endif
       !force search-buffer "mE" "\x01[BLTO][0-9]+\x02"
       #l1 backward-char
       insert-string &cond &sin #l0 "LO" &spr "\n%n" #l7 " " " "
