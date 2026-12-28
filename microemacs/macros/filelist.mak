@@ -69,8 +69,8 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hktools.emf	hkts.emf	hktxt.emf	hktypst.emf	\
 	hkvala.emf	hkvb.emf	hkverilg.emf	hkvhdl.emf	\
 	hkvlang.emf	hkvrml.emf	hkwiki.emf	\
-	hkxml.emf	hkyaml.emf	hkzig.emf	\
-	hpux.emf	htmlcore.emf	htmlfmt.emf	htmltool.emf	htmlutil.emf	\
+	hkxml.emf	hkyaml.emf	hkzig.emf	hpux.emf	\
+	htmlcore.emf	htmlfmt.emf	htmltool.emf	htmlutil.emf	\
 	info.emf	insdate.emf	irix.emf	itemlist.emf	\
 	javatags.emf	jsonview.emf	jst2html.emf	jst2ltx.emf	\
 	jst2rtf.emf	jst2text.emf	jstags.emf	jstutl.emf	\
@@ -79,9 +79,9 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	luatags.emf	\
 	macos.emf	mahjongg.emf	mail.emf	mailmerg.emf	\
 	majormod.emf	matchit.emf	matrix.emf	mdtools.emf	\
-	mdview.emf	\
-	me.emf		mecua.emf	meemacs.emf	melogo.emf	\
-	memcua.emf	menano.emf	menedit.emf	mepinst.emf	meserver.emf	\
+	mdview.emf	me.emf		mecua.emf	meemacs.emf	\
+	melogo.emf	memcua.emf	menano.emf	menedit.emf	\
+	mepinst.emf	meserver.emf	\
 	meth.emf	metris.emf	misc.emf	mouse.emf	\
 	mouseosd.emf	mouserec.emf	msshift.emf	msyswin.emf	\
 	narrow.emf	newuser.emf	notes.emf	notesutl.emf	\
