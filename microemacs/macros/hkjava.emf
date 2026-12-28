@@ -151,6 +151,48 @@ set-variable .fhook-java.item-list-r5 "Func \CCb\\2\CCA"
   hilight .hilight.java 1    "\\{var\\}\\s+[a-zA-Z_]" .scheme.type
   hilight .hilight.java 1    "\\{when\\}\\s+[a-zA-Z_(!]" .scheme.keyword
   hilight .hilight.java 0    "^\\s*\\{yield\\} [^=]" .scheme.keyword
+  !if &band .hilight.flags 0x04
+    ; function names, only a definition has a type directly before the name so types change to .javafn to look for one, then
+    ; .javafs once past a space as the > of List<T> is directly after the type, unlike that of MAX > size()
+    !if &not &exist .hilight.javafn
+      set-variable .hilight.javafn &pinc .hilight.next 1
+      set-variable .hilight.javafs &pinc .hilight.next 1
+    !endif
+    0 hilight .hilight.javafn 1 $global-scheme
+    0 hilight .hilight.javafs 1 $global-scheme
+    hilight .hilight.javafn 0x80 "[ \t]" .hilight.javafs $global-scheme
+    hilight .hilight.javafs 0x80 "\\}\\S" .hilight.java $global-scheme
+    hilight .hilight.javafn 0x80 "\\}\\S" .hilight.java $global-scheme
+    set-variable #l1 0
+    !while &len &set #l2 &lget "|boolean|byte|char|double|float|int|long|short|void|[A-Z]+[a-z]+\\w*|" &inc #l1 1
+      hilight .hilight.java 0x81 #l2 .hilight.javafn .scheme.type
+      hilight .hilight.java 1 &cat #l2 "$" .scheme.type
+    !done
+    hilight .hilight.java 0x81 "[A-Z_]+" .hilight.javafn .scheme.constant
+    hilight .hilight.java 0x81 "[A-Z][0-9]+" .hilight.javafn $global-scheme
+    ; the name must be on the same line
+    hilight .hilight.java 1 "[A-Z_]+$" .scheme.constant
+    hilight .hilight.java 1 "[A-Z][0-9]+$" $global-scheme
+    ; for a constructor
+    hilight .hilight.java 0x81 "private" .hilight.javafn .scheme.operator
+    hilight .hilight.java 0x81 "protected" .hilight.javafn .scheme.operator
+    hilight .hilight.java 0x81 "public" .hilight.javafn .scheme.operator
+    ; what follows a \} must be a fixed length, so allow none or one space before the (
+    set-variable #l1 0
+    !while &len &set #l2 &lget "|(| (|" &inc #l1 1
+      hilight .hilight.javafn 0x80 &cat "[ \t]\\{\\a\\w*\\}" #l2 .hilight.java .scheme.function
+      hilight .hilight.javafs 0x80 &cat "[ \t]\\{\\a\\w*\\}" #l2 .hilight.java .scheme.function
+      hilight .hilight.javafn 0x80 &cat ">[ \t]\\{\\a\\w*\\}" #l2 .hilight.java .scheme.function
+      hilight .hilight.javafn 0x80 &cat ">>[ \t]\\{\\a\\w*\\}" #l2 .hilight.java .scheme.function
+      hilight .hilight.javafn 0x80 &cat ">>>[ \t]\\{\\a\\w*\\}" #l2 .hilight.java .scheme.function
+      hilight .hilight.java 0 &cat "[]?]>[ \t]\\{\\a\\w*\\}" #l2 .scheme.function
+      hilight .hilight.java 0 &cat "[]?]>>>[ \t]\\{\\a\\w*\\}" #l2 .scheme.function
+      hilight .hilight.java 0 &cat "[]?]>>[ \t]\\{\\a\\w*\\}" #l2 .scheme.function
+      hilight .hilight.java 0 &cat "\\][ \t]\\{\\a\\w*\\}" #l2 .scheme.function
+      hilight .hilight.java 0x20 &cat "[A-Z]+[a-z]+\\w*\\}" #l2 .scheme.function
+    !done
+    hilight .hilight.javafn 0x80 "[ \t]\\{when\\} (" .hilight.java .scheme.keyword
+  !endif
   !if &band .hilight.flags 0x08
     ; numbers
     hilight .hilight.java 1 "\\d+"                      .scheme.constant

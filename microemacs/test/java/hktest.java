@@ -90,6 +90,22 @@ public class hktest_item_class implements hktest_item_interface {
             }
         };
     }
+
+    Map<String, List<int[]>> hktest_func_hil_map(int x) {
+        return MAX_A > hktest_code_call_a(x) && x > hktest_code_call_b (2);
+    }
+
+    int[][] hktest_func_hil_array (int... x) {
+        return (int[][]) hktest_code_call_c(new Foo(x));
+    }
+
+    <T extends Foo> List<T> hktest_func_hil_generic(T x) {
+        return (List<T>) hktest_code_call_d(x[1] + hktest_code_call_e(2) >> hktest_code_call_h(3));
+    }
+
+    private  static URL   hktest_func_hil_spaces(T x) {
+        return hktest_code_call_f(Foo.hktest_code_call_g(2));
+    }
 }
 
 record hktest_item_record(int a) {

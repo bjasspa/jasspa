@@ -103,3 +103,41 @@ hktest_string_v3 ""\""", 2); int hktest_code_v5;
         return hktest_code_v7;
     }
 }
+
+class hktest_item_functions
+{
+    public static async Task<List<string>> hktest_func_hil_one(int x) {
+        return x >> hktest_code_call_a(2) > 1 && MAX_A > hktest_code_call_b (2);
+    }
+
+    Dictionary<string, List<int[]>> hktest_func_hil_two (int x) {
+        Hktest.hktest_code_call_c(new Foo(x));
+        return (List<Foo>) hktest_code_call_d(x[1] >> hktest_code_call_e(2));
+    }
+
+    public string? hktest_func_hil_three<TKey, TVal>(TKey x) {
+#if HKTEST_FLAG
+        hktest_code_call_h(3);
+#endif
+        hktest_code_call_i(x[1]);
+        return x is Foo or (1, 2) ? hktest_code_call_f<int>(1) : (string) hktest_code_call_g(2);
+    }
+}
+
+class hktest_item_functions_more
+{
+    public static (int a, List<string> b) hktest_func_hil_tuple(int x) {
+        using (var y = hktest_code_call_j(@"
+          hktest_string_v7 "))
+        {
+            int hktest_code_v8;
+        }
+        return hktest_code_call_k(static (x) => x);
+    }
+
+    public dynamic hktest_func_hil_dynamic(int x) {
+        using var y = hktest_code_call_l(@"
+          hktest_string_v9 "); int hktest_code_v10;
+        return y;
+    }
+}
