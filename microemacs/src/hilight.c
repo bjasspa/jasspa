@@ -3323,18 +3323,18 @@ indentLine(int why, int *inComment)
     /* change the current position to the indent position if to the left */
     if(wp->dotOffset < coff)
         wp->dotOffset = coff;
-    /* Now change the indent if required */
-    if(cind == ind)
-        return meTRUE;
+    /* Now change the indent if required, the change macro may want to change it when ind is the current indent */
 #if MEOPT_EXTENDED
     if(((ii=meIndentGetChangeFunc(indents[bp->indent])) > 0) && (execFuncHidden(0,ii,ind-0x80000000) <= 0))
     {
         meUByte *vv;
         if(((vv=getUsrLclCmdVar((meUByte *)"indent",cmdTable[ii]->varList)) != errorm) &&
-           (((ind=meAtoi(vv)) < 0) || (ind == cind)))
+           ((ind=meAtoi(vv)) < 0))
             return meTRUE;
     }
 #endif
+    if(cind == ind)
+        return meTRUE;
     return meLineSetIndent(coff,ind,1);
 }
 

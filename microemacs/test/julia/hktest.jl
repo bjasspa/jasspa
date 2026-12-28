@@ -55,6 +55,9 @@ function hktest_func_one(a, b = 1)
     finally
         a = 6
     end
+    s = """
+  if hktest_string_g
+"""
     println("hktest_string_c if")
     return hktest_body_one + a
 end

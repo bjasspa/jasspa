@@ -123,7 +123,7 @@ define-macro nano-tab
 ; uncomment the line (or marked lines) if it starts with the buffer's comment
 ; start, otherwise comment it, the cursor stays put as in nano
 define-macro nano-comment
-  set-variable #l0 &lget &ind &spr ".%s.comment" $buffer-fhook 1
+  set-variable #l0 &lget &ind &spr ".%s.comment" &con &exi :chook &cat "fhook-" :chook $buffer-fhook 1
   !iif &or &seq #l0 "" &seq #l0 "ERROR"  -8 ml-write "[Commenting is not supported for this file type]"
   set-position "\x85"
   !if &seq &lef &trl @wl &len #l0 #l0

@@ -46,6 +46,8 @@ set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
   ; hilighting uses 3 schemes (.cs, .csdoc & .pcsdoc), normal indent uses 1 scheme & alt indent uses 3 (.cs, .cs-comm & .csT) so reserve 3 hilighting/indent schemes upfront
   set-variable .hilight.cs &pinc .hilight.next 3
   set-variable .hilight.csV &pinc .hilight.next 1
+  set-variable .hilight.csI &pinc .hilight.next 1
+  set-variable .hilight.csJ &pinc .hilight.next 1
 !endif
 !if &and &sin "h" .fhook-cs.setup &band .hilight.flags 0x02
   ; High-light C# Mode
@@ -59,6 +61,19 @@ set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
   0 hilight .hilight.csV 2 50 .scheme.string
   hilight .hilight.csV 0 "\"\""      .scheme.string
   hilight .hilight.csV 0x80 "\"" .hilight.cs .scheme.string
+  ; interpolated strings, I is the string and J the code within a {..} which can have strings of its own
+  hilight .hilight.cs 4 "\\$\"\"\"" "\"\"\"" "" .scheme.string
+  hilight .hilight.cs 0x80 "\\$\"" .hilight.csI .scheme.string
+  0 hilight .hilight.csI 0 .scheme.string
+  hilight .hilight.csI 0 "\\\\." .scheme.string
+  hilight .hilight.csI 0 "{{" .scheme.string
+  hilight .hilight.csI 0x80 "{" .hilight.csJ .scheme.variable
+  hilight .hilight.csI 0x80 "\"" .hilight.cs .scheme.string
+  0 hilight .hilight.csJ 0 $global-scheme
+  hilight .hilight.csJ 4 "\"" "\"" "\\" .scheme.string
+  hilight .hilight.csJ 0 "'.'" .scheme.quote
+  hilight .hilight.csJ 0 "'\\\\.'" .scheme.quote
+  hilight .hilight.csJ 0x80 "}" .hilight.csI .scheme.variable
   hilight .hilight.cs 0 "'.'"           .scheme.quote
   hilight .hilight.cs 0 "'\\\\.'"       .scheme.quote
   hilight .hilight.cs 0 "'\\\\'"        .scheme.error

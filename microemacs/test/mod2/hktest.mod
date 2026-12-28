@@ -10,7 +10,8 @@ CONST
 
 TYPE
   hktest_code_g = RECORD
-    a : INTEGER; (* hktest_comment two *)
+    a : INTEGER; (* a (* b (* c *) *)
+      hktest_comment two *)
   END;
 
 VAR

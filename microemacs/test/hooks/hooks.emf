@@ -52,6 +52,8 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   !endif
   find-file $HKT_FILE
   set-variable .hkt.buffer $buffer-bname
+  ; the features can be those of a sub-type of the major mode, e.g. cnfg-toml
+  set-variable .hkt.hook &con &exi :chook :chook $HKT_MODE
 !emacro
 
 ; set #p1 to the first line which differs from the original, 0 if none, and #p2 to its text
@@ -213,7 +215,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   hkt-load
   !force search-buffer "em" "\\<hktest_comment"
   !iif &not $status  !return
-  set-variable #l0 &ind &spr ".fhook-%s.comment" $HKT_MODE
+  set-variable #l0 &ind &spr ".fhook-%s.comment" .hkt.hook
   !if &seq "" &set #l1 &trb &lget #l0 1
     0 hkt-check "comment style" "the file has comments but the hook has no .comment"
     !return
@@ -252,7 +254,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
 
 ; commenting out a line of code must hilight it as a comment, uncommenting must restore it
 0 define-macro hkt-comment-line
-  !iif &seq "" &trb &lget &ind &spr ".fhook-%s.comment" $HKT_MODE 1  !return
+  !iif &seq "" &trb &lget &ind &spr ".fhook-%s.comment" .hkt.hook 1  !return
   hkt-load
   !repeat
     !force search-buffer "em" "\\<hktest_code[a-z0-9_]*"
@@ -289,7 +291,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   set-variable #l9 1
   !force search-buffer "em" "\\<hktest_\\(func\\|item\\)_"
   set-variable #l0 $status
-  set-variable #l1 &exi &spr ".fhook-%s.item-list-s1" $HKT_MODE
+  set-variable #l1 &exi &spr ".fhook-%s.item-list-s1" .hkt.hook
   !iif &not &or #l0 #l1  !return
   !if &not #l1
     0 hkt-check "item list" "the file has items but the hook has no item list"
@@ -298,6 +300,11 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
     0 hkt-check "test file" "the hook has an item list but the file has no hktest_func_* or hktest_item_*"
     !return
   !endif
+  beginning-of-buffer
+  !force item-list
+  $status hkt-check "item list" "the item-list command failed"
+  !force delete-other-windows
+  find-buffer .hkt.buffer
   beginning-of-buffer
   item-list-create "*hkt-items*"
   find-buffer "*hkt-items*"
@@ -359,7 +366,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   hkt-load
   hkt-bodies
   set-variable #l6 #l1
-  set-variable #l0 &exi &spr ".fhook-%s.collapse-open" $HKT_MODE
+  set-variable #l0 &exi &spr ".fhook-%s.collapse-open" .hkt.hook
   !if &seq #l6 "|"
     !iif #l0  0 hkt-check "test file" "the hook has folding but the file has no hktest_body_*"
     !return

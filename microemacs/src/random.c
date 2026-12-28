@@ -3244,8 +3244,8 @@ getCoffset(meHilight *indentDef, int onBrace, int *inComment)
     meLine *oldlp;
     meLine *lp, *blp=NULL;
     long lno, oldlno, slno=0, clno;
-    int ii, normCont=1, brakCont=0, indent=0, gotsome=0;
-    meUShort off, soff=0, coff;
+    int ii, normCont=1, brakCont=0, indent=0, gotsome=0, braceEnd=0;
+    meUShort off, soff=0, coff, off2;
     meUByte cc, mtnwFlag=0;
     meLine *slp=NULL, *clp;
 
@@ -3434,6 +3434,11 @@ find_bracket_fence:
                         brakCont = 0;
                 }
                 blp = cwp->dotLine;
+                /* when the '{' ends the line, e.g. foo(x -> {, the body is indented from the start of the line, not the '(' */
+                off2 = coff;
+                while(((cc=meLineGetChar(clp,++off2)) == ' ') || (cc == '\t'))
+                    ;
+                braceEnd = ((cc == '\0') || ((cc == '/') && (((cc=meLineGetChar(clp,off2+1)) == '/') || (cc == '*'))));
             }
             else if((blp == lp) && (brakCont > 0))
                 brakCont += meIndentGetStatementIndent(indentDef,cwp->buffer);
@@ -3475,7 +3480,7 @@ find_bracket_fence:
                 brakCont = 0-brakCont;
                 cwp->dotOffset = off;
             }
-            else if((cwp->dotLine == blp) && (brakCont > 0))
+            else if((cwp->dotLine == blp) && (brakCont > 0) && !braceEnd)
             {
                 off = cwp->dotOffset;
                 while(((cc=meLineGetChar(cwp->dotLine,++(cwp->dotOffset))) == ' ') || (cc == '\t'))

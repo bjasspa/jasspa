@@ -28,6 +28,44 @@ define-macro fhook-sh
   set-variable $buffer-mask "luh1"
   @# buffer-init
   buffer-init-hooks
+  !iif &exist .hilight.shH  sh-heredoc-hilight
+!emacro
+
+; Move to the next here-document, setting #p0 to its end word, #p1 to the line it is opened on and #p2 to the line it ends on.
+; Aborts if there are no more. A << with no end line, e.g. $((1<<SHIFT)), is not one.
+0 define-macro sh-heredoc-next
+  !repeat
+    !force search-buffer "em" "<<<\\|<<-?[ \t]*[\"'\\\\]?\\([a-zA-Z_][-a-zA-Z0-9_.]*\\)"
+    !iif &not $status  !abort
+    !iif &seq @s0 "<<<"  !continue
+    set-variable #p0 @s1
+    set-variable #p1 $window-line
+    set-variable #l0 $window-col
+    !force search-buffer "em" &spr "^[ \t]*%s$" &rep #p0 "." "\\."
+    !if $status
+      set-variable #p2 $window-line
+      !return
+    !endif
+    set-variable $window-line #p1
+    set-variable $window-col #l0
+  !done
+!emacro
+
+; The hilighting cannot match the end of a here-document to its start so add the words used in this file
+0 define-macro sh-heredoc-hilight
+  set-position "\x87"
+  beginning-of-buffer
+  !repeat
+    !force sh-heredoc-next
+    !iif &not $status  !break
+    !if &not &sin &spr "|%s|" #l0 .sh-heredoc-hilight.words
+      set-variable .sh-heredoc-hilight.words &spr "%s%s|" .sh-heredoc-hilight.words #l0
+      set-variable #l3 &rep #l0 "." "\\."
+      hilight .hilight.sh 0x80 &spr "<<-?\\s?['\"\\\\]?%s['\"]?" #l3 .hilight.shH .scheme.operator
+      hilight .hilight.shH 0x180 &spr "\\s*%s$" #l3 .hilight.sh .scheme.operator
+    !endif
+  !done
+  goto-position "\x87"
 !emacro
 
 ; buffer-init variables
@@ -84,7 +122,8 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   hilight .hilight.sh 0     ">>"              .scheme.operator
   hilight .hilight.sh 0     "<<"              .scheme.operator
   hilight .hilight.sh 0     "<<<"             .scheme.operator
-  ; here-documents, the end cannot be matched to the start so only the usual names
+  ; here-documents, these are the usual names, sh-heredoc-hilight adds any others used
+  set-variable .sh-heredoc-hilight.words "|EOF|EOT|END|"
   hilight .hilight.sh 0x80 "<<-?\\s?['\"\\\\]?EOF['\"]?" .hilight.shH .scheme.operator
   hilight .hilight.sh 0x80 "<<-?\\s?['\"\\\\]?EOT['\"]?" .hilight.shH .scheme.operator
   hilight .hilight.sh 0x80 "<<-?\\s?['\"\\\\]?END['\"]?" .hilight.shH .scheme.operator
@@ -216,6 +255,32 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   indent .hilight.sh    O "done"           -t
   indent .hilight.sh    i "#"
   indent .hilight.sh    e "\"" "\"" "\\"
+
+  ; leave here-documents alone, moving the end line would break the script, and indent the line after one from the line it was
+  ; opened on
+  0 define-macro sh-indent-change
+    set-variable #l3 $window-line
+    set-variable #l4 0
+    set-variable #l5 -1
+    set-position "\x87"
+    beginning-of-buffer
+    !repeat
+      !force sh-heredoc-next
+      !iif &or &not $status &not &les #l1 #l3  !break
+      set-variable #l4 #l2
+      set-variable #l6 #l1
+    !until &not &les #l2 #l3
+    goto-position "\x87"
+    !iif &not #l4  !return
+    !if &les #l4 #l3
+      !force indent-after-string #l6 #l4 "\\s*\\(\\(fi\\|done\\|esac\\|then\\|do\\|else\\|elif\\|in\\)\\>\\|}\\).*"
+      !iif $status  !return
+      set-variable #l5 #l0
+    !endif
+    set-variable .sh-indent-change.indent #l5
+    !abort
+  !emacro
+  3 indent .hilight.sh sh-indent-change
 !endif
 
 buffer-init-fhook "sh"

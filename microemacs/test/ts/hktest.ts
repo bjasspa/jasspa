@@ -14,6 +14,8 @@ const hktest_code_j = `hktest_string_e
    "hktest_string_f ${hktest_code_i + 'hktest_string_g'} hktest_string_h
 { hktest_string_i`; // hktest_comment six
 const hktest_code_k = hktest_code_j.replace(/[/'"`({]/g, ''); // hktest_comment seven
+const hktest_code_l2 = a.split(/[\]`/]/); const hktest_code_l3 = /[\]/`]/g; // hktest_comment regex
+const hktest_code_l4 = a.match(/[^\d\]/'"]/g) || /\[/; const hktest_code_l5 = /[\w/`]+/; const hktest_code_l6 = /ab[/]c/; const hktest_code_l7 = /[\w\d\]/`]/;
 const hktest_code_l = hktest_code_c / 2; // hktest_comment eight /
 
 enum hktest_item_enum {

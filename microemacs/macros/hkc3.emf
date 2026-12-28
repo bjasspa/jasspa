@@ -28,12 +28,21 @@ set-variable .fhook-c3.item-list-r1 "Func \CCb\\3\CCA"
 
 !if &not &exist .hilight.c3
   set-variable .hilight.c3  &pinc .hilight.next 1
+  set-variable .hilight.c3c &pinc .hilight.next 1
+  set-variable .hilight.c3d &pinc .hilight.next 1
 !endif
 
 !if &and &sin "h" .fhook-c3.setup &band .hilight.flags 0x02
   0 hilight .hilight.c3 0x00 $global-scheme
   ; Comments
-  hilight .hilight.c3 20 "/\\*" "*/" "" .scheme.comment
+  ; a /* comment can contain others, this supports 3 levels
+  hilight .hilight.c3 0x90 "/\\*" .hilight.c3c .scheme.comment
+  0 hilight .hilight.c3c 0 .scheme.comment
+  hilight .hilight.c3c 0x80 "\\*/" .hilight.c3 .scheme.comment
+  hilight .hilight.c3c 0x80 "/\\*" .hilight.c3d .scheme.comment
+  0 hilight .hilight.c3d 0 .scheme.comment
+  hilight .hilight.c3d 0x80 "\\*/" .hilight.c3c .scheme.comment
+  hilight .hilight.c3d 4 "/\\*" "*/" "" .scheme.comment
   hilight .hilight.c3 20 "<\\*" "*>" "" .scheme.comment
   hilight .hilight.c3  2 "//"           .scheme.comment
   ; Comment TODO's

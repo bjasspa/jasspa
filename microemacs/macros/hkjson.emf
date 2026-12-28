@@ -41,6 +41,15 @@ set-variable .fhook-json.command-desc  "|JSON \Hparse|JSON \Hformat|JSON \Hminif
   hilight .hilight.json 4 "\"" "\"" "\\"   .scheme.string
   hilight .hilight.json 0 "\"[^\\\\\"\n]+\"\\}:"   .scheme.keyword
   hilight .hilight.json 0 "\"[^\\\\\"\n]+\" +\\}:" .scheme.keyword
+  ; and names with up to 3 escaped characters
+  set-variable #l0 "[^\\\\\"\n]*"
+  set-variable #l1 #l0
+  set-variable #l2 3
+  !while &pdec #l2 1
+    set-variable #l1 &spr "%s\\\\.%s" #l1 #l0
+    hilight .hilight.json 0 &spr "\"%s\"\\}:" #l1 .scheme.keyword
+    hilight .hilight.json 0 &spr "\"%s\" +\\}:" #l1 .scheme.keyword
+  !done
   hilight .hilight.json 1 "false"          .scheme.constant
   hilight .hilight.json 1 "null"           .scheme.constant
   hilight .hilight.json 1 "true"           .scheme.constant

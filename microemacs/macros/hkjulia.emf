@@ -161,11 +161,11 @@ set-variable .fhook-julia.exec1   "\b%v[com]\b\b\b\b%\"%v[com]%\" \"%p%f\" %v[ar
 set-variable .fhook-julia.format1 "\brunic\brunic --version\b0\b\brunic -i %\"%f%\"\bRunic\b"
 set-variable .fhook-julia.lint1   "\bjulia\bjulia -e 'import ReLint;println(0)'\b0\b\bjulia -e 'import ReLint; ReLint.run_lint(\"%f\")'\bReLint\b"
 
-; leave the indent of lines within a multi-line string alone
+; leave the indent of lines within a multi-line string alone and indent the line after one from the line it was opened on
 0 define-macro julia-indent-change
-  !force indent-check-string "\"\"\"" "\\s*#.*"
+  !force indent-check-string "\"\"\"" "\\s*#.*" "\\s*\\(end\\|else\\|elseif\\|catch\\|finally\\)\\>.*"
   !if &not $status
-    set-variable .julia-indent-change.indent -1
+    set-variable .julia-indent-change.indent #l0
     !abort
   !endif
 !emacro

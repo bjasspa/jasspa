@@ -19,7 +19,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	balls.emf	bintools.emf	bookmark.emf	brag.emf	\
 	buffinit.emf	\
 	calc.emf	cc.emf		cfind.emf	cmacros.emf	\
-	codepage.emf	collapse.emf	comment.emf	\
+	cnfgcore.emf	codepage.emf	collapse.emf	comment.emf	\
 	cpascii.emf	cpcp1250.emf	cpcp1251.emf	cpcp1252.emf	\
 	cpcp1253.emf	cpcp1254.emf	cpcp437.emf	cpcp850.emf	\
 	cpcp866.emf	cpiso1.emf	cpiso15.emf	cpiso16.emf	\
@@ -34,14 +34,13 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	fold.emf	format.emf	freebsd.emf	ftp.emf		\
 	games.emf	gdiff.emf	gentagsc.emf	gentags.emf	\
 	git.emf		hearts.emf	\
-	hkada.emf	hkadoc.emf	hkapache.emf	hkapt.emf	\
-	hkasm.emf	\
+	hkada.emf	hkadoc.emf	hkapt.emf	hkasm.emf	\
 	hkasn1.emf	hkasp.emf	hkautoit.emf	hkawk.emf	\
 	hkbat.emf	hkbibtex.emf	hkbinary.emf	hkbison.emf	\
 	hkblist.emf	hkbnf.emf	\
-	hkc.emf		hkcfml.emf	hkcfms.emf	hkcobol.emf	\
-	hkcpp.emf	hkcs.emf	hkcss.emf	hkcygwin.emf	\
-	hkc3.emf	hkd.emf		hkdart.emf	\
+	hkc.emf		hkcfml.emf	hkcfms.emf	hkcnfg.emf	\
+	hkcobol.emf	hkcpp.emf	hkcs.emf	hkcss.emf	\
+	hkcygwin.emf	hkc3.emf	hkd.emf		hkdart.emf	\
 	hkdiff.emf	hkdirlst.emf	hkdirtre.emf	\
 	hkdoc.emf	hkdot.emf	hkdovecot.emf	\
 	hkehf.emf	hkemf.emf	hkerf.emf	hkerlang.emf	\
@@ -49,7 +48,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkf.emf		hkfetchmail.emf	hkfvwm.emf	\
 	hkgo.emf	hkgroovy.emf	\
 	hkfusion.emf	hkhaxe.emf	hkhask.emf	hkhtml.emf	\
-	hkidl.emf	hkimake.emf	hkinfo.emf	hkini.emf	\
+	hkidl.emf	hkimake.emf	hkinfo.emf	\
 	hkipipe.emf	hkiss.emf	\
 	hkjava.emf	hkjs.emf	hkjson.emf	hkjsp.emf	\
 	hkjst.emf	hkjulia.emf	hkkotlin.emf	\

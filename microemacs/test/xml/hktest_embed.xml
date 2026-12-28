@@ -25,4 +25,12 @@
     Rem hktest_comment rem
   </script>
   <p>hktest_code_xy</p>
+  <style type="text/css"> .hktest_code_xz { color: red; } /* hktest_comment css */ </style><p>hktest_code_ya</p>
+  <style>
+    /* hktest_comment css */
+    .hktest_code_yb {
+      content: "hktest_string_css /* x"; /* hktest_comment css */
+    }
+  </style>
+  <p title="hktest_string_yc">hktest_code_yd</p>
 </root>

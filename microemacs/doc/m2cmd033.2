@@ -965,7 +965,8 @@ current cursor position.
 .ad
 .PP
 With an argument of \fC3\fR,  \fBindent\fR  sets the indent change  callback  macro for the given indent  scheme. This
-macro is called  whenever the \*(mS  indenter is about to change the  indentation  of a line. The macro is called with
+macro is called  whenever the \*(mS  indenter is about to change the  indentation  of a line, or when not using C mode for
+every line indented as the macro may need to change one the indenter would not. The macro is called with
 the current  cursor set to the line whose indent is to change with a numeric  argument of the new indent level. If the
 macro sets its
 .Hl "command variable" set-variable 2

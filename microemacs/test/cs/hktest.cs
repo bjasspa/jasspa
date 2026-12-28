@@ -140,4 +140,11 @@ class hktest_item_functions_more
           hktest_string_v9 "); int hktest_code_v10;
         return y;
     }
+
+    public void hktest_func_hil_interpolated(int x) {
+        var s = $"hktest_string_i1 {hktest_code_i1["hktest_string_i2"]} // hktest_string_i3 {{ \" {x}"; int hktest_code_i2;
+        hktest_code_list.ForEach(y => {
+            hktest_code_lambda($"{(x ? "hktest_string_i4" : 'a')}hktest_string_i5");
+        });
+    }
 }

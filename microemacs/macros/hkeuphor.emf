@@ -143,11 +143,11 @@ set-variable .fhook-euphor.item-list-r4 "Proc \CCb\\2\CCA"
   indent .hilight.euphor e "`" "`" ""
 !endif
 
-; leave the indent of lines within a multi-line string alone
+; leave the indent of lines within a multi-line string alone and indent the line after one from the line it was opened on
 0 define-macro euphor-indent-change
-  !force indent-check-string "\"\"\"\\|`" "\\s*--.*"
+  !force indent-check-string "\"\"\"\\|`" "\\s*--.*" "\\s*\\(end\\|elsif\\|else\\|elsifdef\\|elsedef\\)\\>.*"
   !if &not $status
-    set-variable .euphor-indent-change.indent -1
+    set-variable .euphor-indent-change.indent #l0
     !abort
   !endif
 !emacro

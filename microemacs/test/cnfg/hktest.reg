@@ -1,0 +1,13 @@
+Windows Registry Editor Version 5.00
+
+; hktest_comment header
+[HKEY_CLASSES_ROOT\hktest_item_one]
+@="hktest_string_a \"%1\" ; x"
+"hktest_string_b"=dword:00000001
+hktest_body_one=1
+; hktest_comment one
+
+[HKEY_CLASSES_ROOT\hktest_item_two]
+"hktest_string_c"="C:\\dir\\"
+hktest_body_two=2
+hktest_code_a=hex:01,02

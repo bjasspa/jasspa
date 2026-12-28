@@ -38,6 +38,7 @@ set-variable .fhook-xml.exact -1
 
 !iif &not &exist fhook-vb  execute-file "hkvb"
 !iif &not &exist fhook-js  execute-file "hkjs"
+!iif &not &exist fhook-css  execute-file "hkcss"
 !iif &not &exist xml-forward-tag  execute-file "xmlutil"
 
 !if &not &exist .hilight.xml
@@ -71,6 +72,13 @@ set-variable .fhook-xml.exact -1
     hilight .hilight.xml 0x80 "<script\\s+type=\"text/vbscript[^>]*>" .hilight.vbscript .scheme.prepro
     hilight .hilight.vbscript 0x90 "</script>" 0    .scheme.prepro
   !endif
+  !if &exist .hilight.cssstyle
+    hilight .hilight.xml 0x80 "<style>" .hilight.cssstyle .scheme.prepro
+    hilight .hilight.xml 0x80 "<style\\s[^>]*>" .hilight.cssstyle .scheme.prepro
+    hilight .hilight.cssstyle 0x90 "</style>" 0     .scheme.prepro
+    hilight .hilight.cssv 0x90 "</style>" 0         .scheme.prepro
+    hilight .hilight.cssc 0x90 "</style>" 0         .scheme.prepro
+  !endif
 !endif
 
 !if &sin "d" .fhook-xml.setup
@@ -97,6 +105,15 @@ set-variable .fhook-xml.exact -1
     indent .indent.vbscript w "'[^<]*</script>" -t 0
     indent .indent.vbscript w "\\srem\\s[^<]*</script>" -t 0
   !endif
+  !if &exist .indent.cssstyle
+    indent .hilight.xmlT t "<style>" .indent.cssstyle
+    indent .hilight.xml  x "<style>" t .indent.cssstyle
+    indent .hilight.xmlT t "<style\\s[^>]*>" .indent.cssstyle
+    indent .hilight.xml  x "<style\\s[^>]*>" t .indent.cssstyle
+    indent .indent.cssstyle w "</style>" -t 0
+    indent .hilight.xmlT t "</style>" 0
+    indent .hilight.xml  o "</style>" -t
+  !endif
   indent .hilight.xmlT t "</script>" 0
   indent .hilight.xml  o "</script>" -t
   ; Define the indentation tokens. XML is well defined so there are
@@ -122,6 +139,11 @@ set-variable .fhook-xml.exact -1
       !return
     !endif
     set-variable :chook "js"
+  !elif &equ $result .indent.cssstyle
+    !if &seq :chook "css"
+      !return
+    !endif
+    set-variable :chook "css"
   !elif &exi :chook
     unset-variable :chook
   !else

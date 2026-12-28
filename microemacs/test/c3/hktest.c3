@@ -9,6 +9,7 @@ struct Foo
   char* hktest_code_c;
 }
 
+/* a /* b /* c */ */ hktest_comment four */ int hktest_code_k;
 int hktest_code_d = 'a'; /* hktest_comment two */ int hktest_code_e = 1;
 String hktest_code_f = "// hktest_string_a \" b"; int hktest_code_g;
 String hktest_code_h = `C:\hktest_string_b\`; int hktest_code_i;

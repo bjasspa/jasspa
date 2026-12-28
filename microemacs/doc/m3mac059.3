@@ -71,6 +71,15 @@ replace.
 The replace  string,  this  typically  includes a  \fItype\fR  and part of the
 search string.
 .LP
+The following can also be set for a search to not list some of the text it finds:
+.IP "\fB.\fIhookname\fB.item-list-x\fIx\fR"
+A regular expression, any text found by the search which this also matches is not listed.
+.IP "\fB.\fIhookname\fB.item-list-e\fIx\fR"
+A regular expression used with the above, the search continues from the end of the next match of this. Any \fC%s\fR in it is
+replaced by the first group of the search. This is used to skip a block, such as the code blocks of a
+.Ht markdown 9
+file.
+.LP
 On invocation of \fBitem-list\fR the buffer is searched and the results are presented in the
 \fC*item-list*\fR   window   appearing   at   the   left-hand   side   of  the
 window.  If  there  is no item  list  set up for the file  type  then an error

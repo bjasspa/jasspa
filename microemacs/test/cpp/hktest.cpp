@@ -135,4 +135,9 @@ class hktest_item_split
          * ignored in a comment */
         return hktest_code_split2;
     }
+    void hktest_code_lambda() {
+        std::for_each(a.begin(), a.end(), [&](int x) {
+            hktest_code_lambda2(x);
+        });
+    }
 };

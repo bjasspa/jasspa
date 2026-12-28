@@ -106,6 +106,24 @@ public class hktest_item_class implements hktest_item_interface {
     private  static URL   hktest_func_hil_spaces(T x) {
         return hktest_code_call_f(Foo.hktest_code_call_g(2));
     }
+
+    void hktest_func_hil_lambda() {
+        hktest_code_list.forEach(x -> {
+            if (x) {
+                hktest_code_lambda1();
+            }
+        });
+        String s = hktest_code_list.stream().map((a, b) -> { // hktest_comment lambda
+            return a;
+        }).collect(toList());
+        foo(new Runnable() {
+            public void hktest_func_run() {
+                hktest_code_list.forEach(x -> {
+                    hktest_code_lambda2();
+                });
+            }
+        });
+    }
 }
 
 record hktest_item_record(int a) {

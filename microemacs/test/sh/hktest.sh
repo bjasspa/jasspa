@@ -41,6 +41,21 @@ hktest_code_n=1
 cat <<-'END'
 don't hktest_string_i
 END
+hktest_func_three() {
+    if true; then
+        cat <<SQL
+  don't hktest_string_j
+if hktest_string_k
+SQL
+        while read hktest_code_o; do
+            echo $hktest_body_three
+        done <<-"_My.End"
+it's hktest_string_l
+SQL_
+	_My.End
+    fi
+    hktest_code_p=$((1 << SHIFT))
+}
 hktest_code_l=$((1 << 2)) # hktest_comment shift
 hktest_code_m=1
 hktest_func_one "$hktest_code_a"

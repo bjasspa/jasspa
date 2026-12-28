@@ -1,0 +1,142 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    Generic configuration file hook, .ini, .toml, .conf etc.
+; Authors:     Steven Phillips
+;
+; Notes:       The style of the file is described by a string of flags:
+;
+;                h    # comments
+;                s    ; comments
+;                b    ! comments
+;                c    // comments
+;                i    A comment can also follow other text, after a space
+;                e    = follows a key
+;                k    : follows a key
+;                t    [section] lines, with folding and an item list
+;                q    "..." and '...' strings
+;                x    <name ...> to </name> sections, with folding and an item list, and ${..} and %{..} variables
+;                m    toml values, """ and ''' strings, dates and { key = value }
+;
+;              The first comment flag is the one used by comment-line. The common sets of flags are given a name, the
+;              sub-type, otherwise the flags are the name. The first use of a sub-type runs cnfgcore.emf which creates
+;              fhook-cnfg-<sub-type> and its variables, :chook is set to cnfg-<sub-type> for comment-line, item-list etc.
+;
+;              The sub-type is taken from a "-!- <sub-type> -!-" in the first 2 lines, the file name or the first 150 lines.
+;              To add a file type which is the same as another, add its extension to major-mode and .exts & .ext-type.
+;
+define-macro fhook-cnfg
+  set-variable $buffer-mask "luh1"
+  set-variable #l8 #l9
+  cnfg-get-type #l8
+  cnfg-setup #l9
+  ; buffer-init uses the variables of the major mode
+  !iif &exi &cat ".hilight.cnfg-" #l9  set-variable .hilight.cnfg &ind &cat ".hilight.cnfg-" #l9
+  set-variable .fhook-cnfg.comment &ind &spr ".fhook-cnfg-%s.comment" #l9
+  set-variable :chook &cat "cnfg-" #l9
+  set-variable #l7 #l9
+  set-variable #l9 #l8
+  @# buffer-init
+  buffer-init-hooks
+  !iif &exi &cat "my-fhook-cnfg-" #l7  execute-named-command &cat "my-fhook-cnfg-" #l7
+!emacro
+
+set-variable .fhook-cnfg.types      "|ini|reg|toml|prop|env|git|unit|keyfile|apache|"
+set-variable .fhook-cnfg.type-flags "|shcet|setq|hietqm|hbek|hieq|hsietq|hset|het|hqx|"
+
+; .editorconfig is the same as the systemd files, type unit. A keyfile is the freedesktop & GLib key file format
+set-variable .fhook-cnfg.exts     "|ini|hpj|reg|rgy|toml|properties|env|gitconfig|gitmodules|desktop|editorconfig|service|socket|timer|target|mount|automount|slice|htaccess|"
+set-variable .fhook-cnfg.ext-type "|ini|ini|reg|reg|toml|prop|env|git|git|keyfile|unit|unit|unit|unit|unit|unit|unit|unit|apache|"
+
+; cnfg-setup <sub-type>: create the sub-type if this is the first use of it, also used by other hooks to hilight embedded code
+0 define-macro cnfg-setup
+  ; hilighting may have been enabled since it was created
+  !iif &and &exi &cat "fhook-cnfg-" @1 &or &not &sin "h" .fhook-cnfg.setup &exi &cat ".hilight.cnfg-" @1  !return
+  set-variable #l0 @1
+  !iif &set #l1 &lfi .fhook-cnfg.types #l0  set-variable #l1 &lget .fhook-cnfg.type-flags #l1
+  execute-file "cnfgcore" #l0 &con &seq #l1 "0" #l0 #l1
+!emacro
+
+; cnfg-get-type <content-id>: set #p9 to the sub-type of the current buffer
+0 define-macro cnfg-get-type
+  !if &xse @1 "-[*!]-[ \t]*\\(mode:[ \t]*\\)?\\([^ \t:;]+\\).*"
+    set-variable #l0 &slo @s2
+    !if &lfi .fhook-cnfg.types #l0
+      set-variable #p9 #l0
+      !return
+    !endif
+  !endif
+  set-variable #l0 &slo $buffer-bname
+  ; remove a <2> or a backup ~ or .~1~
+  !iif &xse #l0 "\\(.*[^~]\\)\\(<[0-9]+>\\|~\\|\\.~[0-9]+~\\)"  set-variable #l0 @s1
+  !if &xse #l0 "\\.env\\..*"
+    set-variable #p9 "env"
+    !return
+  !elif &xse #l0 ".*\\.\\([^.]+\\)"
+    !if &set #l1 &lfi .fhook-cnfg.exts @s1
+      set-variable #p9 &lget .fhook-cnfg.ext-type #l1
+      !return
+    !endif
+  !endif
+  ; most files in the apache directories are only a part of the configuration
+  !if &or &xse #l0 "\\(httpd\\|apache2?\\)\\.conf" &xse $buffer-fname ".*/\\(httpd\\|apache2?\\)/.*"
+    set-variable #p9 "apache"
+    !return
+  !endif
+  !if &xse $buffer-fname ".*/systemd/.*"
+    set-variable #p9 "unit"
+    !return
+  !endif
+  set-position "\x86"
+  cnfg-find "^[ \t]*#?[ \t]*<\\(IfModule\\|IfDefine\\|IfVersion\\|VirtualHost\\|Directory\\|DirectoryMatch\\|Files\\|FilesMatch\\|Location\\|LocationMatch\\|Proxy\\|Limit\\)[ \t][^\n]*>"
+  !if $result
+    goto-position "\x86"
+    set-variable #p9 "apache"
+    !return
+  !endif
+  set-variable #l0 ""
+  set-variable #l2 0
+  ; comments, the first one found is the main one
+  set-variable #l1 0
+  !while &len &set #l3 &lget "|#|;|//|" &inc #l1 1
+    cnfg-find &spr "^[ \t]*%s" #l3
+    !if $result
+      set-variable #l4 &mid "hsc" &sub #l1 1 1
+      !if &or &not #l2 &les $result #l2
+        set-variable #l2 $result
+        set-variable #l0 &cat #l4 #l0
+      !else
+        set-variable #l0 &cat #l0 #l4
+      !endif
+    !endif
+  !done
+  !iif &not #l2  set-variable #l0 "h"
+  set-variable #l1 0
+  !while &len &set #l3 &lget .cnfg-get-type.find &inc #l1 1
+    cnfg-find #l3
+    !iif $result  set-variable #l0 &cat #l0 &mid "iektq" &sub #l1 1 1
+  !done
+  goto-position "\x86"
+  !iif &set #l1 &lfi .fhook-cnfg.type-flags #l0  set-variable #l0 &lget .fhook-cnfg.types #l1
+  set-variable #p9 #l0
+!emacro
+; for flags i, e, k, t and q. A # colour is not taken as a comment, and a "#key=value" is a key, as often all are commented out
+set-variable .cnfg-get-type.find "\b^[ \t]*[^#; \t\n].*[ \t][#;]+[ \t]\b^[ \t]*\\([#;] ?[a-zA-Z_][-a-zA-Z0-9_.]*[ \t]*\\|[a-zA-Z_][^\"'#;:=\n]*\\)=\b^[ \t]*[a-zA-Z_][-a-zA-Z0-9_. ]*:\\([ \t]\\|$\\)\b^[ \t]*\\[[^]\n]+\\][ \t]*$\b[=: \t]\"[^\"\n]*\"[ \t]*[,;]?[ \t]*\\([#;].*\\)?$\b"
+
+; cnfg-find <regex>: set $result to the line of the first match in the first 150 lines, 0 if none
+0 define-macro cnfg-find
+  beginning-of-buffer
+  !force -150 search-buffer "me" @1
+  set-variable $result &con $status $window-line 0
+!emacro
+
+; buffer-init variables, used by all sub-types
+set-variable .fhook-cnfg.setup &reg "/history/fhook/cnfg" "fghiopx"
+set-variable .fhook-cnfg.setup-mask "aefghikmoptux"
+set-variable .fhook-cnfg.comment "|#||#|# | #|r|"
+
+buffer-init-fhook "cnfg"

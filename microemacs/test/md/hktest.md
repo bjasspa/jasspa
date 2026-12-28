@@ -16,6 +16,16 @@ hktest_code_f
 <!-- hktest_code_g
 ```
 
+```sh
+# hktest_code_j not a heading
+
+## hktest_code_k nor this
+```
+
+~~~
+# hktest_code_l nor this
+~~~
+
 hktest_code_h 5 * 3 hktest_code_i
 
 ## hktest_item_third

@@ -38,7 +38,7 @@ define-macro-file svn svn svn-add svn-blame svn-cat-file svn-checkout svn-commit
 define-macro-file format clean sort-lines-ignore-case transpose-region-line normal-tab tabs-to-spaces paragraph-to-line delete-indentation restyle-region restyle-buffer ifill-paragraph indent-increase indent-decrease
 define-macro-file tools change-company compile keep-buffer which diff rdiff xdiff diff-changes execute-tool uniq find-bfile find-cfile find-hfile reread-file reread-all save-kbd-macro
 define-macro-file cvs cvs cvs-add cvs-annotate cvs-cat-file cvs-checkout cvs-commit cvs-diff cvs-file-status cvs-gdiff cvs-log-file cvs-remove cvs-resolve cvs-setup cvs-status cvs-tag cvs-update
-define-macro-file misc save-all set-title encase open-line get-next-indent-change indent-check-string check-line-length number-items time compare-windows-exact display-whitespaces write-region execute-region
+define-macro-file misc save-all set-title encase open-line get-next-indent-change indent-check-string indent-after-string check-line-length number-items time compare-windows-exact display-whitespaces write-region execute-region
 define-macro-file cc cc-add cc-add-view cc-annotate cc-checkin cc-checkout cc-delete cc-describe cc-diff cc-explorer cc-merge cc-move cc-setup cc-status cc-uncheckout cc-update cc-vtree
 define-macro-file osdmisc insert-symbol buffer-setup alarm browse alias-path-setup file-type-setup file-tool-setup file-tool-menu shell-tool-setup find-setup
 define-macro-file games Arkanoid Balls Brag cross-word Fahtzee Hearts Mahjongg Match-It Matrix Metris Patience Triangle Typing
@@ -94,9 +94,10 @@ define-macro-file ftp
 16 major-mode "\\1" -2 "-[*!]-[ \t]*mode:[ \t]*\\([^ \t\n:;]+\\).*?-[*!]-"
 21 major-mode "php" ".php .php3 .php4 .php5 .phtml .inc" -1 "^<\\?php\\>"
 21 major-mode "xml" ".xml .xsl .xul .xaml .svg" -1 "<\\?xml"
+; before the others as some, e.g. smb.conf, have a mode of their own
+29 major-mode "cnfg" ".conf .cfg .cnf .ini .hpj .reg .rgy .toml .properties .env ^.env. .gitconfig .gitmodules .desktop .editorconfig .service .socket .timer .target .mount .automount .slice .htaccess" "Config File" -2 "-[*!]-[ \t]*\\(mode:[ \t]*\\)?\\(ini\\|reg\\|toml\\|prop\\|env\\|git\\|unit\\|keyfile\\|apache\\)[ \t:;].*?-[*!]-"
 5 major-mode "ada" ".ada .adb .ads"
 5 major-mode "adoc" ".tdoc .adoc .asciidoc"
-5 major-mode "apache" "httpd.conf"
 9 major-mode "apt" "Maven APT"
 13 major-mode "asm" ".asm .s .x86" "Assembler"
 1 major-mode "asn1"
@@ -141,7 +142,6 @@ define-macro-file ftp
 9 major-mode "idl" "OMG IDL"
 7 major-mode "imake" "imakefile" "imakefile .imake"
 13 major-mode "info" ".info /dir" "GNU Info" info info-on info-goto-link
-5 major-mode "ini" ".ini .hpj .reg .rgy .toml"
 5 major-mode "ipipe" "*compile* *icommand* *claude* *shell*" ishell claude gdb dbx perldb
 9 major-mode "iss" "Inno Setup Script"
 5 major-mode "java" ".java .jav"

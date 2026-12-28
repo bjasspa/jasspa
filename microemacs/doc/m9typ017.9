@@ -66,6 +66,10 @@ strings using the
 command and visual inserting abbreviations using the mouse by the
 .Ht abbrev-list 3
 macro. 
+.IP "\fBHere-documents\fR"
+Here-documents are hilighted as a string and their lines, including the end line, are not changed by the auto indent. The
+end words used are found when the file is loaded, so if a new one is typed, other than \fCEOF\fR, \fCEOT\fR or \fCEND\fR,
+it is not hilighted until the file is reloaded.
 .IP "\fBFolding and Information Hiding\fR"
 Generic  folding is enabled  within the Shell files. The folds occur about
 functions, defined as either \fBfunction name\fR or \fBname()\fR on the left-hand
