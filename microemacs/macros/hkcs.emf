@@ -112,6 +112,7 @@ set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
   hilight .hilight.cs 1    "implicit"   .scheme.type
   hilight .hilight.cs 1    "in"         .scheme.keyword
   hilight .hilight.cs 1    "int"        .scheme.type
+  hilight .hilight.cs 1    "IntPtr"     .scheme.type
   hilight .hilight.cs 1    "interface"  .scheme.keyword
   hilight .hilight.cs 1    "internal"   .scheme.operator
   hilight .hilight.cs 1    "is"         .scheme.operator
@@ -182,7 +183,7 @@ set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
     hilight .hilight.csfm 0x80 "\\}\\S" .hilight.cs $global-scheme
     hilight .hilight.csfq 0x80 "\\}\\S" .hilight.cs $global-scheme
     set-variable #l1 0
-    !while &len &set #l2 &lget "|bool|byte|char|decimal|double|float|int|long|object|sbyte|short|string|uint|ulong|ushort|void|" &inc #l1 1
+    !while &len &set #l2 &lget "|bool|byte|char|decimal|double|float|int|IntPtr|long|object|sbyte|short|string|uint|ulong|ushort|void|" &inc #l1 1
       hilight .hilight.cs 0x81 #l2 .hilight.csfn .scheme.type
       hilight .hilight.cs 1 &cat #l2 "$" .scheme.type
       hilight .hilight.csft 1 #l2 .scheme.type
