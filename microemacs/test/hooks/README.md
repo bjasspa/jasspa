@@ -31,6 +31,7 @@ it, all lower case. Anything may follow the names shown, so they can be kept uni
 | `hktest_func_x`       | a function, must be in the item list |
 | `hktest_func_hil_x`   | as `hktest_func_x`, must also be hilighted as a function name |
 | `hktest_code_call_x`  | as `hktest_code`, must not be hilighted as a function name |
+| `hktest_code_key_x`   | as `hktest_code`, must be hilighted, e.g. the name of a setting |
 | `hktest_item_x`       | anything else which must be in the item list, may be hilighted as a string |
 | `hktest_body_x`       | in the body of something which folds, a different name in each, may be hilighted as a string |
 | `hktest_indent`       | in a comment, the file type has auto indent |

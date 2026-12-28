@@ -99,7 +99,7 @@ When bit \fB0x04\fR is clear, the value remains unchanged unless this is the
 initial creation call, in which case the value is set to ".\fIid\fR".
 .IP
 Extension-list values are not concatenated when the \fIextension-list\fR is
-redefined, the full list of extensions must always be provided. The extension
+redefined, the full list of extensions must always be provided, up to a limit of 511 characters. The extension
 comparison is always case insensitive to ensure consistent behaviour across
 all platforms.
 .IP \fB0x08\fR

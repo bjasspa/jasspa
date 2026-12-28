@@ -18,6 +18,10 @@
 .XI rgy - "Registry file"
 .XI toml - "Tom's obvious minimal language file"
 .XI apache - "Apache configuration file"
+.XI samba - "Samba smb.conf configuration file"
+.XI dovecot - "Dovecot configuration file"
+.XI named - "BIND named.conf configuration file"
+.XI fvwm - "FVWM configuration file"
 .XI properties - "Java properties file"
 .XI desktop - "Desktop entry file"
 .SH SYNOPSIS
@@ -56,6 +60,20 @@ cnfg \- Configuration files
 .br
 \fBhttpd.conf\fR, \fBapache2.conf\fR, \fB.htaccess\fR \- Apache configuration Files
 .br
+\fBsmb.conf\fR \- Samba configuration File
+.br
+\fBdovecot.conf\fR, \fB.conf.ext\fR \- Dovecot configuration Files
+.br
+\fBnamed.conf\fR, \fBnamed.conf.*\fR \- BIND configuration Files
+.br
+\fBmaster.cf\fR, \fBaliases\fR \- Postfix master and aliases Files, see
+.Ht postfix 9
+for \fBmain.cf\fR
+.br
+\fB.fvwm\fR, \fB.fvwmrc\fR, \fB.fvwm2rc\fR \- FVWM window manager configuration Files
+.br
+\fBconfig\fR \- Configuration File, including \fC.fvwm/config\fR and \fC.git/config\fR
+.br
 \fB.service\fR, \fB.socket\fR, \fB.timer\fR, \fB.target\fR, \fB.mount\fR, \fB.automount\fR, \fB.slice\fR \- systemd unit Files
 .ad
 .SH DESCRIPTION
@@ -85,9 +103,16 @@ The common styles have a name:
 \fC#\fR comment lines, quoted strings and \fC<\fR\fIname\fR\fC ...>\fR to \fC</\fR\fIname\fR\fC>\fR sections, which can be
 nested. Also used for any \fB.conf\fR file in an \fCapache\fR, \fCapache2\fR or \fChttpd\fR directory, or which has a section
 such as \fC<VirtualHost>\fR or \fC<IfModule>\fR.
+.IP "\fBsamba\fR"
+\fC#\fR and \fC;\fR comment lines, quoted strings and variables such as \fC%U\fR.
+.IP "\fBdovecot\fR"
+\fC#\fR comments, quoted strings, variables and \fIname\fR\fC {\fR to \fC}\fR sections, which can be nested. Also used for any
+\fB.conf\fR file in a \fCdovecot\fR directory.
+.IP "\fBnamed\fR"
+\fC//\fR, \fC#\fR and \fC/* */\fR comments, quoted strings and \fIname\fR\fC {\fR to \fC}\fR sections.
 .RE
 .IP
-The sub-type is taken from the file extension. For any other file the first 150 lines are searched for comments, sections etc.
+The sub-type is taken from the file name or its directory. For any other file the first 150 lines are searched for comments, sections etc.
 To set it, include its name in the first two lines of the file, e.g.
 .CS
 # -!- toml -!-
@@ -96,7 +121,8 @@ To set it, include its name in the first two lines of the file, e.g.
 Comments, sections, the names of settings, strings, numbers and values such as \fCtrue\fR are differentiated.
 .IP "\fBFolding and Information Hiding\fR"
 In files with sections, folds occur about lines with a leading square bracket \fB[\fR on the left-hand margin, or for
-Apache files, about the section the cursor is in.
+files with \fC<\fR\fIname\fR\fC>\fR or \fIname\fR\fC {\fR sections, about the section the cursor is in. The end of a section must
+have the same indent as its start.
 .Ht collapse-all 3
 (un)folds all regions in the file,
 .Ht collapse-current 3
@@ -115,9 +141,7 @@ The short cut keys used within the buffer are:
 .SH NOTES
 As well as \fCmy-fhook-cnfg\fR, a macro called \fCmy-fhook-cnfg-\fR\fIsub-type\fR, e.g. \fCmy-fhook-cnfg-toml\fR, is executed if defined.
 .PP
-Configuration files with many known settings have a file type of their own, see
-.Ht samba 9
-and
+The main Postfix configuration file has a file type of its own, see
 .Ht postfix 9 .
 .SH BUGS
 None reported.

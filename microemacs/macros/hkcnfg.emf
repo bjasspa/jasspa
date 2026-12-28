@@ -14,20 +14,28 @@
 ;                s    ; comments
 ;                b    ! comments
 ;                c    // comments
+;                a    /* .. */ comments
 ;                i    A comment can also follow other text, after a space
 ;                e    = follows a key
 ;                k    : follows a key
 ;                t    [section] lines, with folding and an item list
 ;                q    "..." and '...' strings
-;                x    <name ...> to </name> sections, with folding and an item list, and ${..} and %{..} variables
+;                x    <name ...> to </name> sections, with folding and an item list
+;                n    name { to } sections, which can be nested, with folding and an item list
+;                v    $name, ${..}, $(..), %{..} and %x variables
 ;                m    toml values, """ and ''' strings, dates and { key = value }
 ;
 ;              The first comment flag is the one used by comment-line. The common sets of flags are given a name, the
 ;              sub-type, otherwise the flags are the name. The first use of a sub-type runs cnfgcore.emf which creates
 ;              fhook-cnfg-<sub-type> and its variables, :chook is set to cnfg-<sub-type> for comment-line, item-list etc.
 ;
-;              The sub-type is taken from a "-!- <sub-type> -!-" in the first 2 lines, the file name or the first 150 lines.
-;              To add a file type which is the same as another, add its extension to major-mode and .exts & .ext-type.
+;              The sub-type is taken from the first of these which gives one:
+;                a "-!- <sub-type> -!-" in the first 2 lines, an extension can also be used
+;                the file name, .names, or its extension, .exts
+;                a directory it is in, .dirs, as most are only a part of a configuration
+;                the first 150 lines
+;              To add a file type which is the same as another, add its extension to major-mode and .exts & .ext-type. The type
+;              can also be the flags.
 ;
 define-macro fhook-cnfg
   set-variable $buffer-mask "luh1"
@@ -45,12 +53,19 @@ define-macro fhook-cnfg
   !iif &exi &cat "my-fhook-cnfg-" #l7  execute-named-command &cat "my-fhook-cnfg-" #l7
 !emacro
 
-set-variable .fhook-cnfg.types      "|ini|reg|toml|prop|env|git|unit|keyfile|apache|"
-set-variable .fhook-cnfg.type-flags "|shcet|setq|hietqm|hbek|hieq|hsietq|hset|het|hqx|"
+set-variable .fhook-cnfg.types      "|ini|reg|toml|prop|env|git|unit|keyfile|apache|samba|dovecot|named|"
+set-variable .fhook-cnfg.type-flags "|shcet|setq|hietqm|hbek|hieqv|hsietq|hsetv|het|hqxv|hsetqv|hieqnv|chaiqn|"
 
 ; .editorconfig is the same as the systemd files, type unit. A keyfile is the freedesktop & GLib key file format
-set-variable .fhook-cnfg.exts     "|ini|hpj|reg|rgy|toml|properties|env|gitconfig|gitmodules|desktop|editorconfig|service|socket|timer|target|mount|automount|slice|htaccess|"
-set-variable .fhook-cnfg.ext-type "|ini|ini|reg|reg|toml|prop|env|git|git|keyfile|unit|unit|unit|unit|unit|unit|unit|unit|apache|"
+set-variable .fhook-cnfg.exts     "|ini|hpj|reg|rgy|toml|properties|env|gitconfig|gitmodules|desktop|editorconfig|service|socket|timer|target|mount|automount|slice|htaccess|fvwm|fvwmrc|fvwm2rc|"
+set-variable .fhook-cnfg.ext-type "|ini|ini|reg|reg|toml|prop|env|git|git|keyfile|unit|unit|unit|unit|unit|unit|unit|unit|apache|hq|hq|hq|"
+
+; master.cf and aliases are postfix files, main.cf has its own hook
+set-variable .fhook-cnfg.names     "|httpd.conf|apache.conf|apache2.conf|smb.conf|dovecot.conf|named.conf|master.cf|aliases|"
+set-variable .fhook-cnfg.name-type "|apache|apache|apache|samba|dovecot|named|hv|hkq|"
+
+set-variable .fhook-cnfg.dirs     "|/apache/|/apache2/|/httpd/|/systemd/|/etc/samba/|/dovecot/|/.fvwm/|/.git/|"
+set-variable .fhook-cnfg.dir-type "|apache|apache|apache|unit|samba|dovecot|hq|git|"
 
 ; cnfg-setup <sub-type>: create the sub-type if this is the first use of it, also used by other hooks to hilight embedded code
 0 define-macro cnfg-setup
@@ -68,13 +83,22 @@ set-variable .fhook-cnfg.ext-type "|ini|ini|reg|reg|toml|prop|env|git|git|keyfil
     !if &lfi .fhook-cnfg.types #l0
       set-variable #p9 #l0
       !return
+    !elif &set #l1 &lfi .fhook-cnfg.exts #l0
+      set-variable #p9 &lget .fhook-cnfg.ext-type #l1
+      !return
     !endif
   !endif
   set-variable #l0 &slo $buffer-bname
   ; remove a <2> or a backup ~ or .~1~
   !iif &xse #l0 "\\(.*[^~]\\)\\(<[0-9]+>\\|~\\|\\.~[0-9]+~\\)"  set-variable #l0 @s1
-  !if &xse #l0 "\\.env\\..*"
+  !if &set #l1 &lfi .fhook-cnfg.names #l0
+    set-variable #p9 &lget .fhook-cnfg.name-type #l1
+    !return
+  !elif &xse #l0 "\\.env\\..*"
     set-variable #p9 "env"
+    !return
+  !elif &xse #l0 "named\\.conf\\..*"
+    set-variable #p9 "named"
     !return
   !elif &xse #l0 ".*\\.\\([^.]+\\)"
     !if &set #l1 &lfi .fhook-cnfg.exts @s1
@@ -82,15 +106,13 @@ set-variable .fhook-cnfg.ext-type "|ini|ini|reg|reg|toml|prop|env|git|git|keyfil
       !return
     !endif
   !endif
-  ; most files in the apache directories are only a part of the configuration
-  !if &or &xse #l0 "\\(httpd\\|apache2?\\)\\.conf" &xse $buffer-fname ".*/\\(httpd\\|apache2?\\)/.*"
-    set-variable #p9 "apache"
-    !return
-  !endif
-  !if &xse $buffer-fname ".*/systemd/.*"
-    set-variable #p9 "unit"
-    !return
-  !endif
+  set-variable #l1 0
+  !while &len &set #l3 &lget .fhook-cnfg.dirs &inc #l1 1
+    !if &sin #l3 $buffer-fname
+      set-variable #p9 &lget .fhook-cnfg.dir-type #l1
+      !return
+    !endif
+  !done
   set-position "\x86"
   cnfg-find "^[ \t]*#?[ \t]*<\\(IfModule\\|IfDefine\\|IfVersion\\|VirtualHost\\|Directory\\|DirectoryMatch\\|Files\\|FilesMatch\\|Location\\|LocationMatch\\|Proxy\\|Limit\\)[ \t][^\n]*>"
   !if $result
@@ -102,10 +124,10 @@ set-variable .fhook-cnfg.ext-type "|ini|ini|reg|reg|toml|prop|env|git|git|keyfil
   set-variable #l2 0
   ; comments, the first one found is the main one
   set-variable #l1 0
-  !while &len &set #l3 &lget "|#|;|//|" &inc #l1 1
+  !while &len &set #l3 &lget "|#|;|//|/[*]|" &inc #l1 1
     cnfg-find &spr "^[ \t]*%s" #l3
     !if $result
-      set-variable #l4 &mid "hsc" &sub #l1 1 1
+      set-variable #l4 &mid "hsca" &sub #l1 1 1
       !if &or &not #l2 &les $result #l2
         set-variable #l2 $result
         set-variable #l0 &cat #l4 #l0
@@ -118,14 +140,14 @@ set-variable .fhook-cnfg.ext-type "|ini|ini|reg|reg|toml|prop|env|git|git|keyfil
   set-variable #l1 0
   !while &len &set #l3 &lget .cnfg-get-type.find &inc #l1 1
     cnfg-find #l3
-    !iif $result  set-variable #l0 &cat #l0 &mid "iektq" &sub #l1 1 1
+    !iif $result  set-variable #l0 &cat #l0 &mid "iektqnv" &sub #l1 1 1
   !done
   goto-position "\x86"
   !iif &set #l1 &lfi .fhook-cnfg.type-flags #l0  set-variable #l0 &lget .fhook-cnfg.types #l1
   set-variable #p9 #l0
 !emacro
-; for flags i, e, k, t and q. A # colour is not taken as a comment, and a "#key=value" is a key, as often all are commented out
-set-variable .cnfg-get-type.find "\b^[ \t]*[^#; \t\n].*[ \t][#;]+[ \t]\b^[ \t]*\\([#;] ?[a-zA-Z_][-a-zA-Z0-9_.]*[ \t]*\\|[a-zA-Z_][^\"'#;:=\n]*\\)=\b^[ \t]*[a-zA-Z_][-a-zA-Z0-9_. ]*:\\([ \t]\\|$\\)\b^[ \t]*\\[[^]\n]+\\][ \t]*$\b[=: \t]\"[^\"\n]*\"[ \t]*[,;]?[ \t]*\\([#;].*\\)?$\b"
+; for flags i, e, k, t, q, n and v. A # colour is not taken as a comment, and a "#key=value" is a key, as often all are commented out
+set-variable .cnfg-get-type.find "\b^[ \t]*[^#; \t\n].*[ \t]\\([#;]+\\|//\\)[ \t]\b^[ \t]*\\([#;] ?[a-zA-Z_][-a-zA-Z0-9_.]*[ \t]*\\|[a-zA-Z_][^\"'#;:=\n]*\\)=\b^[ \t]*[a-zA-Z_][-a-zA-Z0-9_. ]*:\\([ \t]\\|$\\)\b^[ \t]*\\[[^]\n]+\\][ \t]*$\b[=: \t]\"[^\"\n]*\"[ \t]*[,;]?[ \t]*\\([#;].*\\)?$\b^[ \t]*[^#;{} \t\n][^#\n]*{[ \t]*\\([#;/].*\\)?$\b^[ \t]*[^#; \t\n].*\\([$][a-zA-Z_{]\\|%{\\)\b"
 
 ; cnfg-find <regex>: set $result to the line of the first match in the first 150 lines, 0 if none
 0 define-macro cnfg-find

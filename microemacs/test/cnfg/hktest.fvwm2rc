@@ -1,5 +1,6 @@
 # hktest_comment header
 # hktest_comment_cont
+hktest_code_key_a 1
 Style "hktest_string_a" BackColor #ff0000, hktest_code_a
 # hktest_comment one
 AddToMenu hktest_code_b "# hktest_string_b" Title

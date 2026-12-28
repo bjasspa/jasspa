@@ -400,7 +400,7 @@ int
 majorMode(int f, int n)
 {
     meMajorMode *mm;
-    meUByte id[meMAJORMODE_ID_SIZE], lbl[meMAJORMODE_CIDL_SIZE], extList[128], name[128], cidr[256];
+    meUByte id[meMAJORMODE_ID_SIZE], lbl[meMAJORMODE_CIDL_SIZE], extList[meMAJORMODE_EXTL_SIZE], name[128], cidr[256];
     int cidl;
 
     if(!f)
@@ -466,7 +466,7 @@ majorMode(int f, int n)
     else if((meGetString((meUByte *)"Major-mode",MLLOWER|MLMAJORMODE,0,id,32) <= 0) || (id[0] == '\0'))
         return meFALSE;
     if(((n & 2) && (meGetString((meUByte *)"CID label",0,0,lbl,meMAJORMODE_CIDL_SIZE) <= 0)) ||
-       ((n & 4) && (meGetString((meUByte *)"Extension list",0,0,extList,128) <= 0)) ||
+       ((n & 4) && (meGetString((meUByte *)"Extension list",0,0,extList,meMAJORMODE_EXTL_SIZE) <= 0)) ||
        ((n & 8) && (meGetString((meUByte *)"Name",0,0,name,128) <= 0)) ||
        ((n & 16) && ((meGetString((meUByte *)"CID lines",0,0,cidr,16) <= 0) || ((cidl = meAtoi(cidr)) == 0) ||
                      (cidl < -255) || (cidl > 255) ||

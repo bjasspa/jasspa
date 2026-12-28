@@ -720,6 +720,7 @@ typedef struct meMajorMode
 } meMajorMode;
 #define meMAJORMODE_ID_SIZE 16
 #define meMAJORMODE_CIDL_SIZE 32
+#define meMAJORMODE_EXTL_SIZE 512
 #endif
 
 #if MEOPT_NARROW

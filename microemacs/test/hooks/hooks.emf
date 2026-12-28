@@ -195,6 +195,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
       set-variable #l6 &not &or #l4 #l5
       ; a call is not hilighted as a function, a definition is if the hook can do all of them
       !iif &and &sin "hktest_code_call" #l0 &equ #l1 .scheme.function  set-variable #l6 0
+      !iif &and &sin "hktest_code_key" #l0 &equ #l1 $global-scheme  set-variable #l6 0
       !iif &and &sin "hktest_func_hil" #l0 &not &equ #l1 .scheme.function  set-variable #l6 0
     !endif
     !if &not #l6
