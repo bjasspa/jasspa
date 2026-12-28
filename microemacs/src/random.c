@@ -1846,8 +1846,9 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth);
 /* set while indenting a line which has none of these strings before it, so there is no need to look for them */
 static meUByte mlsNone=0, mlsSeen=0;
 
-/* the lines looked at while indenting a line, most are needed many times. Only valid when used is mlsCount and mlsKeep set */
-#define mlsKEPT 1024
+/* the last few lines looked at while indenting a line, the line being indented is needed many times but few others are so
+ * having more makes little difference. Only valid when used is mlsCount and mlsKeep set */
+#define mlsKEPT 16
 typedef struct {
     meLine *lp, *olp;
     meUInt  used;
