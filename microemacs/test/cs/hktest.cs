@@ -83,3 +83,23 @@ class hktest_item_raw
         return """hktest_string_raw3 "x" { """;
     }
 }
+
+class hktest_item_verbatim
+{
+    string hktest_code_v1 = @"x="""""; int hktest_code_v2;
+    string hktest_code_v3 = @"C:\"; int hktest_code_v4;
+    int hktest_body_verbatim(int a)
+    {
+        foo(@"hktest_string_v1 ""a"" (
+  hktest_string_v2 // it's {
+hktest_string_v3 ""\""", 2); int hktest_code_v5;
+        foo("""
+            hktest_string_v4 @"b
+            """, 2);
+        var hktest_code_v6 = $@"
+          ""hktest_string_v5"" }
+     "; var hktest_code_v7 = @$"hktest_string_v6 {
+  "; // hktest_comment v7
+        return hktest_code_v7;
+    }
+}

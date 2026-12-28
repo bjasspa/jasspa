@@ -2874,7 +2874,7 @@ int
 indent(int f, int n)
 {
 #define noINDTYPES 13
-    static meUByte ctypesChar[meHICMODE_SIZE+2]="sbecxwalmu";
+    static meUByte ctypesChar[meHICMODE_SIZE+2]="sbecxwalmqu";
     static meUByte typesChar[(noINDTYPES*2)+1]="bcefinostuvwxBCEFINOSTUVWX";
     static meUShort typesFlag[noINDTYPES]= {
         INDBRACKETOPEN, INDCONTINUE, INDEXCLUSION, INDFIXED, INDIGNORE, INDNEXTONWARD,
@@ -2901,7 +2901,7 @@ indent(int f, int n)
         meIndentGetFlags(root) = itype ;
         if(itype & HICMODE)
         {
-            /* Initialise to t 0 t 3/2t 0 0 -t -1 and no CommentContinue */
+            /* Initialise to t 0 t 3/2t 0 0 -t -1 and no CommentContinue or multi-line strings */
             root->token[0] = (meUByte) 0x84;
             root->token[1] = (meUByte) 0x00;
             root->token[2] = (meUByte) 0x84;
@@ -2911,6 +2911,7 @@ indent(int f, int n)
             root->token[6] = (meUByte) 0xc4;
             root->token[7] = (meUByte) (INDNUMNEG|INDNUMOFFSETMASK);
             root->token[8] = (meUByte) 0x41;
+            root->token[9] = (meUByte) 0x00;
         }
         else
         {
@@ -2980,7 +2981,13 @@ indent(int f, int n)
         if((itype = mlCharReply((meUByte *)"Type: ",0,ctypesChar,NULL)) == -1)
             return meFALSE ;
         itype = (int) (((meUByte *)meStrchr(ctypesChar,itype)) - ctypesChar) ;
-        if(itype < meHICMODE_SIZE)
+        if(itype == 9)
+        {
+            if(meGetString((meUByte *)"String types",0,0,buf,meBUF_SIZE_MAX) <= 0)
+                return meFALSE ;
+            meIndentGetStringTypes(root) = (meUByte) meAtoi(buf) ;
+        }
+        else if(itype < meHICMODE_SIZE)
         {
             if((n = meGetIndent((meUByte *)"Indent")) < 0)
                 return meFALSE ;

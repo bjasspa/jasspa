@@ -1815,13 +1815,42 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth);
 #define MTNW_SKIPHASH  0x08
 #define MTNW_SIMPLE    0x10
 
-/* Support for the strings which can go over several lines, the """ ... """ of Java & C# and C++ R"x( ... )x". The
- * number of lines looked back is limited so files which don't have any are not slowed down */
+/* Support for the strings which can go over several lines, the """ ... """ of Java & C#, C# @"..." and C++ R"x( ... )x".
+ * The number of lines looked back is limited so files which don't have any are not slowed down */
 #define mlsMAX_LINES 1000
 #define mlsMAX_DELIM 16
 
 /* set while indenting a line which has none of these strings before it, so there is no need to look for them */
 static meUByte mlsNone=0, mlsSeen=0;
+
+/* the lines looked at while indenting a line, most are needed many times. Only valid when used is mlsCount and mlsKeep set */
+#define mlsKEPT 1024
+typedef struct {
+    meLine *lp, *olp;
+    meUInt  used;
+    int     off;
+    meUByte close[mlsMAX_DELIM+3];
+} mlsLINE;
+static mlsLINE mlsLines[mlsKEPT];
+static meUInt mlsCount=0;
+static int mlsKeep=0;
+/* offset of the open quote of the last C# @"..." found by mlsGetOpen */
+static int mlsVerbOff=0;
+
+/* the types of multi-line string the buffer's indent supports, set by mlsGetTypes */
+static meUByte mlsTypes=0;
+
+static int
+mlsGetTypes(meBuffer *bp)
+{
+#if MEOPT_HILIGHT
+    if(bp->indent && (meIndentGetFlags(indents[bp->indent]) & HICMODE))
+        mlsTypes = meIndentGetStringTypes(indents[bp->indent]);
+    else
+#endif
+        mlsTypes = 0;
+    return mlsTypes;
+}
 
 /* is this a comment line? These are not checked for strings */
 static int
@@ -1832,15 +1861,120 @@ mlsIsComment(meUByte *ss)
     return ((ss[0] == '*') || ((ss[0] == '/') && ((ss[1] == '/') || (ss[1] == '*'))));
 }
 
-/* find the next """ which is not \""" */
+/* find the " which closes a C# @"..." string, a "" is a quote within it */
+static meUByte *
+mlsVerbClose(meUByte *ss)
+{
+    while((ss = meStrchr(ss,'"')) != NULL)
+    {
+        if(ss[1] != '"')
+            return ss;
+        ss += 2;
+    }
+    return NULL;
+}
+
+/* find the next C# @"..." string from ss, which must be in code. Returns the position of the open quote and sets close
+ * to its close quote, or NULL if it goes on to the next line */
+static meUByte *
+mlsFindVerb(meUByte *text, meUByte *ss, meUByte **close)
+{
+    meUByte cc, *es;
+
+    if(!(mlsTypes & HICSTRVERB) || (meStrchr(ss,'@') == NULL) || mlsIsComment(text))
+        return NULL;
+    for( ; (cc=*ss) != '\0' ; ss++)
+    {
+        if(cc == '/')
+        {
+            if(ss[1] == '/')
+                break;
+            if((ss[1] == '*') && ((ss = meStrstr(ss+2,"*/")) == NULL))
+                break;
+        }
+        else if(cc == '\'')
+        {
+            if((ss[1] == '\\') && (ss[2] != '\0') && ((es = meStrchr(ss+3,'\'')) != NULL))
+                ss = es;
+            else if((ss[1] != '\0') && (ss[2] == '\''))
+                ss += 2;
+        }
+        else if(cc == '"')
+        {
+            if((ss != text) && ((ss[-1] == '@') || ((ss[-1] == '$') && (ss-1 != text) && (ss[-2] == '@'))))
+            {
+                *close = mlsVerbClose(ss+1);
+                return ss;
+            }
+            if((mlsTypes & HICSTRTRIPLE) && (ss[1] == '"') && (ss[2] == '"'))
+            {
+                if((ss = meStrstr(ss+3,"\"\"\"")) == NULL)
+                    break;
+                ss += 2;
+            }
+            else
+            {
+                while(((cc=*++ss) != '\0') && (cc != '"'))
+                    if((cc == '\\') && (*++ss == '\0'))
+                        break;
+                if(*ss == '\0')
+                    break;
+            }
+        }
+    }
+    return NULL;
+}
+
+/* Does a C# @"..." string opened on line lp go over the end of the line? Returns -1 if not, 0 if it is closed before the
+ * start of line tlp, or 1 if tlp starts within it (or one opened after it) and sets olp and open to its open quote */
+static int
+mlsVerbOpen(meLine *lp, meLine *tlp, meLine **olp, meUByte **open)
+{
+    meUByte *ss=lp->text, *es;
+    int ret=-1;
+
+    for(;;)
+    {
+        while(((ss=mlsFindVerb(lp->text,ss,&es)) != NULL) && (es != NULL))
+            ss = es+1;
+        if(ss == NULL)
+            return ret;
+        *olp = lp;
+        *open = ss;
+        ret = 0;
+        do {
+            if((lp=meLineGetNext(lp)) == tlp)
+                return 1;
+        } while((ss=mlsVerbClose(lp->text)) == NULL);
+        ss++;
+    }
+}
+
+/* find the next """ which is not \""" or part of a C# @"..." string */
 static meUByte *
 mlsFindTriple(meUByte *text, meUByte *ss)
 {
+    meUByte *vs, *es;
+
+    if(!(mlsTypes & HICSTRTRIPLE))
+        return NULL;
     while((ss = meStrstr(ss,"\"\"\"")) != NULL)
     {
         if((ss == text) || (ss[-1] != '\\'))
-            return mlsIsComment(text) ? NULL:ss;
-        ss += 3;
+        {
+            if(mlsIsComment(text))
+                return NULL;
+            vs = text;
+            while(((vs=mlsFindVerb(text,vs,&es)) != NULL) && (es != NULL) && (es < ss))
+                vs = es+1;
+            if((vs == NULL) || (vs > ss))
+                return ss;
+            if(es == NULL)
+                return NULL;
+            ss = es+1;
+        }
+        else
+            ss += 3;
     }
     return NULL;
 }
@@ -1849,6 +1983,8 @@ mlsFindTriple(meUByte *text, meUByte *ss)
 static meUByte *
 mlsFindRaw(meUByte *text, meUByte *ss, meUByte *close)
 {
+    if(!(mlsTypes & HICSTRRAW))
+        return NULL;
     while((ss = meStrstr(ss,"R\"")) != NULL)
     {
         int ii=0;
@@ -1873,16 +2009,18 @@ mlsFindRaw(meUByte *text, meUByte *ss, meUByte *close)
 }
 
 /* Is the start of the given line within a multi-line string? If so returns the line it was opened on and sets close
- * to the string which closes it. Sets mlsSeen if there are any multi-line strings */
+ * to the string which closes it, looking back at most max lines. Sets mlsSeen if there are any multi-line strings */
+static meLine *mlsGetOpen(meBuffer *bp, meLine *tlp, meUByte *close, int max);
+
 static meLine *
-mlsGetOpen(meBuffer *bp, meLine *tlp, meUByte *close)
+mlsLookBack(meBuffer *bp, meLine *tlp, meUByte *close, int max)
 {
-    meLine *lp=tlp, *olp=NULL;
+    meLine *lp=tlp, *olp=NULL, *vlp;
     meUByte *ss, *ts, *es, cc;
     int ii, nn, odd=0;
 
     mlsSeen = 0;
-    for(ii=0 ; (ii < mlsMAX_LINES) && ((lp=meLineGetPrev(lp)) != bp->baseLine) ; ii++)
+    for(ii=0 ; (ii < max) && ((lp=meLineGetPrev(lp)) != bp->baseLine) ; ii++)
     {
         if(meStrchr(lp->text,'"') == NULL)
             continue;
@@ -1899,6 +2037,21 @@ mlsGetOpen(meBuffer *bp, meLine *tlp, meUByte *close)
             if(clp != lp)
                 return NULL;
             ss = es+1;
+        }
+        if(mlsFindVerb(lp->text,lp->text,&es) != NULL)
+        {
+            /* it is not an open if it is within another multi-line string */
+            nn = mlsVerbOpen(lp,tlp,&vlp,&es);
+            if((nn >= 0) && (mlsGetOpen(bp,lp,close,max-ii-1) != NULL))
+                nn = -1;
+            mlsSeen = 1;
+            if(nn >= 0)
+            {
+                close[0] = '"';
+                close[1] = '\0';
+                mlsVerbOff = (int) (es - vlp->text);
+                return (nn) ? vlp:NULL;
+            }
         }
         nn = 0;
         ss = lp->text;
@@ -1936,17 +2089,44 @@ mlsGetOpen(meBuffer *bp, meLine *tlp, meUByte *close)
     return olp;
 }
 
+static meLine *
+mlsGetOpen(meBuffer *bp, meLine *tlp, meUByte *close, int max)
+{
+    mlsLINE *kl=mlsLines + ((((size_t) tlp) >> 4) % mlsKEPT);
+
+    if(!mlsKeep || (kl->used != mlsCount) || (kl->lp != tlp))
+    {
+        meLine *olp=mlsLookBack(bp,tlp,close,max);
+        if(!mlsKeep)
+            return olp;
+        kl->used = mlsCount;
+        kl->lp = tlp;
+        kl->off = mlsVerbOff;
+        if((kl->olp=olp) != NULL)
+            meStrcpy(kl->close,close);
+        return olp;
+    }
+    mlsVerbOff = kl->off;
+    if(kl->olp != NULL)
+        meStrcpy(close,kl->close);
+    return kl->olp;
+}
+
 /* If the line starts within a multi-line string which it closes return the text after the close, else NULL */
 static meUByte *
 mlsGetLineClose(meBuffer *bp, meLine *lp)
 {
     meUByte close[mlsMAX_DELIM+3], *ss=lp->text;
 
-    if(!mlsNone && ((mlsFindTriple(lp->text,ss) != NULL) || ((meStrchr(ss,'"') != NULL) && (meStrchr(ss,')') != NULL))) &&
-       (mlsGetOpen(bp,lp,close) != NULL) &&
-       ((ss=(close[0] == '"') ? mlsFindTriple(lp->text,ss):meStrstr(ss,close)) != NULL))
-        return ss + strlen((char *) close);
-    return NULL;
+    if(mlsNone || !mlsGetTypes(bp) || (meStrchr(ss,'"') == NULL) || (mlsGetOpen(bp,lp,close,mlsMAX_LINES) == NULL))
+        return NULL;
+    if(close[0] != '"')
+        ss = meStrstr(ss,close);
+    else if(close[1] == '\0')
+        ss = mlsVerbClose(ss);
+    else
+        ss = mlsFindTriple(lp->text,ss);
+    return (ss == NULL) ? NULL:(ss + strlen((char *) close));
 }
 
 /* The cursor is on a ", if it is the end (start if forwFlag) of a multi-line string move to the other end */
@@ -1954,11 +2134,23 @@ static int
 mlsFindFence(meWindow *cwp, meUByte forwFlag)
 {
     meUByte close[mlsMAX_DELIM+3], cl2[mlsMAX_DELIM+3], *text=cwp->dotLine->text, *ss=text+cwp->dotOffset, *es;
-    meLine *lp=cwp->dotLine;
+    meLine *lp=cwp->dotLine, *vlp;
+    meUByte *vs;
     int ii, raw=0, off=0;
 
     if(forwFlag)
     {
+        vs = text;
+        while(((vs=mlsFindVerb(text,vs,&es)) != NULL) && (vs < ss) && (es != NULL))
+            vs = es+1;
+        if(vs == ss)
+        {
+            for(ii=0 ; es == NULL ; es=mlsVerbClose(lp->text))
+                if((++ii > mlsMAX_LINES) || ((lp=meLineGetNext(lp)) == cwp->buffer->baseLine))
+                    return meFALSE;
+            off = (int) (es - lp->text);
+            goto found;
+        }
         if((ss != text) && (ss[-1] == 'R') && (mlsFindRaw(text,ss-1,close) == ss))
             raw = 1;
         else if(mlsFindTriple(text,ss) != ss)
@@ -1977,6 +2169,29 @@ mlsFindFence(meWindow *cwp, meUByte forwFlag)
         }
         return meFALSE;
     }
+    vs = text;
+    if(((vlp=mlsGetOpen(cwp->buffer,lp,close,mlsMAX_LINES)) != NULL) && (close[0] == '"') && (close[1] == '\0'))
+    {
+        if((es=mlsVerbClose(text)) == NULL)
+            return meFALSE;
+        if(es == ss)
+        {
+            off = mlsVerbOff;
+            for(ii=0 ; lp != vlp ; ii++)
+                lp = meLineGetPrev(lp);
+            goto found;
+        }
+        vs = es+1;
+    }
+    while(((vs=mlsFindVerb(text,vs,&es)) != NULL) && (es != NULL) && (es < ss))
+        vs = es+1;
+    if((vs != NULL) && (es == ss))
+    {
+        ii = 0;
+        off = (int) (vs - text);
+        goto found;
+    }
+    off = 0;
     if((cwp->dotOffset >= 2) && (mlsFindTriple(text,ss-2) == ss-2))
         off = -1;
     else
@@ -2385,7 +2600,7 @@ findQuoteFence(meUByte qtype, meUByte flags, meUByte forwFlag)
     meInt comlno;               /* and line-no */
     int comStt=0;               /* and status */
 
-    if((qtype == '"') && !mlsNone && !(flags & MTNW_SIMPLE) && (mlsFindFence(cwp,forwFlag) > 0))
+    if((qtype == '"') && !mlsNone && !(flags & MTNW_SIMPLE) && mlsGetTypes(cwp->buffer) && (mlsFindFence(cwp,forwFlag) > 0))
         return meTRUE;
     /* scan until we find it, or reach the end of file */
     for(;;)
@@ -3896,10 +4111,13 @@ doCindent(meHilight *indentDef, int why, int *inComment)
     int   addInd=0, comInd=3, onBrace=0;
     long  lineno;
 
-    if(!(meIndentGetFlags(indentDef) & HICJSCRIPT))
+    if(mlsGetTypes(cwp->buffer))
     {
-        if(mlsGetOpen(cwp->buffer,cwp->dotLine,close) != NULL)
+        mlsCount++;
+        mlsKeep = 1;
+        if(mlsGetOpen(cwp->buffer,cwp->dotLine,close,mlsMAX_LINES) != NULL)
         {
+            mlsKeep = 0;
             *inComment = 0;
             return mlsIndentLine(why,(cwp->dotOffset > 0));
         }
@@ -4119,6 +4337,7 @@ use_contcomm:
     }
 
     mlsNone = 0;
+    mlsKeep = 0;
     cwp->dotLine = oldlp;
     cwp->dotLineNo = lineno;
     cwp->dotOffset = curPos;

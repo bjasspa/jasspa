@@ -1036,7 +1036,12 @@ typedef struct meKill {
 #define HICPYTHON  0x80   /* C-mode uses the Python line indent       */
 #define HIGOTCONT  0x80   /* INTERNAL ONLY: not used by C-Mode        */
 
-#define meHICMODE_SIZE 9
+#define meHICMODE_SIZE 10
+
+/* C-mode multi-line string types, set by indent "q" */
+#define HICSTRTRIPLE 0x01  /* Java & C# """ ... """                    */
+#define HICSTRVERB   0x02  /* C# @"..."                                */
+#define HICSTRRAW    0x04  /* C++ R"x( ... )x"                         */
 
 /* reasons for indenting a line */
 #define INDENT_TAB    0         /* tab pressed or restyle                     */
@@ -1059,6 +1064,7 @@ typedef struct meKill {
 #define meIndentGetCaseIndent(ind,bp)        meIndentGetIndent(ind->token[6],(bp)->indentWidth)
 #define meIndentGetLabelIndent(ind,bp)       meIndentGetIndent(ind->token[7],(bp)->indentWidth)
 #define meIndentGetCommentMargin(ind,bp)     meIndentGetIndent(ind->token[8],(bp)->indentWidth)
+#define meIndentGetStringTypes(ind)          (ind->token[9])
 #define meIndentGetCommentContinue(ind)      ((ind)->rtoken)
 #define meIndentGetChangeFunc(ind)           ((ind)->type)
 #define meIndentSetChangeFunc(ind,v)         ((ind)->type = (meUShort) (v))

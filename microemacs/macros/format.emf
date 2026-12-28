@@ -257,8 +257,10 @@ define-macro ifill-paragraph
     set-variable #l2 &rig #l2 1
   !done
   set-variable .ifill-para.b #l1
-  end-of-line
-  backward-paragraph
+  !if &len &trr @wl
+    end-of-line
+    backward-paragraph
+  !endif
   !repeat
     #l0 ifill-para
   !until &not &dec @# 1
@@ -296,6 +298,7 @@ define-macro ifill-paragraph
     !endif
     !while &les $window-line #l0
       execute-line #l1
+      !force forward-line
       set-mark
       goto-alpha-mark "\x82"
       set-variable #l0 $window-line
@@ -303,12 +306,8 @@ define-macro ifill-paragraph
     !done
   !endif
 !emacro
-
 define-macro restyle-region
-  !if &exi &ind &spr ".%s.no-restyle" $buffer-fhook
-    ml-write "[Can not restyle, use indent-increase or indent-decrease]"
-    !return
-  !endif
+  !iif &exi &ind &spr ".%s.no-restyle" $buffer-fhook -8 ml-write "[Can not restyle, use indent-increase or indent-decrease]"
   ml-write "[Restyling...]"
   set-variable #l0 $mouse
   set-variable #l1 $system

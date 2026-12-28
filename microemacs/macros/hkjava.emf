@@ -220,6 +220,7 @@ set-variable .fhook-java.item-list-r5 "Func \CCb\\2\CCA"
     ; Use the 'C' indentation framework.
     0 indent .hilight.java 12
     indent .hilight.java "u" " * "
+    indent .hilight.java "q" 1
     !if &sin "v" .fhook-java.setup
       ; limit continuation indentation
       indent .hilight.java "x" 5t

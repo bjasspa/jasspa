@@ -518,6 +518,7 @@ set-variable .fhook-cpp.item-list-r11 "Enum \CCb\\3\CCA"
   ; Allman Style
   0 indent .hilight.cpp 12
   indent .hilight.cpp "u" " * "
+  indent .hilight.cpp "q" 4
   !if &sin "y" .fhook-cpp.setup
     ; Redefine for GNU Style C++ use t=2
     indent .hilight.cpp "s" t

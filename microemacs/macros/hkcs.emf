@@ -43,6 +43,7 @@ set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
 !if &not &exist .hilight.cs
   ; hilighting uses 3 schemes (.cs, .csdoc & .pcsdoc), normal indent uses 1 scheme & alt indent uses 3 (.cs, .cs-comm & .csT) so reserve 3 hilighting/indent schemes upfront
   set-variable .hilight.cs &pinc .hilight.next 3
+  set-variable .hilight.csV &pinc .hilight.next 1
 !endif
 !if &and &sin "h" .fhook-cs.setup &band .hilight.flags 0x02
   ; High-light C# Mode
@@ -50,9 +51,12 @@ set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
   hilight .hilight.cs 2  "//"           .scheme.comment
   hilight .hilight.cs 20 "/\\*" "*/" "" .scheme.comment
   hilight .hilight.cs 4 "\"" "\"" "\\"  .scheme.string
-  hilight .hilight.cs 4 "@\"" "\"" ""   .scheme.string
   hilight .hilight.cs 4 "\"\"\"" "\"\"\"" "" .scheme.string
-  hilight .hilight.cs 4 "@\\$\"" "\"" "" .scheme.string
+  ; verbatim strings, a \ is not special and a "" is a quote
+  hilight .hilight.cs 0x80 "\\$?@\\$?\"" .hilight.csV .scheme.string
+  0 hilight .hilight.csV 2 50 .scheme.string
+  hilight .hilight.csV 0 "\"\""      .scheme.string
+  hilight .hilight.csV 0x80 "\"" .hilight.cs .scheme.string
   hilight .hilight.cs 0 "'.'"           .scheme.quote
   hilight .hilight.cs 0 "'\\\\.'"       .scheme.quote
   hilight .hilight.cs 0 "'\\\\'"        .scheme.error
@@ -158,6 +162,7 @@ set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
   ; Use the 'C' indentation framework.
   0 indent .hilight.cs 12
   indent .hilight.cs "u" " * "
+  indent .hilight.cs "q" 3
   !if &sin "v" .fhook-cs.setup
     ; limit continuation indentation
     indent .hilight.cs "x" 5t

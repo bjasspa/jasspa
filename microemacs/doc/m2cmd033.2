@@ -52,6 +52,11 @@ indent \- Manage the auto-indentation methods
 .br
 .B indent
 "\|\fIind-no\fR\|"
+"\fBq\fR"
+"\|\fIstring-types\fR\|"
+.br
+.B indent
+"\|\fIind-no\fR\|"
 "\fBu\fR"
 "\|\fIcomment-cont\fR\|"
 .sp
@@ -486,6 +491,22 @@ In summary:
 
     margin = 40                          margin = -1
 .CE 0
+.RE
+.TP
+\fBindent\fR "\|\fIind-no\fR\|" "\|\fCq\fR" "\|\fIstring-types\fR\|" ("\fC0\fR")
+.\"
+Sets the types of string which can go over more than one line. The lines within one of these strings are not re-indented,
+a new line is given the indent of the last, and the code after the string is indented from the line the string starts on.
+They are also supported by
+.Ht goto-matching-fence 2 .
+Only set the types the language has, as looking for them takes time. The value is a bit mask where:
+.RS
+.IP \fC0x01\fR
+Java and C# \fC"""..."""\fR strings.
+.IP \fC0x02\fR
+C# \fC@"..."\fR strings, within which \fC""\fR is a quote and \fC\\\fR is not special.
+.IP \fC0x04\fR
+C++ \fCR"x(...)x"\fR raw strings.
 .RE
 .TP
 \fBindent\fR "\|\fIind-no\fR\|" "\|\fCu\fR" "\|\fIcomcont\fR" ("\fC * \fR")
