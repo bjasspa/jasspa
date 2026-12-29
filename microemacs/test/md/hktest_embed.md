@@ -149,6 +149,7 @@ after php hktest_code_mjz *hktest_code_mjy*
 $a = "hktest_string_php # x"; hktest_code_mk(); # hktest_comment php
 ?>
 <p>hktest_code_mkb</p>
+<?php hktest_code_mkc(); // hktest_comment php
 ```
 
 after php hktest_code_mkz *hktest_code_mky*
@@ -201,11 +202,11 @@ echo hktest_code_mq # hktest_comment sh
 
 after bash hktest_code_mqz *hktest_code_mqy*
 
-```rust
+```nosuchlang
 let hktest_code_mr = "hktest_code_mrb"; // hktest_code_mrc
 ```
 
-after rust hktest_code_mrz *hktest_code_mry*
+after nosuchlang hktest_code_mrz *hktest_code_mry*
 
 - a list
 
@@ -214,3 +215,102 @@ after rust hktest_code_mrz *hktest_code_mry*
    ```
 
 hktest_code_nb
+
+```rust
+let hktest_code_nc = "hktest_string_rust // x"; // hktest_comment rust
+```
+
+hktest_code_nd
+
+```toml
+hktest_code_ne = "hktest_string_toml # x" # hktest_comment toml
+```
+
+hktest_code_nf
+
+```c#
+var hktest_code_ng = "hktest_string_cs"; // hktest_comment cs again
+```
+
+hktest_code_nh
+
+```html
+<style>
+b { color: red; } /* hktest_comment css */
+</style>
+<script>
+var hktest_code_oa = `hktest_string_js`; // hktest_comment js
+</script>
+<b class="hktest_string_html">hktest_code_ob</b> <!-- hktest_comment html -->
+```
+
+after html hktest_code_ocz *hktest_code_ocy*
+
+```js
+var hktest_code_od = "hktest_string_js again"; // hktest_comment js
+```
+
+after js hktest_code_oez *hktest_code_oey*
+
+```xml
+<svg><style>
+b { color: red; } /* hktest_comment css */
+</style>
+<text>hktest_code_oec</text> <!-- hktest_comment xml -->
+</svg>
+```
+
+hktest_code_of
+
+````c
+int hktest_code_pa = "hktest_string_c"; /* hktest_comment c */
+````
+
+hktest_code_pb
+
+````markdown
+# hktest_code_pc
+
+```c
+int hktest_code_pd = "hktest_code_pe"; /* hktest_code_pf */
+```
+
+hktest_code_pg
+````
+
+hktest_code_ph *hktest_code_pi*
+
+````
+```c
+int hktest_code_pj = "hktest_code_pk"; /* hktest_code_pl */
+```
+````
+
+hktest_code_pm
+
+`````{sh}
+echo "hktest_string_sh" # hktest_comment sh
+`````
+
+hktest_code_pn
+
+```c
+int hktest_code_po = "hktest_string_c"; /* hktest_comment c */
+```
+
+hktest_code_pp
+
+```php
+<?php $a = hktest_code_php_a; // hktest_comment php
+?>
+```
+
+after php hktest_code_php_b "hktest_string_md" **hktest_code_php_c**
+
+````php
+$a = hktest_code_php_d; // hktest_comment php
+?>
+<p>hktest_code_php_e</p>
+````
+
+after php hktest_code_php_f "hktest_string_md"

@@ -283,4 +283,31 @@ set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
   !endif
 !endif
 
+; setup file-* tools
+0 define-macro fhook-cs-tools
+  set-variable #l2 &lef $buffer-fname &rsin "/" $buffer-fname
+  file-tools-parent #l2 "[^/]*\\.csproj"
+  !if &len #l0
+    set-variable :cs-dir #l0
+    set-variable :cs-run &spr "run -tl:off --project \"%s\"" #l1
+    ; build lists the warnings twice, and neither lists them if there is nothing to rebuild
+    set-variable :cs-check &spr "msbuild -nologo -restore -t:Rebuild -v:q -tl:off \"%s\"" #l1
+  !else
+    ; a file without a project needs .NET 10 or later
+    set-variable :cs-dir #l2
+    set-variable #l1 &rig $buffer-fname &len #l2
+    set-variable :cs-run &spr "run -tl:off \"%s\"" #l1
+    set-variable :cs-check &spr "build --nologo --no-incremental -v q -tl:off \"%s\"" #l1
+  !endif
+!emacro
+0 add-next-line "*cs-exec*"
+add-next-line "*cs-exec*" "^ *%f(%l,\\d+): "
+add-next-line "*cs-exec*" " in %f:line %l"
+0 add-next-line "*cs-lint*"
+add-next-line "*cs-lint*" "^ *%f(%l,\\d+): "
+set-variable .fhook-cs.tools-init "fhook-cs-tools"
+set-variable .fhook-cs.coms "\bdotnet\b"
+set-variable .fhook-cs.exec1 "\b%v[com]\b\b\b%v[:cs-dir]\b%\"%v[com]%\" %v[:cs-run] -- %v[args|20|Additional command-line arguments|]\bdotnet\b"
+set-variable .fhook-cs.lint1 "\b%v[com]\b\b\b%v[:cs-dir]\b%\"%v[com]%\" %v[:cs-check]\bdotnet\b"
+
 buffer-init-fhook "cs"

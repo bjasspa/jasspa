@@ -1,0 +1,52 @@
+// hktest_comment header
+// hktest_comment_cont hktest_indent
+@use "hktest_string_a";
+$hktest_code_a: 10px !default; // hktest_comment one
+$hktest_code_a2: 1px;
+/* hktest_comment two
+ * hktest_comment_cont */
+$hktest_code_b: ("a": 1, 'hktest_string_b': 2); // hktest_comment three
+
+@mixin hktest_func_mixin($hktest_code_c: 1px, $b: null) {
+    border: $hktest_code_c solid;
+    hktest_body_mixin: "// hktest_string_c";
+    @content;
+}
+
+@function hktest_func_double($n) {
+    @return $n * 2; // hktest_comment four
+    hktest_body_double: 1;
+}
+
+.hktest_item_card {
+    color: red;
+    hktest_body_card: url(http://a/b); hktest_code_d: 1; /* hktest_comment five */
+
+    &:hover, &-hktest_item_nested {
+        color: $hktest_code_e;
+        .hktest_item_deep & {
+            width: calc(100% - #{$hktest_code_f}); hktest_code_g: 1;
+        }
+    }
+    @include hktest_code_h(2px) {
+        top: 1px;
+    }
+    @if $a == 1 and not $b {
+        left: 1px;
+    } @else {
+        left: 2px;
+    }
+}
+
+@media (max-width: 600px) and hktest_item_media {
+    .a { hktest_body_media: 1; }
+}
+
+.a-#{$name}-b, .hktest_item_interp {
+    @extend %hktest_code_i;
+    hktest_body_interp: 1;
+}
+// TODO hktest_todo_a
+%hktest_item_holder { // todo hktest_todo_b
+    hktest_body_holder: 1; /* todo hktest_todo_c */
+}

@@ -50,6 +50,12 @@ set-variable .fhook-r.item-list-r3 "Oper \CCb\\1\CCA"
     hilight .hilight.r 1 "\\w+\\s+<-\\s+function"   .scheme.function
   !endif
   hilight .hilight.r 2 "^library"     .scheme.prepro
+  !if &band .hilight.flags 0x08
+    hilight .hilight.r 1 "\\d+L?"      .scheme.constant
+    hilight .hilight.r 1 "\\d*\\.\\d+" .scheme.constant
+    hilight .hilight.r 1 "\\d[0-9.]*[eE][-+]?\\d+L?" .scheme.constant
+    hilight .hilight.r 1 "0[xX]\\h+L?" .scheme.constant
+  !endif
   hilight .hilight.r 1 "abline"       .scheme.keyword
   hilight .hilight.r 1 "abs"          .scheme.keyword
   hilight .hilight.r 1 "all"          .scheme.keyword

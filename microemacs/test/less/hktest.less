@@ -1,0 +1,36 @@
+// hktest_comment header
+// hktest_comment_cont hktest_indent
+@import (reference) "hktest_string_a";
+@hktest_code_a: 10px; // hktest_comment one
+@hktest_code_a2: 1px;
+/* hktest_comment two
+ * hktest_comment_cont */
+@hktest_code_b: ~"hktest_string_b // c"; // hktest_comment three
+
+.hktest_item_mixin(@c: 1px; @b: 2) when (@b > 1) {
+    border: @c solid; hktest_code_c: 1;
+    hktest_body_mixin: 1;
+}
+
+.hktest_item_card {
+    .hktest_code_d();
+    color: darken(@hktest_code_e, 10%);
+    hktest_body_card: url(http://a/b); hktest_code_f: 1; /* hktest_comment four */
+    &:extend(.b all);
+
+    &:hover, &-hktest_item_nested {
+        width: ~"calc(100% - @{hktest_string_c})"; hktest_code_g: 1;
+    }
+}
+
+@media (max-width: 600px) and hktest_item_media {
+    .a { hktest_body_media: 1; }
+}
+
+.a-@{name}-b, .hktest_item_interp {
+    hktest_body_interp: 1;
+}
+// TODO hktest_todo_a
+.hktest_item_last { // todo hktest_todo_b
+    hktest_body_last: 1; /* todo hktest_todo_c */
+}

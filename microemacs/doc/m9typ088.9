@@ -1,0 +1,69 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 2026 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.\"  Created By    : Steven Phillips
+.\"  Created       : 2026-12-29
+.\"
+.Id $Id: m9typ088.9,v 1.0 2026/12/29 12:00:00 steve Exp $
+.Im MicroEmacs filetype
+.so me.tni
+.TH scss 9
+.XI scss - "SCSS (Sass) style sheet"
+.XI less - "Less style sheet"
+.SH SYNOPSIS
+scss, less \- SCSS (Sass) and Less style sheets
+.SH FILES
+.na
+.B hkscss.emf, hkless.emf
+\- SCSS and Less hook definitions
+.br
+.B scsscore.emf
+\- The common features of both
+.br
+.B hkcss.emf
+\- CSS hook definition
+.ad
+.SH EXTENSIONS
+.na
+\fB.scss\fR \- SCSS file
+.br
+\fB.less\fR \- Less file
+.ad
+.SH DESCRIPTION
+The \fBscss\fR and \fBless\fR file type templates provide hilighting, folding, an item list and auto indent for SCSS and Less style
+sheets. The older indented \fC.sass\fR syntax is not supported.
+.IP "\fBHilighting\fR"
+The properties and values of CSS are hilighted along with variables, \fC//\fR comments and the \fC@\fR rules of the language.
+.IP "\fBAuto Layout\fR"
+The
+.Hl "indentation mechanism" indent 2
+is enabled which performs automatic layout of the text.
+.IP "\fBFolding and Information Hiding\fR"
+The rules, mixins and functions which start on the left-hand margin can be folded.
+.Ht collapse-all 3
+(un)folds all regions in the file,
+.Ht collapse-current 3
+(un)folds the current region.
+.IP "\fBNavigation via Item List\fR"
+The rules, including nested ones, mixins and functions are listed by
+.Ht item-list 3 .
+.IP "\fBCompiling and Checking\fR"
+The
+.Ht file-exec 3
+macro creates the \fC.css\fR file next to the source and
+.Ht file-lint 3
+checks it for errors without writing one.
+These use "sass" and "lessc", which must be installed.
+.SH "SEE ALSO"
+.na
+.Ht collapse-all 3 ,
+.Ht collapse-current 3 ,
+.Ht file-exec 3 ,
+.Ht file-lint 3 ,
+.Ht item-list 3 ,
+.Hl "Supported File Types" FileTypes -
+.ad
+.FH

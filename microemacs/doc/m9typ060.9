@@ -94,12 +94,21 @@ The short cut keys used within the buffer are:
 .br
 \fB\*e f6\fR \- close list items
 .IP "\fBCode Chunk Highlighting\fR"
-Inside code chunks as well syntax high-lighting for the most common languages
-is available: C (c), C++ (cpp, c++), C# (cs, csharp), GraphViz Dot (dot), HTML
-(html), Java (java), Javascript (js, javascript), JSON (json, jsonc),
-MicroEmacs macro code (emf), PHP (php), Python (py, python), R (r), shell (sh,
-bash, zsh), SQL (sql), Tcl (tcl), XML (xml, svg) and YAML (yaml, yml). A code
-chunk indented by more than 3 spaces is shown in one color. Here an example
+Code chunks are high-lighted using the file hook of the language, which is
+loaded the first time that the language is used. The name can be that of any
+file type, e.g. \fBpython\fR, or a common name for one such as \fBpy\fR,
+\fBbash\fR, \fBc++\fR or \fByml\fR. A code chunk indented by more than 3 spaces
+is shown in one color. A chunk which has \fC```\fR in it can use 4 or more of them to
+start and end. Other names can be added in \fBmymd.emf\fR using
+\fBmd-add-file-support\fR with the name of the file hook and the name of the
+language, e.g. \fCmd-add-file-support "sh" "console"\fR.
+.IP
+In the help of a macro file, see
+.Ht define-help 2 ,
+macro code must start with \fC```{emf}\fR to be high-lighted in the help page,
+any other code chunk is only high-lighted while editing the macro file.
+.IP
+Here an example
 which should be highlighted within a Markdown file using the R file hook:
 .RS
 .CS

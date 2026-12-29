@@ -217,7 +217,7 @@ set-variable .fhook-latex.paragraph-srch "\\(^$\\|^[ \t]*%\\|^[ \t]*$\\|^[ \t]*\
   hilight .hilight.latex 0 "\\\\textcolor"                       .scheme.operator
   hilight .hilight.latex 0 "\\\\textnormal"                      .scheme.operator
   ; Comment TODO's
-  hilight .hilight.latex 18 "%\\s+[Tt][Oo][Dd][Oo]"              .scheme.operator
+  hilight .hilight.latex 18 "%\\s*[Tt][Oo][Dd][Oo]"              .scheme.error
   ;; simulation hilighting
   set-variable #l2 &rig $box-chars 10
   0 hilight .hilight.latexs 0                                    $global-scheme
@@ -225,6 +225,7 @@ set-variable .fhook-latex.paragraph-srch "\\(^$\\|^[ \t]*%\\|^[ \t]*$\\|^[ \t]*\
   hilight-latex-common                          .hilight.latexs  $global-scheme
   ;comments
   hilight .hilight.latexs 2 "[^\\\\]\\{%"                        .scheme.comment
+  hilight .hilight.latexs 2 "[^\\\\]\\{%\\s*[tT][oO][dD][oO]"     .scheme.error
   hilight .hilight.latexs 4 "\\\\" "\\}\\W" ""                   .scheme.keyword
   ;headers
   hilight .hilight.latexs 68 "\\\\chapter\\*?{" "*" "}" "" ""           .scheme.header

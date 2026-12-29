@@ -55,6 +55,11 @@ define-macro fhook-ehf
           set-mark
           forward-line
           -1 kill-region
+          ; a comment on the last line would hide the tag, so for emf use the line of the closing fence
+          !if #l1
+            insert-newline
+            !iif &seq @wl ""  forward-delete-char
+          !endif
           backward-char
           insert-string &con #l1 "\CDA" "\CCA"
           #l2 goto-line
@@ -75,9 +80,9 @@ define-macro fhook-ehf
         6 goto-line
         replace-string "\\(^\\|[ \\t]\\)_\\(\\([^_\\\\]\\|\\\\.\\)+\\)_\\($\\|\\W\\)" "\\1\CCE\\2\CCA\\4"
         6 goto-line
-        replace-string "\\[\\(\\([^]\\\\]\\|\\\\.\\)+\\)](\\(\\([^)\\\\]\\|\\\\.\\)+\\))" "\CDs\\3\CDm\\1\CDe"
+        replace-string "\\[\\(\\([^]\\\\]\\|\\\\.\\)+\\)](\\(\\([^)\\\\]\\|\\\\.\\)+\\))" "\CEs\\3\CEm\\1\CEe"
         6 goto-line
-        replace-string "\\(^\\|[ \\t]\\)\\(\\(ht\\|f\\)tps?://[-@~_a-zA-Z#%?&=\\.:\\/0-9]+\\|mailto:[-_a-zA-Z.0-9]+@[-_a-zA-Z.0-9]+\\)" "\\1\CDs\CDm\\2\CDe"
+        replace-string "\\(^\\|[ \\t]\\)\\(\\(ht\\|f\\)tps?://[-@~_a-zA-Z#%?&=\\.:\\/0-9]+\\|mailto:[-_a-zA-Z.0-9]+@[-_a-zA-Z.0-9]+\\)" "\\1\CEs\CEm\\2\CEe"
         6 goto-line
         replace-string "\\(^\\|[ \\t]\\)`\\([^\n`]\\([^\\\\`]\\|\\\\.\\)*\\)`" "\\1\CCK\\2\CCA"
         6 goto-line

@@ -78,3 +78,7 @@ hktest_string_n5 it's
 
 EOF
 hktest_code_n8=1 # hktest_comment last
+# TODO hktest_todo_a
+hktest_code_n9=1 # todo hktest_todo_b
+hktest_code_n10=1
+hktest_code_num_a=12

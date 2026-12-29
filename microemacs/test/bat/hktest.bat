@@ -19,3 +19,7 @@ if "%hktest_code_a%" == "1" (
     echo %~dp0 "rem" hktest_code_d
 )
 for %%f in (*.txt) do echo %%f hktest_code_e
+rem TODO hktest_todo_a
+@rem todo hktest_todo_b
+:: todo hktest_todo_c
+echo hktest_code_f

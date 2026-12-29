@@ -35,6 +35,9 @@ set-variable .fhook-bat.item-list-r1 "Labl \CCb\\1\CCA"
   hilight .hilight.bat 35  "@rem"         .scheme.comment
   hilight .hilight.bat 34  ":"            .scheme.prepro
   hilight .hilight.bat 34  "::"           .scheme.comment
+  hilight .hilight.bat 35  "rem\\s+todo"  .scheme.error
+  hilight .hilight.bat 35  "@rem\\s+todo" .scheme.error
+  hilight .hilight.bat 34  "::\\s*todo"   .scheme.error
   hilight .hilight.bat 0   "\\^"          .scheme.prepro
   hilight .hilight.bat 128 "%" .hilight.batvar .scheme.variable
   hilight .hilight.bat 1   "path"         .scheme.keyword

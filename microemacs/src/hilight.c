@@ -34,6 +34,7 @@
 
 #include "emain.h"
 #include "efunc.h"
+#include "eskeys.h"
 
 #if MEOPT_HILIGHT
 
@@ -193,6 +194,16 @@ ListToTable(meHilight *root)
     }
     root->table[TableSize-1] = size;
 }
+
+/* A branch to this scheme is a request to embed a mode not yet used in the current scheme, the matched
+ * text is kept until it is safe to execute the find-mode key. No scheme can have this number */
+#define meHIL_FINDMODE     255
+#define meHIL_FINDMODE_MAX 128
+static meBuffer *hilFindBuf=NULL;
+static meUByte hilFindNo=0, hilFindText[meHIL_FINDMODE_MAX];
+/* the number of lines hilighted since the last find-mode, and that and the offset at which this one was found */
+static meUInt hilLineCount=0, hilFindLine=0;
+static meUShort hilFindOffset=0;
 
 #define ADDTOKEN_REMOVE   0x10000
 #define ADDTOKEN_DUMMY    0x20000
@@ -1052,12 +1063,14 @@ hilight(int f, int n)
             return meABORT ;
         type = (meUShort) meAtoi(buf) ;
 
-        if((root = createHilight(hilno,0,&noHilights,&hilights)) == NULL)
+        if((hilno == meHIL_FINDMODE) ||
+           ((root = createHilight(hilno,0,&noHilights,&hilights)) == NULL))
             return meFALSE ;
 
         /* force a complete update next time */
         sgarbf = meTRUE ;
         meHilightGetFlags(root) = (meUByte) type ;
+        meHilightGetFlags2(root) = (meUByte) (type >> 8) ;
         if(type & HFLOOKBLN)
         {
             if(meGetString((meUByte *)"Lines",0,0,buf,meBUF_SIZE_MAX) <= 0)
@@ -1923,11 +1936,119 @@ hilHandleCallback (int dstPos, struct HILDATA *hd)
     }
 }
 
+static void
+hilightFindModeSet(meBuffer *bp, meUByte hilno, meUByte *text, meUShort offset, int len)
+{
+    if(len >= meHIL_FINDMODE_MAX)
+        len = meHIL_FINDMODE_MAX-1;
+    memcpy(hilFindText,text+offset,len);
+    hilFindText[len] = '\0';
+    hilFindLine = hilLineCount;
+    hilFindOffset = offset;
+    hilFindBuf = bp;
+    hilFindNo = hilno;
+}
+
+/* Executes the find-mode key if hilightLine found a mode which is not embedded, returns meTRUE if the hilighting
+ * has changed and must be redrawn. Each redraw must get further than the last one, if not the macro did not add a
+ * token for the text, or undid an earlier one, so the key is unbound. A line number would not do as a buffer can be
+ * in several windows and the look-back is above them, so this uses the number of lines hilighted.
+ * pass is the number of times already called for this redraw, the first is not compared as it may not have been a
+ * full redraw */
+int
+hilightFindMode(int pass)
+{
+#if MEOPT_CALLBACK
+    static meUInt lastLine;
+    static meUShort lastOffset;
+    meUByte buf[meBUF_SIZE_MAX];
+    meWindow *cwp=frameCur->windowCur;
+    meBuffer *bp=bheadp, *cbp=cwp->buffer;
+    meUInt arg;
+    int hilno, index, ret=meFALSE, tc;
+    
+    /* at a prompt the current buffer must be left alone */
+    if(((hilno=hilFindNo) == 0) || useMlBinds)
+        return meFALSE;
+    hilFindNo = 0;
+    while((bp != NULL) && (bp != hilFindBuf))
+        bp = bp->next;
+    if(bp == NULL)
+        return meFALSE;
+    /* the key may only be bound in the buffer being drawn */
+    cwp->buffer = bp;
+    index = decode_key(ME_SPECIAL|SKEY_find_mode,&arg);
+    cwp->buffer = cbp;
+    if(index < 0)
+        return meFALSE;
+    
+    if((pass < 2) || (hilFindLine > lastLine) || ((hilFindLine == lastLine) && (hilFindOffset > lastOffset)))
+    {
+        lastLine = (pass) ? hilFindLine:0;
+        lastOffset = (pass) ? hilFindOffset:0;
+        meStrcpy(buf,resultStr);
+        meStrcpy(resultStr,hilFindText);
+        tc = thisCommand;
+        thisCommand = ME_SPECIAL|SKEY_find_mode;
+        ret = execBufferFunc(bp,index,meEBF_ARG_GIVEN,hilno);
+        thisCommand = tc;
+        meStrcpy(resultStr,buf);
+        sgarbf = meTRUE;
+        /* forget anything found by a redraw within the macro */
+        hilFindNo = 0;
+        hilLineCount = 0;
+        if(ret > 0)
+            return meTRUE;
+    }
+    for(index=bp->bindCount ; (--index >= 0) && (bp->bindList[index].code != (ME_SPECIAL|SKEY_find_mode)) ; )
+        ;
+    if(index >= 0)
+        bp->bindList[index].code = ME_INVALID_KEY;
+    else
+        delete_key(ME_SPECIAL|SKEY_find_mode);
+    if(ret >= 0)
+        mlwrite(MWABORT,(meUByte *)"[find-mode did not embed \"%s\", key unbound]",hilFindText);
+    return meFALSE;
+#else
+    hilFindNo = 0;
+    return meFALSE;
+#endif
+}
+
+/* Get the scheme a branch goes to, 0 if it is not defined, e.g. an error in a hook. A parent scheme is added
+ * to the stack when it branches to another and a branch to 0 returns to the last one. Others can also return by
+ * name, e.g. xmlT to xml, but a parent can't as that is the same as it embedding the other, e.g. md and emf */
+static meUByte
+hilightBranch(meUByte hilno, meUByte hno, meUByte bufHilno, meUByte *hilstk)
+{
+    int ret=(hno == 0);
+
+    if(ret && ((hno=hilstk[0]) == 0))
+        hno = bufHilno;
+    if((hno >= noHilights) || (hilights[hno] == NULL))
+        return 0;
+    if(!ret && (meHilightGetFlags2(hilights[hilno]) & HF2PARENT))
+    {
+        if(hno != hilno)
+        {
+            /* if full the oldest is lost */
+            memmove(hilstk+1,hilstk,meHILSTK_SIZE-1);
+            hilstk[0] = hilno;
+        }
+    }
+    else if(hno == hilstk[0])
+    {
+        memmove(hilstk,hilstk+1,meHILSTK_SIZE-1);
+        hilstk[meHILSTK_SIZE-1] = 0;
+    }
+    return hno;
+}
+
 meUShort
 hilightLine(meVideoLine *vp1, meUByte mode)
 {
     meUByte *srcText=vp1->line->text ;
-    meUByte  hilno = vp1->hilno, cc=meCHAR_NL ;
+    meUByte  hilno = vp1->hilno, cc=meCHAR_NL, hilstk[meHILSTK_SIZE] ;
 #if MEOPT_UNICODE
     int hcl;
 #endif
@@ -1936,8 +2057,10 @@ hilightLine(meVideoLine *vp1, meUByte mode)
     register int srcWid=vp1->line->length, dstPos=0 ;
     HILDATA hd;
 
+    hilLineCount++;
     /* Initialise the hilight data structure */
     hd.root = hilights[hilno];          /* Root of the hilighting */
+    meHilstkCopy(hilstk,vp1->hilstk);
     hd.flag = vp1->flag;                /* Cache the video flag */
     hd.noColChng = 0;                   /* Reset number of colour changes */
     hd.srcPos = 0;                      /* Reset the source position */
@@ -2211,10 +2334,7 @@ BracketJump:
                 if(node->type & HLBRANCH)
                 {
                     meUByte hno ;
-                    if((hno = node->ignore) == 0)
-                        hno = vp1->wind->buffer->hilight ;
-                    /* stay in this scheme if the other is not defined, e.g. an error in a hook */
-                    if((hno < noHilights) && (hilights[hno] != NULL))
+                    if((hno = hilightBranch(hilno,node->ignore,vp1->wind->buffer->hilight,hilstk)) != 0)
                     {
                         hilno = hno ;
                         meHilightBranchType = node->type ;
@@ -2222,6 +2342,8 @@ BracketJump:
                         hd.cnode = hd.root;
                         mode = (mode & ~(meHIL_MODETOEOL|HFCASE|HFTOKEWS)) | (meHilightGetFlags(hd.root) & (HFCASE|HFTOKEWS)) ;
                     }
+                    else if((node->ignore == meHIL_FINDMODE) && (hilFindNo == 0))
+                        hilightFindModeSet(vp1->wind->buffer,hilno,srcText,(meUShort) (hd.srcPos-len),len);
                 }
                 if(hd.blkp->column == dstPos)
                 {
@@ -2287,12 +2409,14 @@ hiline_exit:
     if((vp1[0].hilno != hilno) && (meHilightBranchType & HLSNGLLNBT))
     {
         hilno = vp1[0].hilno ;
+        meHilstkCopy(hilstk,vp1[0].hilstk);
         node = NULL ;
     }
-    if((vp1[1].hilno != hilno) || (vp1[1].bracket != node))
+    if((vp1[1].hilno != hilno) || (vp1[1].bracket != node) || meHilstkDiff(vp1[1].hilstk,hilstk))
     {
         vp1[1].flag |= VFCHNGD ;
         vp1[1].hilno = hilno ;
+        meHilstkCopy(vp1[1].hilstk,hilstk);
         vp1[1].bracket = node ;
     }
     return hd.noColChng ;
@@ -2419,7 +2543,7 @@ hilightCurLineOffsetEval(meWindow *wp)
 {
     meUByte *srcText=wp->dotLine->text ;
     meUByte *off=wp->dotCharOffset->text ;
-    meUByte  hilno=wp->buffer->hilight, cc=meCHAR_NL, mode ;
+    meUByte  hilno=wp->buffer->hilight, cc=meCHAR_NL, mode, hilstk[meHILSTK_SIZE] ;
 #if MEOPT_UNICODE
     int hcl;
 #endif
@@ -2433,6 +2557,7 @@ hilightCurLineOffsetEval(meWindow *wp)
 #endif
 
     root = hilights[hilno];          /* Root of the hilighting */
+    meHilstkClear(hilstk);
 
     mode = (meHIL_MODESTTLN|meHIL_MODESTART|(meHilightGetFlags(root) & (HFCASE|HFTOKEWS))) ;
     /*    if(vp1->bracket != NULL)*/
@@ -2629,9 +2754,7 @@ column_token:
                 if(node->type & HLBRANCH)
                 {
                     meUByte hno ;
-                    if((hno = node->ignore) == 0)
-                        hno = wp->buffer->hilight ;
-                    if((hno < noHilights) && (hilights[hno] != NULL))
+                    if((hno = hilightBranch(hilno,node->ignore,wp->buffer->hilight,hilstk)) != 0)
                     {
                         hilno = hno ;
                         root = hilights[hilno] ;
@@ -2743,6 +2866,8 @@ indentLookBack(meLine *lp, meUByte lindent, meUShort offset)
     vps[0].line = lp;
     vps[0].flag = 0;
     vps[1].hilno = vps[0].hilno = lindent;
+    meHilstkClear(vps[0].hilstk);
+    meHilstkClear(vps[1].hilstk);
     vps[1].bracket = vps[0].bracket = NULL;
     noColChng = hilightLine(vps,0) ;
     while(noColChng > 0)
@@ -2761,12 +2886,13 @@ hilightLookBack(meWindow *wp)
     meVideoLine *vptr;
     meBuffer *bp;
     register meLine *lp, *blp;
-    meUByte  hilno;
+    meUByte  hilno, hilstk[meHILSTK_SIZE];
     meHilight *root, *bracket;
     int ii, jj;
 
     bp = wp->buffer ;
     hilno = bp->hilight ;
+    meHilstkClear(hilstk);
     root = hilights[hilno] ;
     bracket = NULL ;
     blp = wp->dotLine;
@@ -2817,9 +2943,11 @@ hilightLookBack(meWindow *wp)
              * 0 and forget about */
             vps[0].wind = wp ;
             vps[0].hilno = hilno ;
+            meHilstkClear(vps[0].hilstk);
             vps[0].bracket = NULL ;
             vps[0].flag = 0 ;
             vps[1].hilno = hilno ;
+            meHilstkClear(vps[1].hilstk);
             vps[1].bracket = NULL ;
             vps[1].flag = 0 ;
             for(;;)
@@ -2836,6 +2964,7 @@ hilightLookBack(meWindow *wp)
                            (meHilightBranchType & (HLONELNBT|HLSNGLLNBT)))
                         {
                             vps[1].hilno = hilno ;
+                            meHilstkClear(vps[1].hilstk);
                             vps[1].bracket = NULL ;
                         }
                         meHilightBranchType = 0 ;
@@ -2844,17 +2973,20 @@ hilightLookBack(meWindow *wp)
                 if(--ii == 0)
                     break ;
                 vps[0].hilno = vps[1].hilno ;
+                meHilstkCopy(vps[0].hilstk,vps[1].hilstk);
                 vps[0].bracket = vps[1].bracket ;
                 lp = meLineGetNext(lp) ;
             }
             hilno = vps[1].hilno ;
+            meHilstkCopy(hilstk,vps[1].hilstk);
             bracket = vps[1].bracket ;
         }
     }
     vptr  = wp->video->lineArray + wp->frameRow ;  /* Video block */
-    if((vptr->hilno != hilno) || (vptr->bracket != bracket))
+    if((vptr->hilno != hilno) || (vptr->bracket != bracket) || meHilstkDiff(vptr->hilstk,hilstk))
     {
         vptr->hilno = hilno ;
+        meHilstkCopy(vptr->hilstk,hilstk);
         vptr->bracket = bracket ;
         vptr->flag |= VFCHNGD ;
     }
@@ -2962,20 +3094,21 @@ indent(int f, int n)
         if((root = createHilight(indno,(itype & HICMODE) ? meHICMODE_SIZE:0,
                                  &noIndents,&indents)) == NULL)
             return meFALSE ;
-        meIndentGetFlags(root) = itype ;
+        meIndentGetFlags(root) = (meUByte) itype ;
+        meHilightGetFlags2(root) = (meUByte) (itype >> 8) ;
         if(itype & HICMODE)
         {
             /* Initialise to t 0 t 3/2t 0 0 -t -1 and no CommentContinue or multi-line strings */
-            root->token[0] = (meUByte) 0x84;
-            root->token[1] = (meUByte) 0x00;
-            root->token[2] = (meUByte) 0x84;
-            root->token[3] = (meUByte) 0x86;
-            root->token[4] = (meUByte) 0x00;
+            root->token[1] = (meUByte) 0x84;
+            root->token[2] = (meUByte) 0x00;
+            root->token[3] = (meUByte) 0x84;
+            root->token[4] = (meUByte) 0x86;
             root->token[5] = (meUByte) 0x00;
-            root->token[6] = (meUByte) 0xc4;
-            root->token[7] = (meUByte) (INDNUMNEG|INDNUMOFFSETMASK);
-            root->token[8] = (meUByte) 0x41;
-            root->token[9] = (meUByte) 0x00;
+            root->token[6] = (meUByte) 0x00;
+            root->token[7] = (meUByte) 0xc4;
+            root->token[8] = (meUByte) (INDNUMNEG|INDNUMOFFSETMASK);
+            root->token[9] = (meUByte) 0x41;
+            root->token[10] = (meUByte) 0x00;
         }
         else
         {
@@ -3055,7 +3188,7 @@ indent(int f, int n)
         {
             if((n = meGetIndent((meUByte *)"Indent")) < 0)
                 return meFALSE ;
-            root->token[itype] = (meUByte) n ;
+            root->token[itype+1] = (meUByte) n ;
         }
         else if(meGetString((meUByte *)"Com Cont",0,0,buf,meBUF_SIZE_MAX) <= 0)
             return meFALSE ;
@@ -3215,6 +3348,8 @@ indentLine(int why, int *inComment)
     vps[0].wind = wp;
     vps[0].line = lp;
     vps[1].hilno = vps[0].hilno = indent;
+    meHilstkClear(vps[0].hilstk);
+    meHilstkClear(vps[1].hilstk);
     vps[1].bracket = vps[0].bracket = NULL;
 
     noColChng = hilightLine(vps,0);
@@ -3277,6 +3412,7 @@ indentLine(int why, int *inComment)
                 lp = vps[0].line ;
             }
             vps[0].hilno = indent ;
+            meHilstkClear(vps[0].hilstk);
             vps[0].bracket = NULL ;
             noColChng = hilightLine(vps,0) ;
             blkp = hilBlock + 1 ;

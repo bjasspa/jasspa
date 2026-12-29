@@ -64,6 +64,12 @@ line. The following commands are supported to show and hide the function bodies.
 .IP "\fBList Items\fR"
 Item listing is available and the level 1 and 2 headers of the file are displayed in
 the \fIitem-list\fR.
+.IP "\fBCompiling and Checking Typst Files\fR"
+The
+.Ht file-exec 3
+macro compiles the file to a PDF and
+.Ht file-lint 3
+checks it for errors without writing one, both use "typst compile".
 .IP "\fBShort Cuts\fR"
 The short cut keys used within the buffer are:
 .IP
@@ -79,10 +85,14 @@ The short cut keys used within the buffer are:
 .br
 \fB\*e f6\fR \- close list items
 .IP "\fBCode Chunk Highlighting\fR"
-Inside  code  chunks  as  well  syntax  hilghlighting  for  a few  programming
-languages  like Tcl (tcl), R (r), GraphViz Dot (dot), Python (py), SQL (sql),  MicroEmacs  macro code (emf)or
-Javascript (js) is available. Here an example which should be highlighted within a
-Typst file using the R file hook:
+Code  chunks are  highlighted  in the  language  given after the  opening
+backticks. This can be the name of any file type which has a file hook, e.g.
+\fCr\fR, \fCtcl\fR or \fCdot\fR, or a common name for one such as \fCpy\fR,
+\fCbash\fR or \fCc++\fR. The file hook is loaded the first time that the language
+is used. Other names can be added in \fCmytypst.emf\fR using
+\fBtypst-add-file-support\fR with the name of the file hook and the name of the
+language, e.g. \fCtypst-add-file-support "sh" "console"\fR. Here is an example
+which uses the R file hook:
 .RS
 .CS
 ```r
@@ -99,6 +109,8 @@ test = function () {
 .Ht collapse-all 3 ,
 .Ht collapse-current 3 ,
 .Ht expand-abbrev-handle 3 ,
+.Ht file-exec 3 ,
+.Ht file-lint 3 ,
 .Ht item-list 3 ,
 .Ht adoc 9 ,
 .Ht md 9 ,

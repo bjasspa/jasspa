@@ -96,9 +96,84 @@
   set-variable #p6 &ind &cat #l1 "collapse-mclose"
   set-variable #p5 &ind &cat #l1 "collapse-mnext"
   set-variable #p4 &cond &les &ind &cat #l1 "exact" 0 "Em" "em"
+  ; the text collapse-search ignores and a line above which it has been checked
+  !iif &seq &set .skip &ind &cat #l1 "collapse-skip" "ERROR"  set-variable .skip ""
+  set-variable .skip-end &ind &cat #l1 "collapse-skip-end"
+  set-variable .skip-from 1
+  set-variable .close-pre ""
+  set-variable .close-macro &ind &cat #l1 "collapse-macro"
 !emacro
 
-; Used when the close has a %s in it, i.e. it depends on the open so they can be nested. Moves back to the open of the block
+; Get the close, #p3, of the open just found, @1 is the close of the hook. A close of "%m" is given by the macro collapse-macro
+; which is passed the first group of the open and sets #p0, used when it depends on the length of the indent, and #p1 to
+; match the lines above the close which are not part of the block either, e.g. the comments of the next
+0 define-macro collapse-get-close
+  !if &seq @1 "%m"
+    set-variable #l1 @s1
+    execute-line &spr "%s #l1" .collapse-get-vars.close-macro
+    set-variable #p3 #l0
+    set-variable .collapse-get-vars.close-pre #l1
+  !else
+    set-variable #p3 &spr @1 @s1 @s2
+  !endif
+!emacro
+
+; search-buffer @1 @2 for a collapse open or close, ignoring any within a region to be skipped, e.g. a code block of a document
+0 define-macro collapse-search
+  search-buffer @1 @2
+  !iif &not &len .collapse-get-vars.skip  !return
+  set-variable #l0 &seq &lef @1 1 "b"
+  set-variable #l6 0
+  !repeat
+    ; go through the regions above the match to find out if it is in one, #l3 to #l4
+    set-variable #l1 $window-line
+    set-variable #l2 0
+    set-variable $window-line &con &les .collapse-get-vars.skip-from #l1 .collapse-get-vars.skip-from 1
+    beginning-of-line
+    !repeat
+      !force search-buffer "em" .collapse-get-vars.skip
+      !iif &or &not $status &not &les &set #l3 $window-line #l1  !break
+      set-variable #l5 &spr .collapse-get-vars.skip-end @s1
+      end-of-line
+      !force search-buffer "em" #l5
+      !iif &not $status  end-of-buffer
+      set-variable #l4 $window-line
+      set-variable #l2 &not &les #l4 #l1
+      end-of-line
+    !until #l2
+    ; on the last line it can only be the end of the buffer
+    !if &or &not #l2 &equ #l1 #l6
+      set-variable $window-line #l1
+      !if #l0
+        end-of-line
+      !else
+        beginning-of-line
+      !endif
+      ; repeated to set the position and @s variables
+      search-buffer @1 @2
+      !return
+    !endif
+    !if #l0
+      set-variable $window-line #l3
+      beginning-of-line
+    !else
+      set-variable #l6 #l4
+    !endif
+    search-buffer @1 @2
+  !done
+!emacro
+
+; collapse-search @1 @2 for the close from collapse-get-close
+0 define-macro collapse-search-close
+  collapse-search @1 @2
+  !iif &not &len .collapse-get-vars.close-pre  !return
+  !repeat
+    backward-line
+  !until &not &xse @wl .collapse-get-vars.close-pre
+  forward-line
+!emacro
+
+; Used when the close has a %s or %m in it, i.e. it depends on the open so they can be nested. Moves back to the open of the block
 ; the cursor is in, skipping any which end before it, and sets #p8 to its close
 0 define-macro collapse-block-open
   set-variable #l0 $window-line
@@ -113,10 +188,13 @@
     ; ignore a collapsed block
     !if &not &equ &band $line-flags 0x64 0x64
       set-variable #l2 $window-line
-      set-variable #p8 &spr #l1 @s1 @s2
+      collapse-get-close #l1
+      set-variable #p8 #l3
       end-of-line
-      !force search-buffer #p4 #p8
+      !force collapse-search-close #p4 #p8
       set-variable #l3 &and $status &not &les $window-line #l0
+      ; the close line is not part of a %m block, which can be empty
+      !iif &and #l3 &seq #l1 "%m"  set-variable #l3 &and &gre $window-line #l0 &gre $window-line &add #l2 1
       set-variable $window-line #l2
       !iif #l3  !return
     !endif
@@ -133,10 +211,10 @@ define-macro collapse-current
     set-variable $window-line #l0
     !return
   !endif
-  !iif &sin "%s" #l8  collapse-block-open
+  !iif &or &sin "%s" #l8 &seq #l8 "%m"  collapse-block-open
   #l7 backward-line
   end-of-line
-  !force search-buffer &cat "b" #l4 #l9
+  !force collapse-search &cat "b" #l4 #l9
   !if &not $status
     !jump 2
   !elif &equ &band $line-flags 0x64 0x64
@@ -150,7 +228,7 @@ define-macro collapse-current
   #l7 forward-line
   set-variable #l1 $window-line
   end-of-line
-  !force search-buffer #l4 #l8
+  !force collapse-search-close #l4 #l8
   !if &or &not $status &les $window-line #l0
     !force -1 show-region
     set-variable $window-line #l0
@@ -172,24 +250,27 @@ define-macro collapse-all
   !iif &bmod "narrow"  !force 1 narrow-buffer
   !if &set :collapsed &not :collapsed
     beginning-of-buffer
-    !force search-buffer #l4 #l9
+    !force collapse-search #l4 #l9
     !while $status
+      set-variable .collapse-get-vars.skip-from $window-line
       set-variable #l2 " ..."
       set-variable #l3 #l8
-      !iif &sin "%s" #l8  set-variable #l3 &spr #l8 @s1 @s2
+      !if &or &sin "%s" #l8 &seq #l8 "%m"
+        collapse-get-close #l8
+      !endif
       !iif &les #l7 0  set-variable #l2 &cat &cat " " &lef &trb @s0 15 #l2
       #l7 forward-line
       set-variable #l1 &lef @wl 128
       end-of-line
       set-mark
-      !force search-buffer #l4 #l3
+      !force collapse-search-close #l4 #l3
       !if $status
         !iif &gre #l6 0  set-variable #l2 &cat #l2 &cat " "  &lef &trb @s0 15
         #l6 forward-line
         0x34 narrow-buffer .scheme.fold-close &cat #l1 #l2
         #l5 forward-line
         end-of-line
-        !force search-buffer #l4 #l9
+        !force collapse-search #l4 #l9
       !endif
     !done
     ; the start line could be the first line of a collapse that should
@@ -217,7 +298,7 @@ define-macro beginning-of-function
   !while &gre &pdec @# 1 0
     set-alpha-mark "\x81"
     #l7 backward-line
-    !force search-buffer &cat "b" #l4 #l9
+    !force collapse-search &cat "b" #l4 #l9
     !if &not $status
       goto-alpha-mark "\x81"
       -8 ml-write "[Function beginning not found]"
@@ -229,11 +310,23 @@ define-macro beginning-of-function
 
 define-macro end-of-function
   collapse-get-vars
+  !if &seq #l8 "%m"
+    set-alpha-mark "\x81"
+    !while &gre &pdec @# 1 0
+      set-variable #l8 "%m"
+      collapse-block-open
+      end-of-line
+      collapse-search-close #l4 #l8
+    !done
+    -1 show-region
+    beginning-of-line
+    !return
+  !endif
   set-variable #l8 &rep #l8 "%s" ".*"
   !while &gre &pdec @# 1 0
     set-alpha-mark "\x81"
     forward-char
-    !force search-buffer #l4 #l8
+    !force collapse-search-close #l4 #l8
     !if &not $status
       goto-alpha-mark "\x81"
       -8 ml-write "[Function end not found]"
@@ -254,11 +347,11 @@ define-macro goto-function-line
 define-macro mark-function
   collapse-get-vars
   set-alpha-mark "\x81"
-  !if &sin "%s" #l8
+  !if &or &sin "%s" #l8 &seq #l8 "%m"
     collapse-block-open
     set-variable #l1 $window-line
     end-of-line
-    search-buffer #l4 #l8
+    collapse-search-close #l4 #l8
     beginning-of-line
     #l6 forward-line
     set-mark
@@ -268,7 +361,7 @@ define-macro mark-function
     !return
   !endif
   forward-char
-  !force search-buffer #l4 #l8
+  !force collapse-search-close #l4 #l8
   !if &not $status
     goto-alpha-mark "\x81"
     -8 ml-write "[Function end not found]"
@@ -276,7 +369,7 @@ define-macro mark-function
   beginning-of-line
   #l6 forward-line
   set-mark
-  !force search-buffer &cat "b" #l4 #l9
+  !force collapse-search &cat "b" #l4 #l9
   !if &not $status
     goto-alpha-mark "\x81"
     -8 ml-write "[Function beginning not found]"

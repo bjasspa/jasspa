@@ -70,6 +70,7 @@ DEFSKEY ("f9",           "kf9",   "k9", "\033[20~",SKEY_f9 )
 DEFSKEY ("find",         NULL,    NULL, NULL,      SKEY_find )
 #if MEOPT_CALLBACK
 DEFSKEY ("find-file",    NULL,    NULL, NULL,      SKEY_find_file )
+DEFSKEY ("find-mode",    NULL,    NULL, NULL,      SKEY_find_mode )
 #endif
 /* focus-in/out: dropped and not documented as only generated on Unix terminal with focus reporting (1004) */
 DEFSKEY ("focus-in",     "kxIN",  NULL, "\033[I",  SKEY_focus_in )

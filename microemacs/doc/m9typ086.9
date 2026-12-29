@@ -1,0 +1,53 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 2026 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.\"  Created By    : Steven Phillips
+.\"  Created       : 2026-12-29
+.\"
+.Id $Id: m9typ086.9,v 1.0 2026/12/29 12:00:00 steve Exp $
+.Im MicroEmacs filetype
+.so me.tni
+.TH yaml 9
+.XI yaml - "YAML data file"
+.SH SYNOPSIS
+yaml \- YAML data file
+.SH FILES
+.na
+.B hkyaml.emf
+\- YAML hook definition
+.ad
+.SH EXTENSIONS
+.na
+\fB.yml, .yaml\fR \- YAML file
+.ad
+.SH DESCRIPTION
+The \fByaml\fR file type template provides hilighting, folding, an item list and a simple auto indent for YAML files.
+.IP "\fBAuto Layout\fR"
+A new line is given the indent of the last line, with an extra level if that ends with a \fC:\fR, \fC|\fR or \fC>\fR. Other lines
+are never changed as the indent is part of the data. The width of a level is taken from the file, or is 2. This can be disabled using
+.Ht buffer-setup 3 .
+.IP "\fBFolding and Information Hiding\fR"
+The value of any key and any list item with more than one line can be folded, at any level.
+.Ht collapse-all 3
+(un)folds all regions in the file,
+.Ht collapse-current 3
+(un)folds the current region.
+.IP "\fBNavigation via Item List\fR"
+The keys with a value of more than one line and the list items which start with a name are listed by
+.Ht item-list 3 .
+.IP "\fBChecking YAML Files\fR"
+.Ht file-lint 3
+checks the file using "yamllint", which must be installed.
+.SH "SEE ALSO"
+.na
+.Ht buffer-setup 3 ,
+.Ht collapse-all 3 ,
+.Ht collapse-current 3 ,
+.Ht file-lint 3 ,
+.Ht item-list 3 ,
+.Hl "Supported File Types" FileTypes -
+.ad
+.FH

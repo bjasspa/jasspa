@@ -99,6 +99,9 @@ set-variable .fhook-perl.item-list-r1 "Sub  \CCb\\1\CCA"
   hilight .hilight.perl 2    "^#"            .scheme.comment
   hilight .hilight.perl 2    ";\\{#"         .scheme.comment
   hilight .hilight.perl 2    "\\s\\{#"       .scheme.comment
+  hilight .hilight.perl 2    "^#\\s*[tT][oO][dD][oO]" .scheme.error
+  hilight .hilight.perl 2    ";\\{#\\s*[tT][oO][dD][oO]" .scheme.error
+  hilight .hilight.perl 2    "\\s\\{#\\s*[tT][oO][dD][oO]" .scheme.error
   hilight .hilight.perl 2    "^#!"           .scheme.header
   ; Includes.
   hilight .hilight.perl 2    "^require"      .scheme.prepro

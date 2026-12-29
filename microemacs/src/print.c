@@ -1222,7 +1222,10 @@ printAddLine (meBuffer *bp, meLine *lp)
 #if MEOPT_HILIGHT
     if (vps[0].hilno)
     {
-        noColChng = hilightLine(vps,0);
+        ii = 0;
+        do
+            noColChng = hilightLine(vps,0);
+        while(hilightFindMode(ii++));
         blkp = hilBlock + 1;
         wid = blkp[noColChng-1].column;
     }
@@ -1440,6 +1443,8 @@ printSection (meWindow *wp, long sLineNo, long numLines, meLine *sLine, meLine *
      * The 2nd entry is used as a continuation when hilighting is active. */
     vps[1].wind = vps[0].wind = wp ;
     vps[1].hilno = vps[0].hilno = wp->buffer->hilight ;
+    meHilstkClear(vps[0].hilstk);
+    meHilstkClear(vps[1].hilstk);
     vps[1].bracket = vps[0].bracket = NULL ;
     vps[1].flag = vps[0].flag = 0 ;
     /* get the default text scheme */
@@ -1488,6 +1493,7 @@ printSection (meWindow *wp, long sLineNo, long numLines, meLine *sLine, meLine *
              * current line */
             vps[0].flag = vps[1].flag;
             vps[0].hilno = vps[1].hilno;
+            meHilstkCopy(vps[0].hilstk,vps[1].hilstk);
             vps[0].bracket = vps[1].bracket;
 #endif
         }

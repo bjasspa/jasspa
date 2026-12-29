@@ -63,6 +63,16 @@ The  list  of  abbreviations  can be used  interactively  in the GUI
 version of \*(mS using the 
 .Ht abbrev-list 3
 command.
+.IP "\fBAuto Layout\fR"
+The
+.Hl "indentation mechanism" indent 2
+is enabled, including the single line body of an \fCif\fR, \fCelse\fR, \fCfor\fR or \fCwhile\fR without braces.
+.IP "\fBExecuting and Checking AWK Code\fR"
+The
+.Ht file-exec 3
+macro runs the script and
+.Ht file-lint 3
+checks it for errors, using the "--lint" option of "gawk".
 .IP "\fBFolding and Information Hiding\fR"
 Generic   folding  is  enabled  within  AWK  files.  The  folds  occur  about
 \fIfunction\fR and \fIBEGIN\fR or \fIEND\fR block definitions  located  on  the  left-hand  margin  and  their
@@ -85,6 +95,8 @@ indentation.
 .Ht collapse-all 3 ,
 .Ht collapse-current 3 ,
 .Ht expand-abbrev-handle 3 ,
+.Ht file-exec 3 ,
+.Ht file-lint 3 ,
 .Ht item-list 3 ,
 .Ht time 2m .
 .sp 1

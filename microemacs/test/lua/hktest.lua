@@ -57,4 +57,7 @@ function M:hktest_func_hil_colon(a)
     return hktest_body_colon
 end
 
+-- TODO hktest_todo_a
+local hktest_code_todo = 1 -- todo hktest_todo_b
+
 return M

@@ -67,6 +67,13 @@ The PowerShell mode offers beside folding as well support for displaying an outl
 functions, classes and enums for easy navigation using the 
 .Ht item-list 3
 command.
+.IP "\fBExecuting and Checking PowerShell Code\fR"
+The
+.Ht file-exec 3
+macro runs the script and
+.Ht file-lint 3
+checks its syntax without running it.
+"pwsh" is used if found, otherwise "powershell". Scripts are run with an execution policy of \fCRemoteSigned\fR.
 .IP "\fBShort Cuts\fR"
 The short cut keys used within the buffer are:
 .IP
@@ -101,6 +108,8 @@ been tested throughly as our main development platform is Linux.
 .Ht collapse-all 3 ,
 .Ht collapse-current 3 ,
 .Ht expand-abbrev-handle 3 ,
+.Ht file-exec 3 ,
+.Ht file-lint 3 ,
 .Ht item-list 3 ,
 .Ht restyle-buffer 3 ,
 .Ht restyle-region 3 ,

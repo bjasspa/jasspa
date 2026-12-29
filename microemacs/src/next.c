@@ -90,7 +90,7 @@ flNextFind(meUByte *str, meUByte **curFilePtr, meInt *curLine)
     if(*str == '0')
         return 2;
     
-    soff = frameCur->windowCur->dotOffset;
+    /* The groups must be taken from srchLastMatch, not the line, as the match can span lines */
     if(fileRpt >= 0)
     {
         len = mereRegexGroupNo();
@@ -100,12 +100,16 @@ flNextFind(meUByte *str, meUByte **curFilePtr, meInt *curLine)
         } while(--len);
         if(len == 0)
             return mlwrite(MWABORT,(meUByte *)"[Failed to locate file group]");
-        fileRpt = mereRegexGroupStart(len);
-        len = mereRegexGroupEnd(len) - fileRpt;
+        if((fileRpt = mereRegexGroupStart(len)) < 0)
+            /* in an optional part of the pattern which was not matched */
+            return 0;
+        if((len = mereRegexGroupEnd(len) - fileRpt) >= meBUF_SIZE_MAX/2)
+            /* too long to be a file name, getNextLine adds the path to it in a meBUF_SIZE_MAX buffer */
+            return 0;
         meNullFree(*curFilePtr);
         if((*curFilePtr = meMalloc(len+1)) == NULL)
             return meFALSE;
-        memcpy(*curFilePtr,frameCur->windowCur->dotLine->text+soff+fileRpt,len);
+        memcpy(*curFilePtr,srchLastMatch+fileRpt,len);
         (*curFilePtr)[len] = '\0';
     }
     else if(buffRpt >= 0)
@@ -117,13 +121,14 @@ flNextFind(meUByte *str, meUByte **curFilePtr, meInt *curLine)
         } while(--len);
         if(len == 0)
             return mlwrite(MWABORT,(meUByte *)"[Failed to locate buffer group]");
-        buffRpt = mereRegexGroupStart(len);
+        if((buffRpt = mereRegexGroupStart(len)) < 0)
+            return 0;
         len = mereRegexGroupEnd(len) - buffRpt;
         meNullFree(*curFilePtr);
         if((*curFilePtr = meMalloc(len+3)) == NULL)
             return meFALSE;
         (*curFilePtr)[0] = '*';
-        memcpy((*curFilePtr)+1,frameCur->windowCur->dotLine->text+soff+buffRpt,len);
+        memcpy((*curFilePtr)+1,srchLastMatch+buffRpt,len);
         (*curFilePtr)[len+1] = '*';
         (*curFilePtr)[len+2] = '\0';
     }
@@ -136,7 +141,8 @@ flNextFind(meUByte *str, meUByte **curFilePtr, meInt *curLine)
         } while(--len);
         if(len == 0)
             return mlwrite(MWABORT,(meUByte *)"[Failed to locate line group]");
-        *curLine = meAtoi(frameCur->windowCur->dotLine->text+soff+mereRegexGroupStart(len));
+        if((lineRpt = mereRegexGroupStart(len)) >= 0)
+            *curLine = meAtoi(srchLastMatch+lineRpt);
     }
     return 1;
 }

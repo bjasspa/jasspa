@@ -33,3 +33,4 @@ hktest_func_tight<-function(a)
 }
 
 print(hktest_func_one(1))
+hktest_code_num_a <- 1.5

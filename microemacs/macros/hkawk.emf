@@ -15,8 +15,8 @@ define-macro fhook-awk
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-awk.setup &reg "/history/fhook/awk" "bfghinopx"
-set-variable .fhook-awk.setup-mask "aeghikmoptux"
+set-variable .fhook-awk.setup &reg "/history/fhook/awk" "bdfghinopx"
+set-variable .fhook-awk.setup-mask "adeghikmoptux"
 set-variable .fhook-awk.file-cid "#!/usr/bin/awk -f"
 set-variable .fhook-awk.comment "|#||#|# | #|r|"
 ; Set up collapse for awk
@@ -32,18 +32,32 @@ set-variable .fhook-awk.item-list-r2 "Blck \CCb\\1\CCA"
 set-variable .fhook-awk.item-list-s3 "^\/\\(\\w+\\)\/"
 set-variable .fhook-awk.item-list-r3 "Regx \CCb\\1\CCA"
 
+!if &not &exist .hilight.awk
+  set-variable .hilight.awk &pinc .hilight.next 1
+!endif
 !if &and &sin "h" .fhook-awk.setup &band .hilight.flags 0x02
-  !if &not &exist .hilight.awk
-    set-variable .hilight.awk &pinc .hilight.next 1
-  !endif
   0 hilight    .hilight.awk 0             $global-scheme
   hilight   .hilight.awk 2 "#"            .scheme.comment
+  hilight   .hilight.awk 2 "#\\s*[tT][oO][dD][oO]" .scheme.error
   hilight   .hilight.awk 4 "\"" "\"" "\\" .scheme.string
   ; regex
   hilight   .hilight.awk 4 "^/" "/" "\\"                  .scheme.string
   hilight   .hilight.awk 4 "[~(,!&|]\\{[ \t]*/" "/" "\\"  .scheme.string
   hilight   .hilight.awk 0 "'.'"          .scheme.quote
   hilight   .hilight.awk 0 "'\\\\.'"      .scheme.quote
+  !if &band .hilight.flags 0x08
+    hilight .hilight.awk 1 "\\d+"         .scheme.constant
+    hilight .hilight.awk 1 "\\d*\\.\\d+" .scheme.constant
+    hilight .hilight.awk 1 "\\d[0-9.]*[eE][-+]?\\d+" .scheme.constant
+    hilight .hilight.awk 1 "0[xX]\\h+"    .scheme.constant
+  !endif
+  ; the name in a definition
+  !if &band .hilight.flags 0x04
+    !iif &not &exist .hilight.awkfn  set-variable .hilight.awkfn &pinc .hilight.next 1
+    0 hilight .hilight.awkfn 0 $global-scheme
+    hilight .hilight.awk 0x80 "\\W\\{function\\}[ \t]+\\w" .hilight.awkfn .scheme.keyword
+    hilight .hilight.awkfn 0x80 "\\w+" .hilight.awk .scheme.function
+  !endif
   ;
   hilight   .hilight.awk 1 "ARGC"         .scheme.variable
   hilight   .hilight.awk 1 "ARGV"         .scheme.variable
@@ -100,5 +114,36 @@ set-variable .fhook-awk.item-list-r3 "Regx \CCb\\1\CCA"
   hilight   .hilight.awk 1 "toupper"      .scheme.keyword
   hilight   .hilight.awk 1 "while"        .scheme.keyword
 !endif
+!if &sin "d" .fhook-awk.setup
+  0 indent .hilight.awk 0 10
+  indent .hilight.awk n "{"  t
+  indent .hilight.awk o "}" -t
+  indent .hilight.awk e "\"" "\"" "\\"
+  ; regex
+  indent .hilight.awk e "^\\s*/" "/" "\\"
+  indent .hilight.awk e "[~(,!&|][ \t]*/" "/" "\\"
+  indent .hilight.awk b "(" ")"
+  indent .hilight.awk b "\\[" "]"
+  indent .hilight.awk i "#"
+  ; an if etc. without a {, the condition can have 1 level of brackets
+  set-variable #l1 0
+  !while &len &set #l0 &lget "|if|for|while|else if|} else if|" &inc #l1 1
+    indent .hilight.awk c &spr "^\\s*%s\\s*([^()\n]*)$" #l0 t
+    indent .hilight.awk c &spr "^\\s*%s\\s*([^()\n]*([^()\n]*)[^()\n]*)$" #l0 t
+  !done
+  indent .hilight.awk c "^\\s*else$" t
+  indent .hilight.awk c "^\\s*} else$" t
+  indent .hilight.awk c "\\\\$" 3/2t
+!endif
+
+; setup file-* tools
+0 add-next-line "*awk-exec*"
+add-next-line "*awk-exec*" "awk: %f:\\( line \\)?%l: "
+0 add-next-line "*awk-lint*"
+add-next-line "*awk-lint*" "awk: %f:%l: "
+set-variable .fhook-awk.coms "\bawk\bgawk\bmawk\b"
+set-variable .fhook-awk.exec1 "\b%v[com]\b\b\b\b%\"%v[com]%\" -f %\"%f%\" %v[args|20|Additional command-line arguments|]\b"
+; there is no option to only check it, the first BEGIN and END exit so nothing is run
+set-variable .fhook-awk.lint1 "\bgawk\b\b\b\bgawk --lint -e \"BEGIN { exit(0) } END { exit(0) }\" -f %\"%f%\"\bGawk\b"
 
 buffer-init-fhook "awk"

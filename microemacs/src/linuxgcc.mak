@@ -132,7 +132,17 @@ endif
 ifeq (,$(OPENSSLP))
 $(warning WARNING: No OpenSSL support found, https support will be disabled.)
 else
-OPENSSLDEFS = -DMEOPT_OPENSSL=$(OPENSSLP) -D_OPENSSLLNM=libssl$(OPENSSLV).so -D_OPENSSLCNM=libcrypto$(OPENSSLV).so
+# Load the runtime library of the headers' version (libssl.so.3), the unversioned libssl.so is
+# only installed with the dev package. 1.1 does not define OPENSSL_VERSION_MAJOR
+ifeq (,$(OPENSSLV))
+OPENSSLV := $(lastword $(shell printf '$(HASH)include <openssl/opensslv.h>\nOPENSSL_VERSION_MAJOR\n' | $(CC) -E -P $(wordlist 2,99,$(OPENSSLP)) - 2> /dev/null))
+ifeq (OPENSSL_VERSION_MAJOR,$(OPENSSLV))
+OPENSSLV := .1.1
+else ifneq (,$(OPENSSLV))
+OPENSSLV := .$(OPENSSLV)
+endif
+endif
+OPENSSLDEFS = -DMEOPT_OPENSSL=$(OPENSSLP) -D_OPENSSLLNM=libssl.so$(OPENSSLV) -D_OPENSSLCNM=libcrypto.so$(OPENSSLV)
 endif
 BCOR     = me
 BCOR_CDF = -D_SOCKET $(OPENSSLDEFS)

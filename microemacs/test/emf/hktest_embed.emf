@@ -1,0 +1,22 @@
+; -!- emf -!-
+; hktest_comment header
+
+define-help "hktest_item_help" 3
+# NAME
+
+it's hktest_code_ha
+
+```{emf}
+ml-write "hktest_string_h" ; hktest_comment help
+```
+
+it's hktest_code_he
+
+```c
+int hktest_code_hf = "hktest_string_c"; /* hktest_comment c */
+```
+
+it's hktest_code_hb and hktest_code_hc
+!ehelp
+
+set-variable %hktest_code_hd 1

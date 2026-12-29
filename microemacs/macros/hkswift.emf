@@ -58,6 +58,20 @@ set-variable .fhook-swift.item-list-r5 "Prot \CCb\\3\CCA"
   hilight .hilight.swift 18 "//\\s*[tT][oO][dD][oO]"           .scheme.error
   ; constants: A_CONSTANT_VARAIBLE
   hilight .hilight.swift 1    "[A-Z_]+"          .scheme.constant
+  !if &band .hilight.flags 0x08
+    hilight .hilight.swift 1 "\\d[0-9_]*" .scheme.constant
+    hilight .hilight.swift 1 "\\d[0-9_]*\\.\\d[0-9_]*" .scheme.constant
+    hilight .hilight.swift 1 "\\d[0-9._]*[eE][-+]?\\d+" .scheme.constant
+    hilight .hilight.swift 1 "0[xob][0-9a-fA-F_]+" .scheme.constant
+  !endif
+  ; the name in a definition
+  !if &band .hilight.flags 0x04
+    !iif &not &exist .hilight.swiftfn  set-variable .hilight.swiftfn &pinc .hilight.next 1
+    0 hilight .hilight.swiftfn 0 $global-scheme
+    hilight .hilight.swift 0x80 "\\W\\{func\\}[ \t]+[a-zA-Z_`]" .hilight.swiftfn .scheme.keyword
+    hilight .hilight.swiftfn 0x80 "`[^`\n]*`" .hilight.swift .scheme.function
+    hilight .hilight.swiftfn 0x80 "\\w+" .hilight.swift .scheme.function
+  !endif
   ; Swift keywords
   ; The following conventions are used:
   ; .scheme.type      primitive types
@@ -165,5 +179,30 @@ set-variable .fhook-swift.item-list-r5 "Prot \CCb\\3\CCA"
   indent .hilight.swift b "/\\}\\*" "\\*/"
   indent .hilight.swift i "//"
 !endif
+
+; Use the package the file is in if there is one, otherwise just the file
+0 define-macro fhook-swift-tools
+  set-variable #l2 &lef $buffer-fname &rsin "/" $buffer-fname
+  file-tools-parent #l2 "Package\\.swift"
+  !if &len #l0
+    set-variable :swift-dir #l0
+    set-variable :swift-check "swift build"
+    set-variable :swift-run "swift run"
+    set-variable #l1 &rig $buffer-fname &len #l0
+    !iif &xse #l1 "Sources/\\([^/]+\\)/.*"  set-variable :swift-run &spr "swift run \"%s\"" @s1
+  !else
+    set-variable #l1 &rig $buffer-fname &len #l2
+    set-variable :swift-dir #l2
+    set-variable :swift-check &spr "swiftc -typecheck \"%s\"" #l1
+    set-variable :swift-run &spr "swift \"%s\"" #l1
+  !endif
+!emacro
+0 add-next-line "*swift-exec*"
+add-next-line "*swift-exec*" "^%f:%l:\\d+: "
+0 add-next-line "*swift-lint*"
+add-next-line "*swift-lint*" "^%f:%l:\\d+: "
+set-variable .fhook-swift.tools-init "fhook-swift-tools"
+set-variable .fhook-swift.exec1 "\bswift\b\b\b%v[:swift-dir]\b%v[:swift-run] %v[args|20|Additional command-line arguments|]\bSwift\b"
+set-variable .fhook-swift.lint1 "\bswift\b\b\b%v[:swift-dir]\b%v[:swift-check]\bSwift\b"
 
 buffer-init-fhook "swift"

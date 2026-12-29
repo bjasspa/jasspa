@@ -27,6 +27,17 @@
 define-macro fhook-sh
   set-variable $buffer-mask "luh1"
   @# buffer-init
+  ; the shell to use for the file-* tools
+  set-position "\x87"
+  beginning-of-buffer
+  !if &xse @wl "#![ \t]*/\\([^ \t]*/\\)*\\(env[ \t]+\\)?\\([a-z]*sh\\).*"
+    set-variable :sh-com @s3
+  !elif &xse $buffer-fname ".*\\.\\([kcz]sh\\|tcsh\\)\\(rc\\)?"
+    set-variable :sh-com @s1
+  !else
+    set-variable :sh-com &con &seq &which "bash" "ERROR" "sh" "bash"
+  !endif
+  goto-position "\x87"
   buffer-init-hooks
   !iif &exist .hilight.shH  sh-heredoc-hilight
 !emacro
@@ -104,9 +115,15 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   hilight .hilight.sh 0 "`"                   .scheme.prepro
   ; Comments. Note "#!" is the very first line
   hilight .hilight.sh 2     "\\s\\{#"         .scheme.comment
+  hilight .hilight.sh 2     "\\s\\{#\\s*[tT][oO][dD][oO]" .scheme.error
   hilight .hilight.sh 2     "^#!"             .scheme.header
   ; Strings are not necessarily escaped in quotes, pick up on an escaped character.
   hilight .hilight.sh 0     "\\\\."           .scheme.string
+  !if &band .hilight.flags 0x08
+    hilight .hilight.sh 1   "\\d+"            .scheme.constant
+    hilight .hilight.sh 1   "\\d+\\.\\d+"     .scheme.constant
+    hilight .hilight.sh 1   "0x\\h+"          .scheme.constant
+  !endif
   ; Variables.
   hilight .hilight.sh 4     "\\$" "\\}\\W" "" .scheme.variable
   hilight .hilight.sh 0x80  "\\${" .hilight.shV .scheme.variable
@@ -263,6 +280,7 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   hilight .hilight.shT 0x80 "\"" .hilight.shC .scheme.string
   hilight .hilight.shC 0    "\\\\."           .scheme.variable
   hilight .hilight.shC 2    "\\s\\{#"         .scheme.comment
+  hilight .hilight.shC 2    "\\s\\{#\\s*[tT][oO][dD][oO]" .scheme.error
   hilight .hilight.shC 4    "'" "'" ""        .scheme.quote
   hilight .hilight.shC 0    "\\${[^}\n]*}"    .scheme.variable
   hilight .hilight.shC 0    "([^()\"'\n]*)"  .scheme.variable
@@ -328,5 +346,11 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   !emacro
   3 indent .hilight.sh sh-indent-change
 !endif
+
+; setup file-* tools
+add-next-line "*sh-exec*" "^%f: \\(line \\)?%l: "
+add-next-line "*sh-lint*" "^%f: \\(line \\)?%l: "
+set-variable .fhook-sh.exec1 "\b%v[:sh-com]\b\b\b\b%v[:sh-com] %\"%f%\" %v[args|20|Additional command-line arguments|]\b"
+set-variable .fhook-sh.lint1 "\b%v[:sh-com]\b\b\b\b%v[:sh-com] -n %\"%f%\"\bShell\b"
 
 buffer-init-fhook "sh"

@@ -812,10 +812,12 @@ updateline(register int row, register meVideoLine *vp1, meWindow *window)
             /* We have to assume this line is an exception and the hilno & bracket
              * for the next line should be what this line would have been */
             if(bp->hilight &&
-               ((vp1[1].hilno != vp1[0].hilno) || (vp1[1].bracket != vp1[0].bracket)))
+               ((vp1[1].hilno != vp1[0].hilno) || (vp1[1].bracket != vp1[0].bracket) ||
+                meHilstkDiff(vp1[1].hilstk,vp1[0].hilstk)))
             {
                 vp1[1].flag |= VFCHNGD ;
                 vp1[1].hilno = vp1[0].hilno ;
+                meHilstkCopy(vp1[1].hilstk,vp1[0].hilstk);
                 vp1[1].bracket = vp1[0].bracket ;
             }
             goto hideLineJump ;
@@ -1541,6 +1543,7 @@ updateWindow(meWindow *wp)
         if(force)
         {
             vptr->hilno   = bp->hilight ;
+            meHilstkClear(vptr->hilstk);
             vptr->bracket = NULL ;
             wp->updateFlags |= WFLOOKBK ;
         }
@@ -1588,6 +1591,7 @@ updateWindow(meWindow *wp)
 #if MEOPT_COLOR
 #if MEOPT_HILIGHT
             vptr[1].hilno = bp->hilight ;
+            meHilstkClear(vptr[1].hilstk);
             vptr[1].bracket = NULL ;
 #endif
 #endif
@@ -2783,23 +2787,37 @@ update(int flag)    /* force=meTRUE update past type ahead? */
     register int index;
     meUInt arg ;
 #endif
+#if MEOPT_HILIGHT
+    int pass=0;
+#endif
 
     if((alarmState & meALARM_PIPED) ||
        (!(flag & 0x01) && ((kbdmode == mePLAY) || clexec || TTahead())))
         return meTRUE;
 
     if(screenUpdateDisabledCount)
+    {
         screenUpdateDisabledCount++;
+        return meTRUE;
+    }
+#if MEOPT_HILIGHT
+    /* the redraw can find modes which are not yet embedded, redraw again once they are. If in a macro leave it to
+     * the next update */
+    do {
+#endif
 #if MEOPT_CALLBACK
-    else if((index = decode_key(ME_SPECIAL|SKEY_redraw,&arg)) >= 0)
+    if((index = decode_key(ME_SPECIAL|SKEY_redraw,&arg)) >= 0)
     {
         execFuncHidden(ME_SPECIAL|SKEY_redraw,index,0x80000002-sgarbf);
         /* reset garbled status - it is the macro responsibility to take care of this flag */
         sgarbf = meFALSE;
     }
-#endif
     else
+#endif
         screenUpdate(1,2-sgarbf);
+#if MEOPT_HILIGHT
+    } while((clexec == meFALSE) && hilightFindMode(pass++));
+#endif
 
     return meTRUE;
 }

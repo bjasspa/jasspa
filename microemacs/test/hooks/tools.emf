@@ -1,0 +1,20 @@
+; -!- emf -!-
+;
+; Used by tools.py, loaded as the user's setup file. f5 writes the tool's output and the current position to files
+;
+0 define-macro hkt-report
+  set-variable #l0 $buffer-fname
+  set-variable #l1 $window-line
+  set-variable #l2 $buffer-bname
+  set-position "\x81"
+  !force 0 find-buffer $HKT_BUFFER
+  !if $status
+    !force 4 append-buffer &cat $HKT_OUT "out"
+  !endif
+  find-buffer "*hkt-report*"
+  insert-string &spr "%s:%d\n%s\n" #l0 #l1 #l2
+  !force 4 append-buffer &cat $HKT_OUT "pos"
+  0 delete-buffer "*hkt-report*"
+  goto-position "\x81"
+!emacro
+global-bind-key hkt-report "f5"

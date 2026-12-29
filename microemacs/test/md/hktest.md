@@ -26,6 +26,15 @@ hktest_code_f
 # hktest_code_l nor this
 ~~~
 
+````
+```
+# hktest_code_m nor this
+```
+# hktest_code_n nor this
+````
+
+hktest_body_second is folded with the rest of its section <!-- TODO hktest_todo -->
+
 hktest_code_h 5 * 3 hktest_code_i
 
 ## hktest_item_third

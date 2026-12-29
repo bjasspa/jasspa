@@ -47,3 +47,8 @@ main > article:not(.hktest_item_not)::before, details[open] summary::marker {
         hktest_body_frames: 1;
     }
 }
+/* TODO hktest_todo_a
+ */
+.hktest_item_todo {
+    color: red; /* todo hktest_todo_b */
+}

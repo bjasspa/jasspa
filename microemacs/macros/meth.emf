@@ -13,7 +13,7 @@
   set-variable .hilight.methL &pinc .hilight.next 1
 !endif
 
-0 hilight  .hilight.meth 2 100                      $global-scheme
+0 hilight  .hilight.meth 0x102 100                      $global-scheme
 hilight .hilight.meth 0x200 "\CC"
 hilight .hilight.meth 0x40 "\CCA" ""                $global-scheme
 hilight .hilight.meth 0x44 "\CCB" "" "\\}\CC" "" "" .scheme.header
@@ -83,12 +83,15 @@ hilight .hilight.methL 0x80 "\\}\CEm" .hilight.meth $global-scheme
 hilight .hilight.methL 0x40 "." ""   $global-scheme
 
 0 define-macro meth-add-format
+  ; sets #p9 to the index of the format, 0 if there is no hilighting for it
   set-variable #l0 @1
+  set-variable #p9 0
+  me-find-mode #l0
+  !if &not &len #l9
+    -8 ml-write &spr "Error: Failed to find high-lighting definition for %s." #l0
+    !return
+  !endif
   !if &not &lfin .fl #l0
-    !if &not &exi &ind &cat ".hilight." #l0
-      execute-file &cat "hk" #l0
-      !iif &not &exi &ind &cat ".hilight." #l0  -8 ml-write &spr "Error: Failed to find high-lighting definition for %s." #l0
-    !endif
     ; reserve \CDB for ME emf so ehf files can migrate to this
     !if &seq #l0 "emf"
       set-variable .fl &lset .fl 1 #l0
@@ -96,8 +99,10 @@ hilight .hilight.methL 0x40 "." ""   $global-scheme
       set-variable .fl &lins .fl -1 #l0
     !endif
   !endif
-  set-variable #l1 &ind &cat ".hilight." #l0
-  hilight #l1 0xc0 "\CDA" "" .hilight.meth $global-scheme
+  set-variable #l1 &ind &cat ".hilight." #l9
+  hilight #l1 0xc0 "\CDA" "" 0 $global-scheme
+  ; the text can end after a ?>
+  !iif &seq #l9 "phps"  hilight .hilight.php 0xc0 "\CDA" "" 0 $global-scheme
   hilight .hilight.meth 0xc0 &cat "\CD" &itoa &add 65 &set #p9 &lfin .fl #l0 "" #l1  $global-scheme
 !emacro
 set-variable .meth-add-format.fl "\b\b"

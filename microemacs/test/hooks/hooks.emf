@@ -152,7 +152,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
     set-variable #l2 $window-line
     set-variable #l8 &add #l8 1
     set-variable #l4 0
-    !while &len &set #l3 &lget "|comment_cont|comment|indent|string|code|func|item|body|" &inc #l4 1
+    !while &len &set #l3 &lget "|comment_cont|comment|todo|indent|string|code|func|item|body|" &inc #l4 1
       !iif &sin &cat "hktest_" #l3 #l0  !break
     !done
     !if &not &len #l3
@@ -186,6 +186,8 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
     set-variable #l5 &or &equ #l1 .scheme.string &equ #l1 .scheme.quote
     !if &seq #l3 "comment"
       set-variable #l6 #l4
+    !elif &seq #l3 "todo"
+      set-variable #l6 &equ #l1 .scheme.error
     !elif &seq #l3 "string"
       set-variable #l6 #l5
     !elif &or &seq #l3 "item" &seq #l3 "body"
@@ -550,7 +552,54 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
   hkt-new-unknown
 !emacro
 
+0 define-macro hkt-find-reset
+  0 hilight .hkt.find-hil 0 $global-scheme
+  hilight .hkt.find-hil 0x80 "aa" 255 .scheme.string
+  hilight .hkt.find-hil 0x80 "bb" 255 .scheme.string
+  hilight .hkt.find-hil 0x80 "cc" 255 .scheme.string
+!emacro
+
+; bound to the find-mode key. With .hkt.find-undo each one loses the token added by the last, as when
+; two hooks execute each other. The abort is so a fault in ME fails the test rather than never ending
+0 define-macro hkt-find-mode
+  set-variable .hkt.find-calls &add .hkt.find-calls 1
+  !iif &gre .hkt.find-calls 20  !abort
+  set-variable #l0 $result
+  !iif .hkt.find-undo  hkt-find-reset
+  hilight @# 0 #l0 .scheme.comment
+!emacro
+
+; the find-mode key is only used again while the hilighting gets further, otherwise it is unbound
+0 define-macro hkt-find
+  set-variable .hkt.find-hil &pinc .hilight.next 1
+  set-variable .hkt.find-undo 0
+  !repeat
+    set-variable #l1 &con .hkt.find-undo "find-mode, undone" "find-mode"
+    hkt-find-reset
+    set-variable .hkt.find-calls 0
+    find-buffer "*hkt-find*"
+    insert-string "aa bb cc"
+    set-variable $buffer-hilight .hkt.find-hil
+    buffer-bind-key hkt-find-mode "find-mode"
+    hkt-tag
+    set-variable #l0 &con .hkt.find-undo 2 3
+    &equ .hkt.find-calls #l0 hkt-check #l1 &spr "called %d times, not %d" .hkt.find-calls #l0
+    ; these are found again only if the key is still bound
+    find-buffer "*hkt-find*"
+    hkt-find-reset
+    set-variable .hkt.find-calls 0
+    hkt-tag
+    &equ &not .hkt.find-calls .hkt.find-undo hkt-check &cat #l1 " key" &con .hkt.find-undo "is still bound" "has been unbound"
+    !force 0 delete-buffer "*hkt-find*"
+    set-variable .hkt.find-undo &add .hkt.find-undo 1
+  !until &equ .hkt.find-undo 2
+!emacro
+
 0 define-macro hkt-test-file
+  !if &seq "find-mode" $HKT_MODE
+    hkt-find
+    !return
+  !endif
   ; a file type without a test file, only test creating a new one
   !if &seq "X" &stat "t" $HKT_FILE
     hkt-new
@@ -680,6 +729,7 @@ set-variable .hkt.no-file "|binary|blist|cygwin|dirlst|dirtre|ehf|info|ipipe|lis
       hkt-run-file #l7 &cat #l4 #l5
     !done
   !done
+  !iif &or &seq $HKT_ONLY "ERROR" &sin " find-mode " &spr " %s " $HKT_ONLY  hkt-run-file "find-mode" &cat $HKT_ROOT "find-mode"
   !if &or &seq $HKT_ONLY "ERROR" &sin " new " &spr " %s " $HKT_ONLY
     set-variable #l0 &find "hkc" ".emf"
     hkt-files &cat &lef #l0 &rsin "/" #l0 "hk.*\\.emf"

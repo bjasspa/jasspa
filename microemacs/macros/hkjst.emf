@@ -40,6 +40,7 @@ define-macro fhook-jst
     ; Back to the start of the buffer
     beginning-of-buffer
   !endif
+  !iif &exi jst-find-mode  buffer-bind-key jst-find-mode "find-mode"
   buffer-init-hooks
 !emacro
 
@@ -88,7 +89,7 @@ set-variable .fhook-jst.item-list-r4 "H4  \CCb\\1\CCA"
   ; we can process the inserted schemes if necessary. Ordinarily
   ; we do not need it. This will only hurt branch tokens, as there
   ; are none below then there is no adverse effect.
-  0 hilight  .hilight.jst 2 100                               $global-scheme
+  0 hilight  .hilight.jst 0x102 100                               $global-scheme
   hilight .hilight.jst 0x890 "\\*\\*" .hilight.jstB           .scheme.hide
   hilight .hilight.jst 0 "\\*\\*\\*+"                         $global-scheme
   hilight .hilight.jst 0x890 "//" .hilight.jstI               .scheme.hide
@@ -148,6 +149,7 @@ set-variable .fhook-jst.item-list-r4 "H4  \CCb\\1\CCA"
   ; justification blocks
   hilight .hilight.jst 0x20 ">jst>"                           .scheme.hide
   hilight .hilight.jst 0x00 "^>end>"                          .scheme.hide
+  hilight .hilight.jst 0x00 "^[ \t]+>end>"                    .scheme.error
   hilight .hilight.jst 0x8b0 ">\\*$" .hilight.jstB            .scheme.hide
   hilight .hilight.jst 0x8b0 ">/$" .hilight.jstI              .scheme.hide
   hilight .hilight.jst 0x8b0 ">_$" .hilight.jstU              .scheme.hide
@@ -277,65 +279,56 @@ set-variable .fhook-jst.item-list-r4 "H4  \CCb\\1\CCA"
   hilight   .hilight.jstBIU 0x80 "^>end>" .hilight.jst        .scheme.hide
   hilight   .hilight.jstBIU 0x80 "^!end!" .hilight.jst        .scheme.hide
 
-  ; Allow inserts into the jst mode. You may add to the
-  ; available inserts by adding to your myjst.emf file
-
-  0 define-macro jst-add-file-support
-    set-variable #l0 @1
-    set-variable #l1 @1
-    !if &xse #l0 "cnfg-\\(.*\\)"
-      ; sub-type of a configuration file, the marker is just its name
-      set-variable #l1 @s1
-      !iif &not &exi "fhook-cnfg"  !force execute-file "hkcnfg"
-      !force cnfg-setup #l1
+  ; Inserts of other file types, >name> to >end> or a single paragraph. The first use of a name branches to 255 which executes
+  ; jst-find-mode to add the tokens for it. >c and >r are tokens so would be found instead unless they have their own
+  set-variable #l0 0
+  !while &len &set #l1 &lget "|[a-zA-Z0-9_]|c|r|" &inc #l0 1
+    hilight .hilight.jst 0x0a0 &spr ">%s[-+#.a-zA-Z0-9_]*>[ \t]*$" #l1 255 .scheme.hide
+    hilight .hilight.jst 0x024 &spr ">%s[-+#.a-zA-Z0-9_]*> ." #l1 "^\\s*$" "" .scheme.quote
+  !done
+  ; Bound to the find-mode key, @# is the hilight scheme and $result the start of the insert, e.g. ">c>". This must always add
+  ; a token for it, even if the name is not known, as otherwise the next redraw would find it again
+  0 define-macro jst-find-mode
+    !if &exi md-find-mode
+      ; a code block in an insert of md
+      !if &equ @# .hilight.md
+        @# md-find-mode
+        !return
+      !endif
     !endif
-    ; Force the hilighting mode to load if not already loaded.
-    !if &not &exi &cat ".hilight." #l0
-      !force execute-file &cat "hk" #l0
-      ml-write &cat "executed " #l0
+    set-variable #l0 $result
+    !if &not &and &equ @# .hilight.jst &xse #l0 "[ \t]*>\\([^>]+\\)>.*"
+      str-to-regex #l0
+      hilight @# 0 #l0 .scheme.hide
+      !return
     !endif
-    ; If the hilighting mode is loaded then modify it.
-    !if &and &sin "h" &ind &spr ".fhook-%s.setup" #l0 &band .hilight.flags 0x02
-      hilight .hilight.jst 0xa0 &spr ">%s>" #l1 &ind &cat ".hilight." #l0 .scheme.hide
-      hilight &ind &cat ".hilight." #l0 0x80 "^>end>" .hilight.jst .scheme.hide
+    set-variable #l0 @s1
+    set-variable #l1 #l0
+    set-variable #l9 ""
+    !iif &set #l2 &lfin .from #l0  set-variable #l1 &lget .to #l2
+    !force me-find-mode #l1
+    set-variable #l0 &rep &rep #l0 "." "\\." "+" "\\+"
+    !if &len #l9
+      set-variable #l1 &ind &cat ".hilight." #l9
+      hilight .hilight.jst 0x0a0 &spr ">%s>[ \t]*$" #l0 #l1 .scheme.hide
+      hilight #l1 0x80 "^>end>" 0 .scheme.hide
+      ; the insert can end after a ?>
+      !iif &seq #l9 "phps"  hilight .hilight.php 0x80 "^>end>" 0 .scheme.hide
     !else
-      hilight .hilight.jst 0x024 &spr ">%s> ." #l1 "^>end>" "" .scheme.quote
+      hilight .hilight.jst 0x024 &spr ">%s>[ \t]*$" #l0 "^>end>" "" .scheme.quote
     !endif
-    ; handle single paragraph style
-    hilight .hilight.jst 0x024 &spr ">%s> ." #l1 "^\\s*$" ""    .scheme.quote
   !emacro
-
-  ; Allow MicroEmacs Macro .emf inserts
-  ; Force the ".emf" scheme to be loaded into the context of the jst
-  ; scheme. We delimit the .emf scheme with a pair of markers ">emf>" and
-  ; ">end>"
-  jst-add-file-support "emf"
-  ; Allow Pseudo Code inserts
-  jst-add-file-support "pseudo"
-  ; Allow BNF inserts
-  jst-add-file-support "bnf"
-  ; Allow XML Code inserts
-  jst-add-file-support "xml"
-  ; Allow C Code inserts
-  jst-add-file-support "c"
-  ; Allow C++ Code inserts ...
-  jst-add-file-support "cpp"
-  ; Allow Perl Code inserts ...
-  jst-add-file-support "perl"
-  ; Allow TCL Code inserts ...
-  jst-add-file-support "tcl"
-  ; Allow Shell script inserts ...
-  jst-add-file-support "sh"
-  ; Allow Java inserts
-  jst-add-file-support "java"
-  ; Allow Windows INI file inserts
-  jst-add-file-support "cnfg-ini"
-  ; Allow PHP inserts
-  jst-add-file-support "php"
-  ; Allow make inserts
-  jst-add-file-support "make"
-  ; Allow xml inserts
-  jst-add-file-support "xml"
+  set-variable .jst-find-mode.from "|"
+  set-variable .jst-find-mode.to   "|"
+  ; Use the hilighting of hook @1 for inserts called @2, for use in your myjst.emf file. Only needed when the name is not that of
+  ; the hook, or a common name for it, see me-find-mode
+  0 define-macro jst-add-file-support
+    !force set-variable #l0 @2
+    !if $status
+      set-variable .jst-find-mode.from &spr "|%s%s" #l0 .jst-find-mode.from
+      set-variable .jst-find-mode.to   &spr "|%s%s" @1 .jst-find-mode.to
+    !endif
+  !emacro
 !endif
 
 ; must replace the normal fill-paragraph with one which will skip inserts

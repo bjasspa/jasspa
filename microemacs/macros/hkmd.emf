@@ -19,6 +19,7 @@ define-macro fhook-md
   !else
     @# buffer-init &con &isin ".rmd" $buffer-bname "rmd" "md"
   !endif
+  !iif &exi md-find-mode  buffer-bind-key md-find-mode "find-mode"
   buffer-init-hooks
 !emacro
 
@@ -33,8 +34,8 @@ set-variable .fhook-md.command-kbind "|C-c C-h|esc q|esc o|||"
 set-variable .fhook-md.command-desc  "|\HView in MicroEmacs|\HFill Paragraph||Fill \HAll Paragraphs|All Paragraphs to Li\Hnes|"
 
 ; setup item-list, each search also finds the start of a fenced code block which is then skipped, as a # in one is not a heading
-set-variable #l0 "^ *\\(```\\|~~~\\)[^`\n]*$\\|"
-set-variable #l1 " *\\(```\\|~~~\\).*"
+set-variable #l0 "^ *\\(````*\\|~~~~*\\)[^`\n]*$\\|"
+set-variable #l1 " *\\(````*\\|~~~~*\\).*"
 set-variable #l2 "^ *%s"
 set-variable .fhook-md.item-list-s1 &cat #l0 "^# \\(\\w.+\\)"
 set-variable .fhook-md.item-list-x1 #l1
@@ -54,6 +55,8 @@ set-variable .fhook-md.item-list-r3 "H2 \CCb\\2\CCA"
   set-variable .fhook-md.collapse-open  "^\\(# \\w\\|## \\w\\|---\\)"
   set-variable .fhook-md.collapse-close "^\\(# \\w\\|## \\w\\|---\\|\\'\\)"
   set-variable .fhook-md.collapse-mnext "-1"
+  set-variable .fhook-md.collapse-skip     "^ *\\(````*\\|~~~~*\\)[^`\n]*$"
+  set-variable .fhook-md.collapse-skip-end #l2
 !endif
 
 !if &and &sin "h" .fhook-md.setup &band .hilight.flags 0x02
@@ -69,8 +72,9 @@ set-variable .fhook-md.item-list-r3 "H2 \CCb\\2\CCA"
     set-variable .hilight.mdU &pinc .hilight.next 1
     set-variable .hilight.mdC &pinc .hilight.next 1
   !endif
-  0 hilight .hilight.md 3 100           $global-scheme
+  0 hilight .hilight.md 0x103 100       $global-scheme
   hilight .hilight.md 4 "<!--" "-->" "" .scheme.comment
+  hilight .hilight.md 4 "<!--\\s*todo" "-->" "" .scheme.error
   hilight .hilight.md 2 "^#"            .scheme.header
   hilight .hilight.md 4 "\"" "\"" "\\"  .scheme.string
   ;hilight .hilight.md 0 "'[^']+'"       .scheme.quote
@@ -152,6 +156,7 @@ set-variable .fhook-md.item-list-r3 "H2 \CCb\\2\CCA"
   hilight .hilight.md 1 "``[^`]+`[^`]+``" .scheme.code  ; backticks in backticks...
   hilight .hilight.md 1 "``[^`]+`[^`]+`[^`]+``"  .scheme.code
   hilight .hilight.md 0x220 "```"
+  hilight .hilight.md 0 "```[^`\n]+```"  .scheme.code
   hilight .hilight.md 0x0a0 "```.*"   .hilight.mdC .scheme.hide
 
   0 hilight .hilight.mdC 0            .scheme.code
@@ -160,103 +165,71 @@ set-variable .fhook-md.item-list-r3 "H2 \CCb\\2\CCA"
   ; Maths formulae blocks
   hilight .hilight.md 4 "\\\\(" "\\\\)" "\\"    .scheme.quote
 
-  ; use scheme @1 for the code blocks of language @2, a regex, which ends by going to scheme @3
-  0 define-macro md-add-scheme
-    ; the fences may be indented by up to 3 spaces.
-    set-variable #l2 ""
-    !repeat
-      !if &len @2
-        hilight .hilight.md 0x180 &spr "%s```[ \t]*%s[ \t]*$" #l2 @2 @1 .scheme.hide
-        hilight .hilight.md 0x180 &spr "%s```[ \t]*%s[ \t{,:][^`]*$" #l2 @2 @1 .scheme.hide
-        hilight .hilight.md 0x180 &spr "%s```[ \t]*{\\.?%s}[^`]*$" #l2 @2 @1 .scheme.hide
-        hilight .hilight.md 0x180 &spr "%s```[ \t]*{\\.?%s[, \t][^`]*$" #l2 @2 @1 .scheme.hide
+  ; the first use of a language, or of more than 3 `s, branches to 255 which executes md-find-mode to add the tokens for it
+  set-variable #l0 ""
+  !repeat
+    hilight .hilight.md 0x180 &spr "%s```[ \t]*[a-zA-Z0-9_][-+#.a-zA-Z0-9_]*\\}[^`\n]*$" #l0 255 .scheme.hide
+    hilight .hilight.md 0x180 &spr "%s```[ \t]*{\\.?[a-zA-Z0-9_][-+#.a-zA-Z0-9_]*\\}[^`\n]*$" #l0 255 .scheme.hide
+    hilight .hilight.md 0x180 &spr "%s````+[ \t]*[a-zA-Z0-9_][-+#.a-zA-Z0-9_]*\\}[^`\n]*$" #l0 255 .scheme.hide
+    hilight .hilight.md 0x180 &spr "%s````+[ \t]*{\\.?[a-zA-Z0-9_][-+#.a-zA-Z0-9_]*\\}[^`\n]*$" #l0 255 .scheme.hide
+    hilight .hilight.md 0x180 &spr "%s````+[ \t]*$" #l0 255 .scheme.hide
+    set-variable #l0 &cat #l0 " "
+  !until &gre &len #l0 3
+  ; Bound to the find-mode key, @# is the hilight scheme and $result the start of the block, e.g. "```c". This must always add
+  ; a token for it, even if the language is not known, as otherwise the next redraw would find it again
+  0 define-macro md-find-mode
+    set-variable #l0 $result
+    !if &not &and &equ @# .hilight.md &xse &slo #l0 " *\\(```+\\)[ \t]*{?\\.?\\(.*\\)"
+      str-to-regex #l0
+      hilight @# 0 #l0 .scheme.hide
+      !return
+    !endif
+    set-variable #l0 @s1
+    set-variable #l1 @s2
+    set-variable #l5 #l1
+    set-variable #l3 .hilight.mdC
+    !if &gre &len #l0 3
+      ; a plain block which can have ``` in it
+      set-variable #l3 &spr ".hilight.mdC%d" &len #l0
+      !if &not &exi &spr ".hilight.mdC%d" &len #l0
+        set-variable &ind #l3 &pinc .hilight.next 1
+        0 hilight &ind #l3 0 .scheme.code
+        hilight &ind #l3 0x0a0 &cat #l0 "+[ \t]*$" .hilight.md .scheme.hide
       !endif
-      hilight @1 0x180 &cat #l2 "```" @3 .scheme.hide
-      set-variable #l2 &cat #l2 " "
-    !until &gre &len #l2 3
+      set-variable #l3 &ind #l3
+    !endif
+    set-variable #l2 #l3
+    !if &len #l1
+      set-variable #l9 ""
+      !iif &set #l4 &lfin .from #l1  set-variable #l1 &lget .to #l4
+      !force me-find-mode #l1
+      !iif &not &sin &cat "|" &cat #l9 "|" "||md|"  set-variable #l2 &ind &cat ".hilight." #l9
+      set-variable #l1 &rep &rep #l5 "." "\\." "+" "\\+"
+    !endif
+    ; the fences may be indented by up to 3 spaces. These must match all lines the tokens which branch to 255 do
+    set-variable #l4 ""
+    !repeat
+      hilight .hilight.md 0x180 &spr "%s%s[ \t]*%s[ \t]*$" #l4 #l0 #l1 #l2 .scheme.hide
+      !if &len #l1
+        hilight .hilight.md 0x180 &spr "%s%s[ \t]*%s[^-+#.a-zA-Z0-9_`\n][^`\n]*$" #l4 #l0 #l1 #l2 .scheme.hide
+        hilight .hilight.md 0x180 &spr "%s%s[ \t]*{\\.?%s$" #l4 #l0 #l1 #l2 .scheme.hide
+        hilight .hilight.md 0x180 &spr "%s%s[ \t]*{\\.?%s[^-+#.a-zA-Z0-9_`\n][^`\n]*$" #l4 #l0 #l1 #l2 .scheme.hide
+        ; the block ends by going back to 0, the parent scheme, as other documents such as an AI chat also use these
+        !iif &not &equ #l2 #l3  hilight #l2 0x180 &cat #l4 #l0 0 .scheme.hide
+        ; the block can end after a ?>
+        !iif &seq #l9 "phps"  hilight .hilight.php 0x180 &cat #l4 #l0 0 .scheme.hide
+      !endif
+      set-variable #l4 &cat #l4 " "
+    !until &gre &len #l4 3
   !emacro
-  ; Allow inserts into the markdown mode. You may add to the inserts in your mymd.emf file
+  set-variable .md-find-mode.from "|"
+  set-variable .md-find-mode.to   "|"
+  ; Use the hilighting of hook @1 for the code blocks of language @2, for use in your mymd.emf file. Only needed when the name
+  ; of the language is not that of the hook, or a common name for it, see me-find-mode
   0 define-macro md-add-file-support
-    set-variable #l0 @1
-    set-variable #l1 @2
-    ; Force the hilighting mode to load if not already loaded.
-    !if &not &exi &cat ".hilight." #l0
-      !force execute-file &cat "hk" #l0
-      ml-write &cat "executed " #l0
-    !endif
-    ; If the hilighting mode is loaded then modify it, else leave to the default code block hilighter
-    !if &sin "h" &ind &spr ".fhook-%s.setup" #l0 &band .hilight.flags 0x02
-      ; the block ends by going back to 0, the scheme of the buffer, as other documents such as an AI chat also use
-      ; these. The exception is emf as this can be in the help of a macro file
-      md-add-scheme &ind &cat ".hilight." #l0 #l1 &cond &seq #l0 "emf" .hilight.md 0
-    !endif
+    set-variable .md-find-mode.from &spr "|%s%s" &slo @2 .md-find-mode.from
+    set-variable .md-find-mode.to   &spr "|%s%s" @1 .md-find-mode.to
   !emacro
-  ; the names of a language are regexes, a hook followed by its names
-  0 define-macro md-add-file-names
-    set-variable #l0 0
-    !while &len &set #l1 &lget @2 &inc #l0 1
-      md-add-file-support @1 #l1
-    !done
-  !emacro
-  md-add-file-support "tcl" "tcl"
-  md-add-file-support "r" "r"
-  md-add-file-support "dot" "dot"
-  md-add-file-names "python" "|python|python3|py|py3|"
-  md-add-file-support "sql" "sql"
-  md-add-file-support "emf" "emf"
-  md-add-file-names "js" "|javascript|js|jsx|mjs|"
-  md-add-file-names "sh" "|sh|bash|shell|zsh|ksh|"
-  md-add-file-names "json" "|json|jsonc|json5|"
-  md-add-file-names "c" "|c|h|"
-  md-add-file-names "cpp" "|cpp|c\\+\\+|cxx|cc|hpp|"
-  md-add-file-support "java" "java"
-  md-add-file-names "cs" "|cs|csharp|c#|"
-  ; start in the script as the <?php tag is often left out, a ?> in it goes to the php scheme
-  !iif &not &exi .hilight.php  !force execute-file "hkphp"
-  !if &and &exi .hilight.php &exi .hilight.phps
-    md-add-scheme .hilight.phps "php" 0
-    hilight .hilight.phps 0 "<\\?php" .scheme.prepro
-    md-add-scheme .hilight.php "" 0
-    md-add-scheme .hilight.phptag "" 0
-  !endif
-  ; add html or xml, @1, with names @2. A </script> or </style> goes back to 0, i.e. to markdown before the end of the block,
-  ; so read the hooks again with other scheme numbers to get copies of the schemes which can go back to the html
-  0 define-macro md-add-tag-support
-    !iif &not &exi &cat ".hilight." @1  !force execute-file &cat "hk" @1
-    !iif &not &and &exi .hilight.javascript &exi .hilight.cssstyle  !return
-    set-variable #l5 &cat "|js|jsT|jsI|jsU|css|cssc|cssv|" &cond &seq @1 "xml" "xml|xmlT|" "html|htmltag|"
-    set-variable #l6 "|"
-    set-variable #l0 0
-    !while &len &set #l1 &lget #l5 &inc #l0 1
-      set-variable #l6 &spr "%s%d|" #l6 &ind &cat ".hilight." #l1
-      set-variable &ind &cat ".hilight." #l1 &pinc .hilight.next 1
-    !done
-    !force execute-file "hkjs"
-    !force execute-file "hkcss"
-    !force execute-file &cat "hk" @1
-    set-variable #l4 &ind &cat ".hilight." @1
-    hilight .hilight.js   0x90 "</script>" #l4  .scheme.prepro
-    hilight .hilight.jsT  0x90 "</script>" #l4  .scheme.prepro
-    hilight .hilight.css  0x90 "</style>" #l4   .scheme.prepro
-    hilight .hilight.cssv 0x90 "</style>" #l4   .scheme.prepro
-    hilight .hilight.cssc 0x90 "</style>" #l4   .scheme.prepro
-    !iif &seq @1 "html"  hilight .hilight.js 0x90 "</SCRIPT>" #l4  .scheme.prepro
-    md-add-scheme .hilight.js "" 0
-    md-add-scheme .hilight.css "" 0
-    set-variable #l0 0
-    !while &len &set #l1 &lget @2 &inc #l0 1
-      md-add-scheme #l4 #l1 0
-    !done
-    set-variable #l0 0
-    !while &len &set #l1 &lget #l5 &inc #l0 1
-      set-variable &ind &cat ".hilight." #l1 &lget #l6 #l0
-    !done
-    set-variable .hilight.javascript .hilight.js
-    set-variable .hilight.cssstyle .hilight.css
-  !emacro
-  md-add-tag-support "html" "|html|htm|xhtml|"
-  md-add-tag-support "xml" "|xml|svg|xsl|xslt|"
-  md-add-file-names "yaml" "|yaml|yml|"
 !endif
 
 !if &sin "x" .fhook-md.setup

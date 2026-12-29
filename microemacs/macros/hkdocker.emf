@@ -1,0 +1,104 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    Dockerfile and Containerfile hook
+; Authors:     Steven Phillips
+;
+define-macro fhook-docker
+  set-variable $buffer-mask "luh1"
+  @# buffer-init
+  !iif &sin "v" .fhook-docker.setup  buffer-bind-key docker-newline "return"
+  buffer-init-hooks
+!emacro
+
+; buffer-init variables
+set-variable .fhook-docker.setup &reg "/history/fhook/docker" "fghinopvx"
+set-variable .fhook-docker.setup-mask "aefghikmnoptuxv"
+set-variable .fhook-docker.setup-flags  "|v|"
+set-variable .fhook-docker.setup-labels "|Indent a new line after a line ending with a \\|"
+set-variable .fhook-docker.comment "|#||#|# | #|r|"
+set-variable .fhook-docker.exact -1
+
+; fold and list the build stages
+set-variable .fhook-docker.collapse-open  "^from[ \t]"
+set-variable .fhook-docker.collapse-close "^from[ \t]\\|\\'"
+set-variable .fhook-docker.collapse-mnext "-1"
+set-variable .fhook-docker.item-list-s1 "^from[ \t]+\\(--[^ \t\n]+[ \t]+\\)*\\([^ \t\n]+\\)[ \t]+as[ \t]+\\([^ \t\n]+\\)"
+set-variable .fhook-docker.item-list-r1 "Stge \CCb\\3\CCA \\2"
+set-variable .fhook-docker.item-list-s2 "^from[ \t]+\\(--[^ \t\n]+[ \t]+\\)*\\([^ \t\n]+\\)[ \t]*$"
+set-variable .fhook-docker.item-list-r2 "Stge \CCb\\2\CCA"
+
+!if &and &sin "h" .fhook-docker.setup &band .hilight.flags 0x02
+  !iif &not &exist .hilight.docker  set-variable .hilight.docker &pinc .hilight.next 1
+  0 hilight .hilight.docker 3 50           $global-scheme
+  ; a # is only a comment at the start of a line
+  hilight .hilight.docker 0x22 "#"         .scheme.comment
+  hilight .hilight.docker 0x22 "#\\s*todo" .scheme.error
+  hilight .hilight.docker 2 "^#\\s*syntax=" .scheme.header
+  hilight .hilight.docker 2 "^#\\s*escape=" .scheme.header
+  hilight .hilight.docker 2 "^#\\s*check=" .scheme.header
+  hilight .hilight.docker 4 "\"" "\"" "\\" .scheme.string
+  hilight .hilight.docker 4 "'" "'" ""     .scheme.string
+  hilight .hilight.docker 0 "\\\\."        .scheme.string
+  hilight .hilight.docker 0 "\\$[a-z_][a-z0-9_]*" .scheme.variable
+  hilight .hilight.docker 4 "\\${" "}" ""  .scheme.variable
+  hilight .hilight.docker 0 "\\s\\{--[a-z][-a-z]*" .scheme.type
+  hilight .hilight.docker 0 "&&"           .scheme.operator
+  hilight .hilight.docker 0 "|"            .scheme.operator
+  hilight .hilight.docker 0 "||"           .scheme.operator
+  hilight .hilight.docker 0 ";"            .scheme.operator
+  !if &band .hilight.flags 0x08
+    hilight .hilight.docker 1 "\\d+"       .scheme.constant
+    hilight .hilight.docker 1 "\\d+\\.\\d+" .scheme.constant
+  !endif
+  set-variable #l1 0
+  !while &len &set #l0 &lget "|add|arg|cmd|copy|entrypoint|env|expose|from|healthcheck|label|maintainer|onbuild|run|shell|stopsignal|user|volume|workdir|" &inc #l1 1
+    hilight .hilight.docker 0 &spr "^%s\\}\\s" #l0  .scheme.keyword
+    hilight .hilight.docker 0 &spr "^onbuild\\s+%s\\}\\s" #l0 .scheme.keyword
+  !done
+  hilight .hilight.docker 0 "\\sas\\}\\s+[-a-z0-9_.]+\\s*$" .scheme.keyword
+  ; shell keywords
+  set-variable #l1 0
+  !while &len &set #l0 &lget "|case|do|done|elif|else|esac|fi|for|if|in|then|until|while|" &inc #l1 1
+    hilight .hilight.docker 1 #l0          .scheme.operator
+  !done
+!endif
+
+define-macro docker-newline
+  !if &or @? &not &bmod "indent"
+    @# newline
+    !return
+  !endif
+  set-variable #l0 &seq &rig &trr &lef @wl $window-col -1 "\\"
+  set-variable #l1 0
+  !if &gre $window-line 1
+    set-variable #l2 $window-col
+    backward-line
+    set-variable #l1 &seq &rig &trr @wl -1 "\\"
+    forward-line
+    set-variable $window-col #l2
+  !endif
+  newline
+  ; the first continuation is indented and the line after the last is not
+  !if &equ #l0 #l1
+  !elif #l0
+    $buffer-indent-width insert-space
+  !elif &seq "" &trb &lef @wl $window-col
+    !iif &set #l2 $window-col  #l2 backward-delete-char
+  !endif
+!emacro
+
+; setup file-* tools
+0 add-next-line "*docker-exec*"
+add-next-line "*docker-exec*" "^%f:%l$"
+0 add-next-line "*docker-lint*"
+add-next-line "*docker-lint*" "^%f:%l "
+set-variable .fhook-docker.coms "\bdocker\bpodman\b"
+set-variable .fhook-docker.exec1 "\b%v[com]\b\b\b\b%\"%v[com]%\" build -f %\"%f%\" %v[args|20|Build arguments and directory|.]\b"
+set-variable .fhook-docker.lint1 "\bhadolint\b\b\b\bhadolint --no-color %\"%f%\"\bHadolint\b"
+
+buffer-init-fhook "docker"

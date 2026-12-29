@@ -104,4 +104,11 @@ set-variable .fhook-php.item-list-r6 "Clss \CCb\\4\CCA"
   !endif
 !endif
 
+; setup file-* tools
+add-next-line "*php-exec*" " in %f on line %l"
+add-next-line "*php-lint*" " in %f on line %l"
+set-variable .fhook-php.coms "\bphp\b"
+set-variable .fhook-php.exec1 "\b%v[com]\b\b\b\b%\"%v[com]%\" %\"%f%\" %v[args|20|Additional command-line arguments|]\b"
+set-variable .fhook-php.lint1 "\b%v[com]\b\b\b\b%\"%v[com]%\" -l %\"%f%\"\bPHP\b"
+
 buffer-init-fhook "php"

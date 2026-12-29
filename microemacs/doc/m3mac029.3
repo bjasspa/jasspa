@@ -78,6 +78,13 @@ character whenever possible. i.e. in C the close is defined as "\fC^}\fR".
 If this contains a \fC%s\fR, the first is replaced by the text of the first group of the open match and a second by the
 second. This allows regions to be nested, e.g. an open of "\fC^\\\\([ \\t]*\\\\)<\\\\(\\\\w+\\\\)\fR" and a close of
 "\fC^%s</%s>\fR".
+.IP
+A value of "\fC%m\fR" calls the macro given by \fB.fhook-\fR\fIXXX\fR\fB-collapse-macro\fR to get it, for when the close
+depends on the length of the indent.
+.IP "\fB.fhook-\fR\|\fIXXX\fR\|\fB-collapse-macro\fR"
+The name of a macro which is called with the text of the first group of the open match and must set \fB#p0\fR to the regular
+expression of the close. It can also set \fB#p1\fR to a regular expression which matches the lines above the close that are not part
+of the region, e.g. the comments of the next one. See \fChkyaml.emf\fR for an example.
 .IP "\fB.fhook-\fR\|\fIXXX\fR\|\fB-collapse-mopen\fR"
 An  integer  value  that  denotes  the number of lines to move in a forward or
 (negative  n) backward  direction  from the  \fIstart\fR  line  located by the
@@ -91,6 +98,13 @@ positioned.
 .IP "\fB.fhook-\fR\|\fIXXX\fR\|\fB-collapse-mnext\fR"
 Specifies the number  of lines to advance  before the next search is continued
 on the fold operation. This is only used by \fBcollapse-all\fR.
+.IP "\fB.fhook-\fR\|\fIXXX\fR\|\fB-collapse-skip\fR"
+An optional regular expression search string for the first line of a region to be ignored, as text in it which matches
+\fBcollapse-open\fR or \fBcollapse-close\fR is not one, e.g. a '\fC# comment\fR' in a code block of a Markdown file.
+.IP "\fB.fhook-\fR\|\fIXXX\fR\|\fB-collapse-skip-end\fR"
+The regular expression search string for the last line of a region found by \fBcollapse-skip\fR, which must be set as well.
+A \fC%s\fR in it is replaced by the text of the first group of the \fBcollapse-skip\fR match. If the end is not found the
+rest of the buffer is ignored.
 .SH PRESENTATION
 The presentation of a collapsed region takes the form:
 .IP

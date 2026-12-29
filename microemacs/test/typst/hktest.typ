@@ -23,3 +23,5 @@ hktest_body_two $ hktest_string_c $ hktest_code_e /* hktest_comment two */ hktes
 )
 
 === hktest_code_g
+// TODO hktest_todo_a
+hktest_code_todo /* todo hktest_todo_b */ hktest_code_todo2

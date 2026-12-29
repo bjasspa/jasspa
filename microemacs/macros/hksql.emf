@@ -33,10 +33,10 @@ set-variable .fhook-sql.exact -1
 set-variable .fhook-sql.comment "|/*| */|*| * | * |fr|"
 set-variable .fhook-sql.comment-1 "|--||-|-- | --||"
 set-variable .fhook-sql.comment-2 "|rem|||rem |||"
-set-variable .fhook-sql.command-flag  "|thbo|th|th|"
+set-variable .fhook-sql.command-flag  "|thbo|th|thbo|"
 set-variable .fhook-sql.command-name  "|sql-format|sql-minify|sql-verify|"
 set-variable .fhook-sql.command-nbind "||||"
-set-variable .fhook-sql.command-kbind "|C-c f|||"
+set-variable .fhook-sql.command-kbind "|C-c f||C-c l|"
 set-variable .fhook-sql.command-desc  "|SQL \HFormat|SQL \HMinify|SQL \HVerify|"
 
 ; Set up the folds for the contents of a table and BEGIN .. END

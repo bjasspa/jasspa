@@ -31,7 +31,7 @@
 0 define-macro-file fmtutil fmt-run fmt-verify
 0 define-macro-file filetool file-tool-run file-tool-exec file-tool-exec-default
 0 define-macro-file osd osd-main osd-find-buffer osd-dialog osd-xdialog osd-entry osd-close osd-pinstall me-find-file
-0 define-macro-file utils frame-handle ascii-time str-urlencode str-to-regex filemask-to-regex file-list macro-history-add copy-registry create-file-path reread-settings return-get-next-line mouse-get-next-line
+0 define-macro-file utils me-find-mode frame-handle ascii-time str-urlencode str-to-regex filemask-to-regex file-list macro-history-add copy-registry create-file-path reread-settings return-get-next-line mouse-get-next-line
 define-macro-file vcs vcs vcs-id vcs-add vcs-annotate vcs-blame vcs-cat-file vcs-checkout vcs-coci vcs-commit vcs-delete vcs-diff vcs-fetch vcs-gdiff vcs-info vcs-log-commit vcs-log-file vcs-move vcs-pull vcs-push vcs-remove vcs-resolve vcs-revert vcs-setup vcs-status vcs-switch vcs-unstage vcs-update
 define-macro-file git git git-add git-blame git-cat-file git-commit git-diff git-fetch git-gdiff git-info git-log-commit git-log-file git-move git-pull git-push git-remove git-revert git-setup git-status git-switch git-unstage
 define-macro-file svn svn svn-add svn-blame svn-cat-file svn-checkout svn-commit svn-copy svn-delete svn-diff svn-gdiff svn-ignore svn-info svn-log-commit svn-log-file svn-move svn-revert svn-setup svn-status svn-update
@@ -122,6 +122,7 @@ define-macro-file ftp
 29 major-mode "diff" "*diff* .diff .dif" "Diff File" 1 "^diff"
 13 major-mode "dirlst" "/ *files*" "Directory List" copy-file delete-file delete-file-delayed file-browser file-browser-close file-browser-swap-buffers
 13 major-mode "dirtre" "*directory*" "Directory Tree"
+13 major-mode "docker" "/dockerfile ^dockerfile. .dockerfile /containerfile ^containerfile." "Dockerfile"
 7 major-mode "doc" "document" ".doc"
 9 major-mode "dot" "Dot/Neato"
 13 major-mode "ehf" "*help* *about*" "ME Help"
@@ -150,6 +151,7 @@ define-macro-file ftp
 5 major-mode "kotlin" ".kt .ktm .kts"
 13 major-mode "latex" ".tex .sty" ".snw" ".rnw" "LaTeX"
 13 major-mode "lhtml" ".lhtm .lhtml" "LUA-HTML"
+1 major-mode "less"
 5 major-mode "lisp" ".el"
 13 major-mode "lists" "*bindings* *commands* *variables*" "ME List"
 1 major-mode "lua"
@@ -181,6 +183,7 @@ define-macro-file ftp
 5 major-mode "rust" ".rs"
 5 major-mode "scala" ".sc .scala"
 5 major-mode "scheme" ".scm .sch"
+1 major-mode "scss"
 5 major-mode "sgml" ".sgm .sgml .dtd"
 5 major-mode "slang" ".sl"
 1 major-mode "spec"
