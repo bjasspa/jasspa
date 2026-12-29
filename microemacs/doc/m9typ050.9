@@ -83,6 +83,14 @@ command.
 .IP "\fBWorking Environment\fR"
 .Ht compile 3
 may be invoked to rebuild the source, the user is prompted to save any files.
+.IP "\fBExecuting and Checking Rust Code\fR"
+The
+.Ht file-exec 3
+macro builds and runs the program and
+.Ht file-lint 3
+checks it for errors. If there is a \fCCargo.toml\fR in the directory of the file or one above it then "cargo run" and
+"cargo check" are used, a file in \fCsrc/bin\fR or \fCexamples\fR runs that program. A file which is not in a package is built on
+its own using "rustc" with the 2021 edition.
 .IP "\fBShort Cuts\fR"
 The short cut keys used within the buffer are:
 .IP
@@ -116,6 +124,8 @@ The  hilighting  is  typically   extended  using  a  file   \fBmyrust.emf\fR
 .Ht collapse-current 3 ,
 .Ht compile 3 ,
 .Ht expand-abbrev-handle 3 ,
+.Ht file-exec 3 ,
+.Ht file-lint 3 ,
 .Ht item-list 3 ,
 .Ht restyle-buffer 3 ,
 .Ht restyle-region 3 ,

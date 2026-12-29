@@ -110,6 +110,13 @@ The short cut keys used within the buffer are:
 \fBf6\fR \- list items
 .br
 \fB\*e f6\fR \- close list items
+.IP "\fBExecuting and Checking Shell Scripts\fR"
+The
+.Ht file-exec 3
+macro runs the script and
+.Ht file-lint 3
+checks its syntax without running it. The shell used is the one given in the '\fC#!\fR' line. Without one it is taken from the
+extension, e.g. \fC.ksh\fR or \fC.zshrc\fR, otherwise it is bash, or sh if bash is not found.
 .SH NOTES
 .PP  
 The  file  hook  is  implemented  in  the  \fChksh.emf\fR   file,  the

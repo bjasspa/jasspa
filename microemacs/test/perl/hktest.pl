@@ -29,7 +29,8 @@ sub hktest_func_two10
 }
 
 hktest_func_one($hktest_code_a);
-hktest_func_two10();
+hktest_func_two10(); # TODO hktest_todo_a
+# todo hktest_todo_b
 
 __END__
 

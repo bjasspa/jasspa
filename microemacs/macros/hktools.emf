@@ -118,6 +118,29 @@ define-macro-file hkipipe fhook-ipipe
   set-variable @4 #l0
 !emacro
 
+; file-tools-parent <dir> <regex>
+; find the closest directory, from <dir> up, with a file matching <regex>, sets #p0 to the directory (ending in a '/') or ""
+; if there isn't one and #p1 to the file name
+0 define-macro file-tools-parent
+  set-variable #l0 @1
+  set-variable #l1 @2
+  set-variable #p0 ""
+  set-variable #p1 ""
+  !iif &sin "://" #l0  !return
+  !while &set #l2 &rsin "/" #l0
+    set-variable #l0 &lef #l0 #l2
+    !force set-variable $file-names &cat #l0 #l1
+    !if $status
+      !if &len &set #l3 $file-names
+        set-variable #p0 #l0
+        set-variable #p1 #l3
+        !return
+      !endif
+    !endif
+    set-variable #l0 &lef #l0 &sub #l2 1
+  !done
+!emacro
+
 ; file tool helper, @1 = tool name, returns
 ;   #p1 = tool config list: "|ID|<path>|<com-line>|<err-regex>|<wrn-regex>|<inf-regex>|<tool-idx>|<flags>|"
 ;   #p2 the start path
@@ -128,6 +151,8 @@ define-macro-file hkipipe fhook-ipipe
 0 define-macro file-tools-init
   set-variable #l9 @1
   !iif &not &seq &lef $buffer-fhook 6 "fhook-"  -8 ml-write &spr "file-%s error: Unexpected buffer fhook name (%s)" #l9 $buffer-fhook
+  ; a hook can have a macro to set the buffer variables its tools use, e.g. the project the file is in
+  !iif &exi &ind &spr ".%s.tools-init" $buffer-fhook  execute-line &ind &spr ".%s.tools-init" $buffer-fhook
   !tgoto @? spec-init
   !if &llen &set #p1 &ind &spr ".%s.%s-com" $buffer-fhook #l9
     ; already setup before

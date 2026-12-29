@@ -46,6 +46,7 @@ set-variable .fhook-yaml.collapse-mnext "-1"
 
   hilight .hilight.yaml 2     "---"       .scheme.comment
   hilight .hilight.yaml 2     "#"         .scheme.comment
+  hilight .hilight.yaml 2     "#\\s*[tT][oO][dD][oO]" .scheme.error
   hilight .hilight.yaml 0x20  "[a-z]*:"   .scheme.keyword
 !endif
 

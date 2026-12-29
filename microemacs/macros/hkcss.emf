@@ -45,6 +45,7 @@ set-variable .fhook-css.item-list-r2 "Rule \CCb\\1\CCA"
   hilight .hilight.css 0x80 ":" .hilight.cssv     $global-scheme
   ; Comments.
   hilight .hilight.css 20 "/\\*" "*/" ""          .scheme.comment
+  hilight .hilight.css 20 "/\\*\\s*todo" "*/" ""  .scheme.error
   hilight .hilight.css 4  "<!--" "-->" ""         .scheme.comment
   ; strings in @import, attribute selectors etc
   hilight .hilight.css 4  "'" "'" "\\"            .scheme.string
@@ -612,6 +613,7 @@ set-variable .fhook-css.item-list-r2 "Rule \CCb\\1\CCA"
   hilight .hilight.cssv 0x80 "}" .hilight.css     $global-scheme
   ; Comments.
   hilight .hilight.cssv 20 "/\\*" "*/" ""         .scheme.comment
+  hilight .hilight.cssv 20 "/\\*\\s*todo" "*/" "" .scheme.error
   hilight .hilight.cssv 4  "<!--" "-->" ""        .scheme.comment
   ; Strings and things
   hilight .hilight.cssv 4  "'" "'" "\\"           .scheme.string

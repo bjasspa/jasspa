@@ -47,6 +47,7 @@ set-variable .fhook-lua.collapse-mnext  "-1"
   0 hilight .hilight.lua 1                    $global-scheme
 
   hilight .hilight.lua 18 "--"                    .scheme.comment
+  hilight .hilight.lua 18 "--\\s*todo"            .scheme.error
   hilight .hilight.lua 4 "--\\[\\[" "\\]\\]" ""   .scheme.comment
   hilight .hilight.lua 4 "--\\[=\\[" "\\]=\\]" "" .scheme.comment
   hilight .hilight.lua 4 "--\\[==\\[" "\\]==\\]" "" .scheme.comment

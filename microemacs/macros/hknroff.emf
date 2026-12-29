@@ -96,7 +96,9 @@ set-variable .fhook-nroff.item-list-r1 "\\1  \CCb\\2\CCA"
   hilight .hilight.nroff 0   "\\\\\\*(\\w\\w"        .scheme.variable
   hilight .hilight.nroff 0x200 "[.']"
   hilight .hilight.nroff 2   "\\\\\""               .scheme.comment
+  hilight .hilight.nroff 2   "\\\\\"\\s*[tT][oO][dD][oO]" .scheme.error
   hilight .hilight.nroff 2   "^[.']\\\\\""           .scheme.comment
+  hilight .hilight.nroff 2   "^[.']\\\\\"\\s*[tT][oO][dD][oO]" .scheme.error
   hilight .hilight.nroff 1   "^[.']B"                .scheme.keyword
   hilight .hilight.nroff 1   "^[.']BE"               .scheme.keyword
   hilight .hilight.nroff 1   "^[.']BI"               .scheme.keyword
@@ -171,6 +173,7 @@ set-variable .fhook-nroff.item-list-r1 "\\1  \CCb\\2\CCA"
   hilight .hilight.roffR 0x0c0 "\\\\f4" ""  .hilight.roffM  .scheme.string
   hilight .hilight.roffR 0x200 "^[.']"
   hilight .hilight.roffR 2     "^[.']\\\\\""         .scheme.comment
+  hilight .hilight.roffR 2     "^[.']\\\\\"\\s*[tT][oO][dD][oO]" .scheme.error
   hilight .hilight.roffR 1     "^[.']BE"             .scheme.bold
   hilight .hilight.roffR 1     "^[.']BS"             .scheme.bold
   hilight .hilight.roffR 1     "^[.']BU"             .scheme.bold

@@ -26,6 +26,7 @@ it, all lower case. Anything may follow the names shown, so they can be kept uni
 |------|---------|
 | `hktest_comment`      | in a comment |
 | `hktest_comment_cont` | in the same comment, on a later line |
+| `hktest_todo`         | in a comment starting with TODO, must be hilighted as an error |
 | `hktest_string`       | in a string |
 | `hktest_code`         | in neither, and not in the item list |
 | `hktest_func_x`       | a function, must be in the item list |
@@ -34,7 +35,7 @@ it, all lower case. Anything may follow the names shown, so they can be kept uni
 | `hktest_code_key_x`   | as `hktest_code`, must be hilighted, e.g. the name of a setting |
 | `hktest_code_num_x`   | as `hktest_code`, the first number after it must be hilighted |
 | `hktest_item_x`       | anything else which must be in the item list, may be hilighted as a string |
-| `hktest_body_x`       | in the body of something which folds, a different name in each, may be hilighted as a string |
+| `hktest_body_x`       | in the body of something which folds, a different name in each, may be hilighted as a string. The same one can be used again later in the body to check that all of it folds |
 | `hktest_indent`       | in a comment, the file type has auto indent |
 
 There must be a `hktest_code` between two comments, otherwise a comment which is not ended would go unnoticed.

@@ -78,6 +78,13 @@ command.
 .IP "\fBWorking Environment\fR"
 .Ht compile 3
 may be invoked to rebuild the source, the user is prompted to save any files.
+.IP "\fBExecuting and Checking C# Code\fR"
+The
+.Ht file-exec 3
+macro builds and runs the program and
+.Ht file-lint 3
+builds it and lists the errors and warnings, both using "dotnet". They use the project file (\fC.csproj\fR) in the directory of
+the file or the closest one above it. A file without a project is built and run on its own, which needs .NET 10 or later.
 .IP "\fBShort Cuts\fR"
 The short cut keys used within the buffer are:
 .IP
@@ -111,6 +118,8 @@ extended  using  a  file   \fBmycs.emf\fR
 .Ht collapse-current 3 ,
 .Ht compile 3 ,
 .Ht expand-abbrev-handle 3 ,
+.Ht file-exec 3 ,
+.Ht file-lint 3 ,
 .Ht java 9 ,
 .Ht item-list 3 ,
 .Ht restyle-buffer 3 ,
