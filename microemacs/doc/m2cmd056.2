@@ -229,7 +229,12 @@ either.
 .SS "HTTPS Support"
 \*(mS can be compiled to support https using OpenSSL, when  available the interface is the same as for http except the
 prefix is \fChttps://\fR. When loading https URLs the libcrypt and libssl OpenSSL dynamic  libraries must be available at
-runtime, if they are not available the function returns an error. The
+runtime, if they are not available the function returns an error. On Windows and macOS the libraries of the \*(mS
+OpenSSL package, installed in the directory of the executable, are used first, else the system's. On Linux and other
+UNIX platforms the system's libraries are used first, as they get the system's security updates and know where its CA
+certificates are; the package's are used only when the system has none. The package's libraries look for the CA
+certificates where the system they were built on keeps them (Debian and Ubuntu), so on another system set the
+\fCSSL_CERT_FILE\fR or \fCSSL_CERT_DIR\fR environment variable to its CA certificates. The
 .Ht %http-flags 5
 variable can be used to alter the behaviour, in particular the '\fBi\fR' flag which can be used to ignore  certificate
 errors.

@@ -771,6 +771,26 @@ meSockLibLookup(meIo *io, const char *name, char *fname)
     memcpy(io,&tio,sizeof(meIo));
     return ret;
 }
+
+#if !(defined _WIN32) && !(defined meSOCK_LIB_EXEPATH)
+#define meSOCK_LIB_EXEDIR 1
+/* Opens OpenSSL library name from the executable's directory, where the OpenSSL package installs
+ * it. dlopen does not look there, and it is tried after the system's copy, which gets the
+ * system's security fixes and CA certificate location */
+static void *
+meSockLibOpenExeDir(const char *name)
+{
+    char fname[meBUF_SIZE_MAX], *ss;
+    size_t ll;
+
+    if((meProgName == NULL) || ((ss = strrchr((char *) meProgName,DIR_CHAR)) == NULL) ||
+       ((ll = (size_t) (ss - (char *) meProgName) + 1) + strlen(name) >= sizeof(fname)))
+        return NULL;
+    memcpy(fname,meProgName,ll);
+    strcpy(fname+ll,name);
+    return dlopen(fname,RTLD_LOCAL|RTLD_LAZY);
+}
+#endif
 #endif
 
 int
@@ -801,6 +821,10 @@ meSockInit(meIo *io, meUByte *buff)
     if((libHandle = dlopen(meSOCK_LIB_EXEPATH MESOCK_STRINGIFY(_OPENSSLCNM),RTLD_LOCAL|RTLD_LAZY)) == NULL)
 #endif
         libHandle = dlopen(MESOCK_STRINGIFY(_OPENSSLCNM),RTLD_LOCAL|RTLD_LAZY);
+#ifdef meSOCK_LIB_EXEDIR
+    if(libHandle == NULL)
+        libHandle = meSockLibOpenExeDir(MESOCK_STRINGIFY(_OPENSSLCNM));
+#endif
 #endif
     if(libHandle == NULL)
     {
@@ -880,6 +904,10 @@ meSockInit(meIo *io, meUByte *buff)
     if((libHandle = dlopen(meSOCK_LIB_EXEPATH MESOCK_STRINGIFY(_OPENSSLLNM),RTLD_LOCAL|RTLD_LAZY)) == NULL)
 #endif
         libHandle = dlopen(MESOCK_STRINGIFY(_OPENSSLLNM),RTLD_LOCAL|RTLD_LAZY);
+#ifdef meSOCK_LIB_EXEDIR
+    if(libHandle == NULL)
+        libHandle = meSockLibOpenExeDir(MESOCK_STRINGIFY(_OPENSSLLNM));
+#endif
 #endif
     if(libHandle == NULL)
     {

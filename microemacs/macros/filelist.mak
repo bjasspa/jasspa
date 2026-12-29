@@ -42,7 +42,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkcobol.emf	hkcpp.emf	hkcs.emf	hkcss.emf	\
 	hkcygwin.emf	hkc3.emf	hkd.emf		hkdart.emf	\
 	hkdiff.emf	hkdirlst.emf	hkdirtre.emf	\
-	hkdoc.emf	hkdot.emf	\
+	hkdoc.emf	hkdocker.emf	hkdot.emf	\
 	hkehf.emf	hkemf.emf	hkerf.emf	hkerlang.emf	\
 	hkeuphor.emf	\
 	hkf.emf		hkfetchmail.emf	\
@@ -52,8 +52,8 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkipipe.emf	hkiss.emf	\
 	hkjava.emf	hkjs.emf	hkjson.emf	hkjsp.emf	\
 	hkjst.emf	hkjulia.emf	hkkotlin.emf	\
-	hklatex.emf	hklhtml.emf	hklisp.emf	hklists.emf	\
-	hklua.emf	hkmdview.emf	\
+	hklatex.emf	hkless.emf	hklhtml.emf	hklisp.emf	\
+	hklists.emf	hklua.emf	hkmdview.emf	\
 	hkm4.emf	hkmake.emf	hkman.emf	hkmd.emf	\
 	hkmereg.emf	hkmeta.emf	hkmhg.emf	hkmod2.emf	\
 	hknim.emf	hknroff.emf	hkoctave.emf	\
@@ -62,7 +62,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkpseudo.emf	hkpsf.emf	hkpuml.emf	hkpython.emf	\
 	hkr.emf		hkrbin.emf	hkrd.emf	\
 	hkruby.emf	hkrul.emf	hkrust.emf	hkscala.emf	\
-	hkscheme.emf	hksgml.emf	hksh.emf	\
+	hkscheme.emf	hkscss.emf	hksgml.emf	hksh.emf	\
 	hkslang.emf	hkspec.emf	hksql.emf	hkswift.emf	\
 	hktcl.emf	hktcldoc.emf	hktexi.emf	hktlsosd.emf	\
 	hktools.emf	hkts.emf	hktxt.emf	hktypst.emf	\
@@ -105,7 +105,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	schememw.emf	schememx.emf	schemepd.emf	schemepl.emf	\
 	schemes.emf	schemesf.emf	schemetb.emf	schemetw.emf	\
 	schemesd.emf	schemesl.emf	schemetn.emf	\
-	schemevi.emf	schemosd.emf	\
+	schemevi.emf	schemosd.emf	scsscore.emf	\
 	search.emf	session.emf	sessnstp.emf	spell.emf	\
 	spellaut.emf	spellutl.emf	ssaver.emf	sunos.emf	\
 	svn.emf		\
