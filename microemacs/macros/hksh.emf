@@ -119,6 +119,11 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   hilight .hilight.sh 2     "^#!"             .scheme.header
   ; Strings are not necessarily escaped in quotes, pick up on an escaped character.
   hilight .hilight.sh 0     "\\\\."           .scheme.string
+  !if &band .hilight.flags 0x08
+    hilight .hilight.sh 1   "\\d+"            .scheme.constant
+    hilight .hilight.sh 1   "\\d+\\.\\d+"     .scheme.constant
+    hilight .hilight.sh 1   "0x\\h+"          .scheme.constant
+  !endif
   ; Variables.
   hilight .hilight.sh 4     "\\$" "\\}\\W" "" .scheme.variable
   hilight .hilight.sh 0x80  "\\${" .hilight.shV .scheme.variable

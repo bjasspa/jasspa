@@ -70,6 +70,12 @@ An abbreviation file is provided for Ruby, used by writing a short abbreviation 
 .Ht expand-abbrev-handle 3
 command. They are listed by
 .Ht abbrev-list 3 .
+.IP "\fBExecuting and Checking Ruby Code\fR"
+The
+.Ht file-exec 3
+macro runs the script and and
+.Ht file-lint 3
+checks its syntax and lists the warnings, using "ruby -wc".
 .IP "\fBShort Cuts\fR"
 The short cut keys used within the buffer are:
 .IP
@@ -97,6 +103,9 @@ anomalies.
 The block documentation remains under indent control, this should be disabled.
 .SH "SEE ALSO"
 .na
+.Ht file-exec 3 ,
+.Ht file-lint 3 ,
+.Ht item-list 3 ,
 .Hl "Supported File Types" FileTypes -
 .ad
 .FH

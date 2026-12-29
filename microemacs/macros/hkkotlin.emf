@@ -276,4 +276,66 @@ define-macro ehook-kotlin
     set-variable .fhook-kotlin.fill-ignore &rep .fhook-kotlin.fill-ignore "@" ""
 !endif
 
+; Use gradle if the file is part of a gradle project, otherwise kotlinc
+0 define-macro fhook-kotlin-tools
+  set-variable #l2 &lef $buffer-fname &rsin "/" $buffer-fname
+  set-variable #l3 &rig $buffer-fname &len #l2
+  file-tools-parent #l2 "build\\.gradle\\(\\.kts\\)?"
+  !if &len &set #l4 #l0
+    ; the type of module sets the task names
+    set-variable #l5 &cat #l0 #l1
+    set-position "\x82"
+    !force 0 delete-buffer "*hkft1*"
+    find-buffer "*hkft1*"
+    !force insert-file #l5
+    beginning-of-buffer
+    set-variable #l6 "compileKotlin"
+    set-variable #l7 "run"
+    !force search-forward "multiplatform"
+    !if $status
+      set-variable #l6 "assemble"
+    !else
+      !force search-forward "^[ \t]*android[ \t]*{"
+      !if $status
+        set-variable #l6 "compileDebugKotlin"
+        set-variable #l7 "installDebug"
+      !endif
+    !endif
+    goto-position "\x82"
+    !force 0 delete-buffer "*hkft1*"
+    set-variable :kotlin-dir #l4
+    file-tools-parent #l4 &con &seq $platform "win32" "gradlew\\.bat" "gradlew"
+    set-variable :kotlin-com &con &len #l0 &cat #l0 #l1 "gradle"
+    set-variable #l8 &spr "\"%s\" -q --console=plain " :kotlin-com
+    set-variable :kotlin-check &cat #l8 #l6
+    set-variable :kotlin-run &cat #l8 #l7
+  !else
+    set-variable :kotlin-dir #l2
+    set-variable :kotlin-com "kotlinc"
+    ; only the errors are wanted, but it always writes a file
+    set-variable #l0 $temp-name
+    set-variable :kotlin-check &spr "kotlinc \"%s\" -d \"%sme-kotlin.jar\"" #l3 &lef #l0 &rsin "/" #l0
+    !if &seq &rig #l3 -4 ".kts"
+      set-variable :kotlin-run &spr "kotlinc -script \"%s\" --" #l3
+      set-variable :kotlin-check &cat :kotlin-check " -Xallow-any-scripts-in-source-roots -Xuse-fir-lt=false"
+    !else
+      set-variable #l1 &cat &lef #l3 &rsin "." #l3 "jar"
+      set-variable :kotlin-run &spr "kotlinc \"%s\" -include-runtime -d \"%s\" && java -jar \"%s\"" #l3 #l1 #l1
+    !endif
+  !endif
+!emacro
+; gradle gives the file as a url
+set-variable #l0 &cat "^[ew]: \\(file://" &con &seq $platform "win32" "/\\)?" "\\)?"
+0 add-next-line "*kotlin-exec*"
+add-next-line "*kotlin-exec*" "^%f:%l:\\d+: "
+add-next-line "*kotlin-exec*" &cat #l0 "%f:%l:\\d+ "
+add-next-line "*kotlin-exec*" &cat #l0 "%f: (%l, \\d+)"
+0 add-next-line "*kotlin-lint*"
+add-next-line "*kotlin-lint*" "^%f:%l:\\d+: "
+add-next-line "*kotlin-lint*" &cat #l0 "%f:%l:\\d+ "
+add-next-line "*kotlin-lint*" &cat #l0 "%f: (%l, \\d+)"
+set-variable .fhook-kotlin.tools-init "fhook-kotlin-tools"
+set-variable .fhook-kotlin.exec1 "\b%v[:kotlin-com]\b\b\b%v[:kotlin-dir]\b%v[:kotlin-run] %v[args|20|Additional command-line arguments|]\bKotlin\b"
+set-variable .fhook-kotlin.lint1 "\b%v[:kotlin-com]\b\b\b%v[:kotlin-dir]\b%v[:kotlin-check]\bKotlin\b"
+
 buffer-init-fhook "kotlin"

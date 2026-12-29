@@ -1,0 +1,118 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    The core of the SCSS and Less hooks, @1 is the major mode
+; Authors:     Steven Phillips
+;
+set-variable #l9 @1
+set-variable #l8 &cat ".fhook-" #l9
+
+set-variable &ind &cat #l8 ".setup" &reg &cat "/history/fhook/" #l9 "dfghiopx"
+set-variable &ind &cat #l8 ".setup-mask" "adefghikmoptux"
+set-variable &ind &cat #l8 ".comment"   "|//||/|// | //|r|"
+set-variable &ind &cat #l8 ".comment-1" "|/*| */|*| * | * |f|"
+set-variable &ind &cat #l8 ".exact" -1
+
+; Setup collapse, ${..} etc. can be used in a selector
+set-variable &ind &cat #l8 ".collapse-open"   "^[^ \t\n{}/<][^\n;(]*\\(([^\n]*)[^\n;(]*\\)*{[ \t]*\\(/[/*][^\n]*\\)?$"
+set-variable &ind &cat #l8 ".collapse-close"  "^}"
+set-variable &ind &cat #l8 ".collapse-mclose" "1"
+set-variable &ind &cat #l8 ".collapse-mnext"  "-1"
+
+; setup item-list, nested rules are indented
+set-variable &ind &cat #l8 ".item-list-s1" "^[ \t]*@\\(mixin\\|function\\)[ \t]+\\([-\\w]+\\)"
+set-variable &ind &cat #l8 ".item-list-r1" "Func \CCb\\2\CCA"
+set-variable &ind &cat #l8 ".item-list-s2" "^\\([ \t]*\\)\\([^ \t\n}/@][^\n;(]*\\(([^\n]*)[^\n;(]*\\)*\\){[ \t]*\\(/[/*][^\n]*\\)?$"
+set-variable &ind &cat #l8 ".item-list-r2" "Item \\1\CCb\\2\CCA"
+set-variable &ind &cat #l8 ".item-list-s3" "^\\(@[^\n;(]*\\(([^\n]*)[^\n;(]*\\)*\\){[ \t]*\\(/[/*][^\n]*\\)?$"
+set-variable &ind &cat #l8 ".item-list-r3" "Rule \CCb\\1\CCA"
+set-variable &ind &cat #l8 ".item-list-x3" "@\\(mixin\\|function\\)[ \t].*"
+
+!if &not &exist &cat ".hilight." #l9
+  set-variable &ind &cat ".hilight." #l9 &pinc .hilight.next 1
+  set-variable &ind &spr ".hilight.%sc" #l9 &pinc .hilight.next 1
+  set-variable &ind &spr ".hilight.%sv" #l9 &pinc .hilight.next 1
+!endif
+set-variable #l0 &ind &cat ".hilight." #l9
+set-variable #l1 &ind &spr ".hilight.%sv" #l9
+!if &and &sin "h" &ind &cat #l8 ".setup" &band .hilight.flags 0x02
+  !iif &not &exist fhook-css  execute-file "hkcss"
+  ; create the css tokens in these schemes
+  set-variable #l2 .hilight.css
+  set-variable #l3 .hilight.cssc
+  set-variable #l4 .hilight.cssv
+  set-variable .hilight.css #l0
+  set-variable .hilight.cssc &ind &spr ".hilight.%sc" #l9
+  set-variable .hilight.cssv #l1
+  !force css-hilight
+  set-variable .hilight.css #l2
+  set-variable .hilight.cssc #l3
+  set-variable .hilight.cssv #l4
+  ; both within a value and not
+  !while 1
+    hilight #l0 2 "//"                          .scheme.comment
+    hilight #l0 2 "//\\s*todo"                  .scheme.error
+    hilight #l0 4 "url(" ")" ""                 .scheme.string
+    !if &seq #l9 "less"
+      hilight #l0 0 "@@?[-a-z0-9_]+"            .scheme.variable
+      hilight #l0 4 "@{" "}" ""                 .scheme.variable
+      hilight #l0 1 "when"                      .scheme.operator
+    !else
+      hilight #l0 0 "\\$[-a-z0-9_]+"            .scheme.variable
+      hilight #l0 4 "#{" "}" ""                 .scheme.variable
+      hilight #l0 0 "%[a-z_][-a-z0-9_]*"        .scheme.type
+      hilight #l0 0 "!default"                  .scheme.prepro
+      hilight #l0 0 "!global"                   .scheme.prepro
+    !endif
+    hilight #l0 1 "true"                        .scheme.constant
+    hilight #l0 1 "false"                       .scheme.constant
+    hilight #l0 1 "null"                        .scheme.constant
+    hilight #l0 1 "and"                         .scheme.operator
+    hilight #l0 1 "or"                          .scheme.operator
+    hilight #l0 1 "not"                         .scheme.operator
+    hilight #l0 0 "&"                           .scheme.operator
+    !iif &equ #l0 #l1  !break
+    set-variable #l0 #l1
+  !done
+  set-variable #l0 &ind &cat ".hilight." #l9
+  !iif &band .hilight.flags 0x08  hilight #l0 1 "\\d+" .scheme.constant
+  set-variable #l2 0
+  set-variable #l3 "|@at-root|@charset|@container|@content|@debug|@each|@else|@error|@extend|@font-face|@for|@forward|@function|@if|@import|@include|@keyframes|@layer|@media|@mixin|@namespace|@page|@plugin|@property|@return|@supports|@use|@warn|@while|"
+  !while &len &set #l4 &lget #l3 &inc #l2 1
+    hilight #l0 1 #l4                           .scheme.prepro
+  !done
+!endif
+!if &sin "d" &ind &cat #l8 ".setup"
+  0 indent  #l0 1 100
+  indent #l0 n "{"  t
+  indent #l0 o "}" -t
+  indent #l0 e "'" "'" "\\"
+  indent #l0 e "\"" "\"" "\\"
+  indent #l0 b "/\\}\\*" "\\*/"
+  indent #l0 e "url(" ")" ""
+  indent #l0 b "(" ")"
+  ; not the // of a url in a comment
+  indent #l0 i "^//"
+  indent #l0 i "\\s//"
+!endif
+
+; setup file-* tools, execute creates the css file and lint only checks it
+set-variable #l0 &spr "*%s-exec*" #l9
+0 add-next-line #l0
+add-next-line #l0 "^ *%f %l:\\d+ "
+add-next-line #l0 " in %f on line %l,"
+set-variable #l0 &spr "*%s-lint*" #l9
+0 add-next-line #l0
+add-next-line #l0 "^ *%f %l:\\d+ "
+add-next-line #l0 " in %f on line %l,"
+!if &seq #l9 "less"
+  set-variable .fhook-less.exec1 "\blessc\b\b\b\blessc --no-color %v[args|20|Additional command-line arguments|] %\"%f%\" %\"%b.css%\"\bLessc\b"
+  set-variable .fhook-less.lint1 "\blessc\b\b\b\blessc --no-color --lint %\"%f%\"\bLessc\b"
+!else
+  set-variable .fhook-scss.exec1 "\bsass\b\b\b\bsass --no-color --no-unicode %v[args|20|Additional command-line arguments|] %\"%f%\" %\"%b.css%\"\bSass\b"
+  set-variable .fhook-scss.lint1 &spr "\bsass\b\b\b\bsass --no-color --no-unicode --no-source-map %%\"%%f%%\" %s\bSass\b" &con &seq $platform "win32" "NUL" "/dev/null"
+!endif

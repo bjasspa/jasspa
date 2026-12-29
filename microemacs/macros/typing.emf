@@ -6,7 +6,8 @@
 ; Synopsis:    Touch-typing practice
 ; Authors:     Daniel Phillips, Steven Phillips
 ;
-; Notes:       Looks for typing.lst word file first, if not found password.lst is used
+; Notes:       Looks for typing.lst word file first, if not found words from the current
+;              language's spelling dictionary are used, or password.lst if there isn't one.
 ;              The first line of typing.lst must be 2 numbers: <total-wrd-cnt>,<words-per-line>
 ;              see password.lst for an example.
 !iif &not &exi meth-add-format  execute-file "meth"
@@ -21,7 +22,73 @@
   set-variable :tim-add &fadd :tim-add &fsub $unix-time :tim-start
   set-variable :pause 1
 !emacro
-0 define-macro Typing-init-txt
+; Set the caller's #l1 to words from the spelling dictionary, left empty if password.lst is to be used
+0 define-macro Typing-dict-txt
+  !if &exi .spell.language
+    set-variable #l0 .spell.language
+  !else
+    set-variable #l0 ""
+  !endif
+  ; the words must be in the keyboard's script
+  !if &set #l1 &lfin "|gr|ru|ua|" &reg "/history/keyboard" ""
+    !iif &not &seq #l0 &lget "|elgr|ruru|ukua|" #l1  -8 ml-write &spr "[Typing Error: Set the language to %s to match the keyboard, or create a typing.lst]" &lget "|Greek|Russian|Ukrainian|" #l1
+  !elif &or &seq #l0 "" &lfin "|elgr|ruru|ukua|" #l0
+    !return
+  !endif
+  set-variable #l1 &cat ".spell.wc-" #l0
+  !if &exi &ind #l1
+    !iif &not &ind #l1  !return
+    spell-rules-init
+  !else
+    !force spell-rules-init
+    !if &not $status
+      set-variable &ind #l1 0
+      !return
+    !endif
+    ; the word count is not known yet so take the words from near the start and then count the rest
+    ml-write "[Counting dictionary words...]"
+    set-variable $find-words "\\l\\{3,10\\}"
+    set-variable #l2 0
+    set-variable #l3 0
+    set-variable #l4 &mod $random 400
+    set-variable #l5 ""
+    !while &not &seq &set #l6 $find-words ""
+      set-variable #l3 &add #l3 1
+      !if &not &pdec #l4 1
+        set-variable #l5 &spr "%s %s" #l5 #l6
+        !iif &equ &inc #l2 1 .Typing.wrd-cnt  !break
+        set-variable #l4 &mod $random 400
+      !endif
+    !done
+    !while &not &seq $find-words ""
+      set-variable #l3 &add #l3 1
+    !done
+    set-variable &ind #l1 &con &les #l3 100 0 #l3
+    !if &equ #l2 .Typing.wrd-cnt
+      set-variable #p1 #l5
+      !return
+    !endif
+    !iif &les #l3 100  !return
+  !endif
+  ; one word from a random place in each of wrd-cnt equal parts, so in a single pass
+  set-variable $find-words "\\l\\{3,10\\}"
+  set-variable #l4 &div &ind #l1 .Typing.wrd-cnt
+  set-variable #l2 0
+  set-variable #l3 0
+  set-variable #l5 ""
+  !repeat
+    set-variable #l7 &add &mul #l2 #l4 &mod $random #l4
+    !while &les #l3 #l7
+      set-variable #l6 $find-words
+      set-variable #l3 &add #l3 1
+    !done
+    !iif &seq &set #l6 $find-words ""  !break
+    set-variable #l3 &add #l3 1
+    set-variable #l5 &spr "%s %s" #l5 #l6
+  !until &equ &inc #l2 1 .Typing.wrd-cnt
+  set-variable #p1 #l5
+!emacro
+0 define-macro Typing-list-txt
   set-position "\x82"
   find-buffer "*typing-wl*"
   !if &les $window-eline 3
@@ -53,6 +120,13 @@
     set-variable #l1 &spr "%s %s" #l1 &trb @y
     -1 yank
   !until &gre &len #l1 @#
+  goto-position "\x82"
+  set-variable #p1 #l1
+!emacro
+0 define-macro Typing-init-txt
+  set-variable #l1 ""
+  !iif &seq "ERROR" &fin "typing" ".lst"  Typing-dict-txt
+  !iif &seq #l1 ""  @# Typing-list-txt
   set-variable :*typing*:txt-len &set #l1 &len &set #l0 &set :*typing*:txt &trb #l1
   set-variable #l3 "\b"
   !while &gre #l1 .Typing.chr-lin
@@ -63,7 +137,6 @@
     set-variable #l1 &len &set #l0 &rig #l0 #l2
   !done
   set-variable :*typing*:txt-l &lin #l3 -1 #l0
-  goto-position "\x82"
 !emacro
 0 define-macro Typing-show-key
   !if &exi :kb-cur
@@ -75,10 +148,23 @@
     unset-variable :kb-cur
   !endif
   !if :kbl
-    set-variable #l0 0
-    !while &not &seq "ERROR" &set #l3 &ind &cat ":kb" &inc #l0 1
-      !iif &set #l1 &isin @wc #l3  !break
-    !done
+    ; look for the letter itself (Greek final sigma has its own key), then its capital and then the
+    ; base letter of an accented one, typed with a dead key, AltGr or a key which isn't drawn
+    set-variable #l5 @wc
+    set-variable #l6 0
+    !repeat
+      set-variable #l0 0
+      !while &not &seq "ERROR" &set #l3 &ind &cat ":kb" &inc #l0 1
+        !iif &set #l1 &sin #l5 #l3  !break
+      !done
+      !if &or #l1 &equ &inc #l6 1 3
+        !break
+      !elif &equ #l6 1
+        set-variable #l5 &sup #l5
+      !elif &set #l1 &sin #l5 .Typing.acc-chr
+        set-variable #l5 &mid .Typing.acc-bas &sub #l1 1 1
+      !endif
+    !until 0
     !if &pdec #l1 2
       set-variable #l4 &add .scheme.hlwhite &sub &atoi &mid &ind &cat ":ks" #l0 &sub #l1 1 1 &atoi "s"
       set-variable #l2 &add :kbl &mul #l0 2
@@ -101,27 +187,61 @@
   insert-string &spr "\n\n\CCh%d characters, %.1f words\CCA" :txt-len &fdiv &mul :txt-len 10 .Typing.chr-dwrd
   !if &gre $window-depth &add $window-line 11
     set-variable :kbl &add $window-line 1
-    set-variable :kb1 "____Q___W___E___R___T___Y___U___I___O___P___[___]_"
-    set-variable :kb2 "_____A___S___D___F___G___H___J___K___L___;___'___#_"
-    set-variable :kb3 "__\\___Z___X___C___V___B___N___M___,___.___/_"
     set-variable :kb4 "_______________________ "
     set-variable :ks1 "__w___u___y___v___v___z___z___y___u___w___w___w"
     set-variable :ks2 "___w___u___y___v___v___z___z___y___u___w___w___w"
     set-variable :ks3 "w___w___u___y___v___v___z___z___y___u___w"
     set-variable :ks4 "_____________________x"
-    ; the keys of the layout's letters, \u escapes keep the file ASCII
-    !if &seq "de" &set #l1 &reg "/history/keyboard" ""
-      set-variable :kb1 &rep :kb1 "Y" "Z"
-      set-variable :kb3 &rep :kb3 "Z" "Y"
-    !elif &lfin "|fr|be|" #l1
-      set-variable :kb1 "____A___Z___E___R___T___Y___U___I___O___P___^___$_"
-      set-variable :kb2 &spr "_____Q___S___D___F___G___H___J___K___L___M___%s___%s_" "\u00D9" &con &seq #l1 "fr" "*" "\u00B5"
-      set-variable :kb3 &spr "__<___W___X___C___V___B___N___,___;___:___%s_" &con &seq #l1 "fr" "!" "="
+    ; the 12, 12 & 11 keys of the layout's rows, \u escapes keep the file ASCII
+    set-variable #l1 &reg "/history/keyboard" ""
+    !if &seq #l1 "de"
+      set-variable #l2 "QWERTZUIOP\u00DC+"
+      set-variable #l3 "ASDFGHJKL\u00D6\u00C4#"
+      set-variable #l4 "<YXCVBNM,.-"
+    !elif &seq #l1 "fr"
+      set-variable #l2 "AZERTYUIOP^$"
+      set-variable #l3 "QSDFGHJKLM\u00D9*"
+      set-variable #l4 "<WXCVBN,;:!"
+    !elif &seq #l1 "be"
+      set-variable #l2 "AZERTYUIOP^$"
+      set-variable #l3 "QSDFGHJKLM\u00D9\u00B5"
+      set-variable #l4 "<WXCVBN,;:="
     !elif &seq #l1 "br"
-      set-variable :kb1 "____Q___W___E___R___T___Y___U___I___O___P___\u00B4___[_"
-      set-variable :kb2 "_____A___S___D___F___G___H___J___K___L___\u00C7___~___]_"
-      set-variable :kb3 "__\\___Z___X___C___V___B___N___M___,___.___;_"
+      set-variable #l2 "QWERTYUIOP\u00B4["
+      set-variable #l3 "ASDFGHJKL\u00C7~]"
+      set-variable #l4 "\\ZXCVBNM,.;"
+    !elif &seq #l1 "es"
+      set-variable #l2 "QWERTYUIOP`+"
+      set-variable #l3 "ASDFGHJKL\u00D1\u00B4\u00C7"
+      set-variable #l4 "<ZXCVBNM,.-"
+    !elif &seq #l1 "pt"
+      set-variable #l2 "QWERTYUIOP+\u00B4"
+      set-variable #l3 "ASDFGHJKL\u00C7\u00BA~"
+      set-variable #l4 "<ZXCVBNM,.-"
+    !elif &lfin "|se|fi|" #l1
+      set-variable #l2 "QWERTYUIOP\u00C5\u00A8"
+      set-variable #l3 "ASDFGHJKL\u00D6\u00C4'"
+      set-variable #l4 "<ZXCVBNM,.-"
+    !elif &seq #l1 "gr"
+      set-variable #l2 ";\u03C2\u0395\u03A1\u03A4\u03A5\u0398\u0399\u039F\u03A0[]"
+      set-variable #l3 "\u0391\u03A3\u0394\u03A6\u0393\u0397\u039E\u039A\u039B\u0384'\\"
+      set-variable #l4 "<\u0396\u03A7\u03A8\u03A9\u0392\u039D\u039C,./"
+    !elif &seq #l1 "ru"
+      set-variable #l2 "\u0419\u0426\u0423\u041A\u0415\u041D\u0413\u0428\u0429\u0417\u0425\u042A"
+      set-variable #l3 "\u0424\u042B\u0412\u0410\u041F\u0420\u041E\u041B\u0414\u0416\u042D\\"
+      set-variable #l4 "\\\u042F\u0427\u0421\u041C\u0418\u0422\u042C\u0411\u042E."
+    !elif &seq #l1 "ua"
+      set-variable #l2 "\u0419\u0426\u0423\u041A\u0415\u041D\u0413\u0428\u0429\u0417\u0425\u0407"
+      set-variable #l3 "\u0424\u0406\u0412\u0410\u041F\u0420\u041E\u041B\u0414\u0416\u0404\u0490"
+      set-variable #l4 "\\\u042F\u0427\u0421\u041C\u0418\u0422\u042C\u0411\u042E."
+    !else
+      set-variable #l2 "QWERTYUIOP[]"
+      set-variable #l3 "ASDFGHJKL;'#"
+      set-variable #l4 "\\ZXCVBNM,./"
     !endif
+    set-variable :kb1 &spr "_%s_" &xrep #l2 "\\(.\\)" "___\\1"
+    set-variable :kb2 &spr "__%s_" &xrep #l3 "\\(.\\)" "___\\1"
+    set-variable :kb3 &spr "%s_" &rig &xrep #l4 "\\(.\\)" "___\\1" 1
     set-variable #l1 &cat &lef $box-chars 1 " \\1 "
     insert-string "\n\n"
     insert-string &rep &rep &rep &rep "  b---f---f---f---f---f---f---f---f---f---f---f---c\n" "-" &rig $box-chars -1 "b" &mid $box-chars 1 1 "c" &mid $box-chars 2 1 "f" &mid $box-chars 5 1
@@ -258,6 +378,9 @@ define-macro Typing
   Typing-reset
 !emacro
 set-variable .Typing.wrd-cnt 15
+; accented capitals (and the 2 Greek letters without one) and the base letter of each
+set-variable .Typing.acc-chr "\u00C0\u00C1\u00C2\u00C3\u00C4\u00C5\u0104\u00C7\u0106\u00C8\u00C9\u00CA\u00CB\u0118\u00CC\u00CD\u00CE\u00CF\u0141\u00D1\u0143\u00D2\u00D3\u00D4\u00D5\u00D6\u015A\u0160\u00D9\u00DA\u00DB\u00DC\u00DD\u0178\u0179\u017B\u017D\u0386\u0388\u0389\u038A\u03AA\u0390\u038C\u038E\u03AB\u03B0\u038F"
+set-variable .Typing.acc-bas "AAAAAAACCEEEEEIIIILNNOOOOOSSUUUUYYZZZ\u0391\u0395\u0397\u0399\u0399\u0399\u039F\u03A5\u03A5\u03A5\u03A9"
 set-variable .Typing.chr-lin 44
 ; 5.7 allows for the space too
 set-variable .Typing.chr-dwrd 57

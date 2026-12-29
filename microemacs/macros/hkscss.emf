@@ -1,0 +1,19 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    SCSS style sheet hook, see scsscore.emf
+; Authors:     Steven Phillips
+;
+define-macro fhook-scss
+  set-variable $buffer-mask "luh1"
+  @# buffer-init
+  buffer-init-hooks
+!emacro
+
+!force execute-file "scsscore" "scss"
+
+buffer-init-fhook "scss"

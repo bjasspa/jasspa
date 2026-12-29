@@ -80,6 +80,17 @@ command.
 .IP "\fBWorking Environment\fR"
 .Ht compile 3
 may be invoked to rebuild the source, the user is prompted to save any files.
+.IP "\fBExecuting and Checking Kotlin Code\fR"
+The
+.Ht file-exec 3
+macro builds and runs the program and
+.Ht file-lint 3
+checks it for errors.
+If there is a \fCbuild.gradle\fR or \fCbuild.gradle.kts\fR in the directory of the file or one above it then the \fCgradlew\fR of
+the project, or "gradle" if it does not have one, is used to check and run that module. This is the debug version for Android,
+which is run by installing it. Program arguments for the \fCrun\fR task must be given as \fC--args="..."\fR.
+.IP
+Otherwise "kotlinc" is used on just the file, running a \fC.kt\fR file creates a \fC.jar\fR file next to it.
 .IP "\fBShort Cuts\fR"
 The short cut keys used within the buffer are:
 .IP
@@ -113,6 +124,8 @@ extended  using  a  file   \fBmykotlin.emf\fR
 .Ht collapse-current 3 ,
 .Ht compile 3 ,
 .Ht expand-abbrev-handle 3 ,
+.Ht file-exec 3 ,
+.Ht file-lint 3 ,
 .Ht java 9 ,
 .Ht item-list 3 ,
 .Ht restyle-buffer 3 ,

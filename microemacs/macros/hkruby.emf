@@ -222,4 +222,14 @@ set-variable .fhook-ruby.item-list-r3 "Def \CCb\\1\CCA"
   indent .hilight.ruby e "^=begin" "=end" ""
 !endif
 
+; setup file-* tools
+0 add-next-line "*ruby-exec*"
+add-next-line "*ruby-exec*" "^\\([^ \t\n]*ruby[^ \t\n]*: \\)?%f:%l: "
+add-next-line "*ruby-exec*" "^%f:%l:in "
+add-next-line "*ruby-exec*" "^[ \t]+\\(\\d+: \\)?from %f:%l:in "
+0 add-next-line "*ruby-lint*"
+add-next-line "*ruby-lint*" "^\\([^ \t\n]*ruby[^ \t\n]*: \\)?%f:%l: "
+set-variable .fhook-ruby.exec1 "\bruby\b\b\b\bruby %\"%f%\" %v[args|20|Additional command-line arguments|]\bRuby\b"
+set-variable .fhook-ruby.lint1 "\bruby\b\b\b\bruby -wc %\"%f%\"\bRuby\b"
+
 buffer-init-fhook "ruby"

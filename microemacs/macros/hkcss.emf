@@ -38,8 +38,8 @@ set-variable .fhook-css.item-list-r2 "Rule \CCb\\1\CCA"
   set-variable .hilight.cssc  &pinc .hilight.next 1
   set-variable .hilight.cssv  &pinc .hilight.next 1
 !endif
-!if &and &sin "h" .fhook-css.setup &band .hilight.flags 0x02
-  ; css file highlighting
+; The tokens for .hilight.css, cssc & cssv, scsscore.emf sets these to its own schemes to use them as well
+0 define-macro css-hilight
   0 hilight .hilight.css 3 50                     $global-scheme
   ; jump to value hilighting on a ':'
   hilight .hilight.css 0x80 ":" .hilight.cssv     $global-scheme
@@ -982,6 +982,9 @@ set-variable .fhook-css.item-list-r2 "Rule \CCb\\1\CCA"
   hilight .hilight.cssv 1  "green"                .scheme.constant
   hilight .hilight.cssv 1  "red"                  .scheme.constant
   hilight .hilight.cssv 1  "white"                .scheme.constant
+!emacro
+!if &and &sin "h" .fhook-css.setup &band .hilight.flags 0x02
+  css-hilight
   ; let html based files use the css hilight for any styles
   set-variable .hilight.cssstyle .hilight.css
 !endif

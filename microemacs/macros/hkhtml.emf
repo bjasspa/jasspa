@@ -35,6 +35,13 @@ set-variable .fhook-html.command-desc  "|"
 ; load in the html core
 !force execute-file "htmlcore" "html"
 
+set-variable #l0 &lfi .fhook-html.command-name "html-format"
+set-variable .fhook-html.command-flag  &lset .fhook-html.command-flag  #l0 "thbo"
+set-variable .fhook-html.command-kbind &lset .fhook-html.command-kbind #l0 "C-c f"
+set-variable #l0 &lfi .fhook-html.command-name "html-verify"
+set-variable .fhook-html.command-flag  &lset .fhook-html.command-flag  #l0 "thbo"
+set-variable .fhook-html.command-kbind &lset .fhook-html.command-kbind #l0 "C-c l"
+
 set-variable .fhook-html.command-flag  &cat .fhook-html.command-flag  "thb|"
 set-variable .fhook-html.command-name  &cat .fhook-html.command-name  "html-show-buffer|"
 set-variable .fhook-html.command-nbind &cat .fhook-html.command-nbind "|"

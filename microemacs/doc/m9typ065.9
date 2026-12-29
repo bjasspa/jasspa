@@ -64,6 +64,12 @@ line. The following commands are supported to show and hide the function bodies.
 .IP "\fBList Items\fR"
 Item listing is available and the level 1 and 2 headers of the file are displayed in
 the \fIitem-list\fR.
+.IP "\fBCompiling and Checking Typst Files\fR"
+The
+.Ht file-exec 3
+macro compiles the file to a PDF and
+.Ht file-lint 3
+checks it for errors without writing one, both use "typst compile".
 .IP "\fBShort Cuts\fR"
 The short cut keys used within the buffer are:
 .IP
@@ -103,6 +109,8 @@ test = function () {
 .Ht collapse-all 3 ,
 .Ht collapse-current 3 ,
 .Ht expand-abbrev-handle 3 ,
+.Ht file-exec 3 ,
+.Ht file-lint 3 ,
 .Ht item-list 3 ,
 .Ht adoc 9 ,
 .Ht md 9 ,

@@ -41,6 +41,8 @@ set-variable .fhook-typst.item-list-r2 "H2 \CCb\\1\CCA"
   0 hilight .hilight.typst 0x103 100       $global-scheme
   hilight .hilight.typst 20 "/\\*" "*/" "" .scheme.comment
   hilight .hilight.typst 2 "//"            .scheme.comment
+  hilight .hilight.typst 20 "/\\*\\s*[tT][oO][dD][oO]" "*/" "" .scheme.error
+  hilight .hilight.typst 2 "//\\s*[tT][oO][dD][oO]" .scheme.error
 
   hilight .hilight.typst 2 "^= "           .scheme.header
   hilight .hilight.typst 2 "^== "          .scheme.header
@@ -142,5 +144,14 @@ set-variable .fhook-typst.item-list-r2 "H2 \CCb\\1\CCA"
     indent .hilight.typst i "//"
     indent .hilight.typst b "/\\}\\*" "\\*/"
 !endif
+
+; setup file-* tools, execute creates the pdf and lint only checks it
+0 add-next-line "*typst-exec*"
+add-next-line "*typst-exec*" "^%f:%l:\\d+: "
+0 add-next-line "*typst-lint*"
+add-next-line "*typst-lint*" "^%f:%l:\\d+: "
+set-variable .fhook-typst.exec1 "\btypst\b\b\b\btypst compile --diagnostic-format short %v[args|20|Additional command-line arguments|] %\"%f%\"\bTypst\b"
+set-variable .fhook-typst.lint1 &spr "\btypst\b\b\b\btypst compile --diagnostic-format short --format pdf %%\"%%f%%\" %s\bTypst\b" &con &seq $platform "win32" "NUL" "/dev/null"
+
 buffer-init-fhook "typst"
 

@@ -1,0 +1,60 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 2026 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.\"  Created By    : Steven Phillips
+.\"  Created       : 2026-12-29
+.\"
+.Id $Id: m9typ087.9,v 1.0 2026/12/29 12:00:00 steve Exp $
+.Im MicroEmacs filetype
+.so me.tni
+.TH docker 9
+.XI docker - "Dockerfile, container image build file"
+.SH SYNOPSIS
+docker \- Dockerfile, container image build file
+.SH FILES
+.na
+.B hkdocker.emf
+\- Dockerfile hook definition
+.ad
+.SH EXTENSIONS
+.na
+\fBDockerfile, Dockerfile.*, .dockerfile\fR \- Docker build file
+.br
+\fBContainerfile, Containerfile.*\fR \- Podman build file
+.ad
+.SH DESCRIPTION
+The \fBdocker\fR file type template provides hilighting, folding, an item list and a simple auto indent for Dockerfiles.
+.IP "\fBHilighting\fR"
+The instructions, their options, comments, strings, variables and the shell keywords and operators used by \fCRUN\fR are hilighted.
+.IP "\fBAuto Layout\fR"
+A line after one ending with a \fC\\\fR is indented and the next instruction is moved back to the left. This can be disabled using
+.Ht buffer-setup 3 .
+.IP "\fBFolding and Information Hiding\fR"
+Each build stage, from its \fCFROM\fR to the next, can be folded.
+.Ht collapse-all 3
+(un)folds all regions in the file,
+.Ht collapse-current 3
+(un)folds the current region.
+.IP "\fBNavigation via Item List\fR"
+The build stages are listed by
+.Ht item-list 3 .
+.IP "\fBBuilding and Checking\fR"
+The
+.Ht file-exec 3
+macro builds the image using "docker" or "podman" and
+.Ht file-lint 3
+checks the file using "hadolint", which must be installed.
+.SH "SEE ALSO"
+.na
+.Ht buffer-setup 3 ,
+.Ht collapse-all 3 ,
+.Ht collapse-current 3 ,
+.Ht file-exec 3 ,
+.Ht file-lint 3 ,
+.Ht item-list 3 ,
+.Hl "Supported File Types" FileTypes -
+.ad
+.FH

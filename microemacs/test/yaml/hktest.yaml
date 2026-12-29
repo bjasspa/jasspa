@@ -9,3 +9,20 @@ two:
   - hktest_body_two
 # TODO hktest_todo_a
 hktest_code_d: 1 # todo hktest_todo_b
+hktest_code_e: don't # hktest_comment three
+hktest_code_f: a#b hktest_code_g
+hktest_code_h: 'C:\' # hktest_comment four
+hktest_code_i: ["hktest_string_c", 'it''s # hktest_string_d'] # hktest_comment five
+hktest_code_num_a: 12
+hktest_item_jobs: # hktest_comment six
+  hktest_item_build:
+    steps:
+      - name: hktest_item_step
+        run: |
+          hktest_body_run
+          # hktest_comment seven
+
+      - name: hktest_item_last
+        run: hktest_body_last
+  empty:
+last: hktest_code_l

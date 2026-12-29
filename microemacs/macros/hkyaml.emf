@@ -5,49 +5,118 @@
 ; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 ; copying information.
 ;
-; Synopsis:    Microsoft Windows initalisation file hook.
+; Synopsis:    YAML file hook.
 ; Authors:     Detlef Groth
 ;
-; Notes:       Typically used for configuration files either standalone or
-;              within a configuration section for instance of Markdown files
-;              as YAML header
+; Notes:       Typically used for configuration files, either standalone or as
+;              the header of a Markdown file
 ;
 ; Usage:       .yml, .yaml - Configuration files
 ;
 define-macro fhook-yaml
   set-variable $buffer-mask "luh1"
   @# buffer-init
+  !if &sin "v" .fhook-yaml.setup
+    buffer-bind-key yaml-newline "return"
+    ; use the indent of the file if it has one
+    beginning-of-buffer
+    !force search-buffer "em" "^[^-# \t\n][^\n]*:[ \t]*\n\\(  +\\)[^-# \t\n]"
+    !if $status
+      !iif &les &len @s1 9  set-variable $buffer-indent-width &len @s1
+    !endif
+    beginning-of-buffer
+  !endif
   buffer-init-hooks
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-yaml.setup &reg "/history/fhook/yaml" "fghiopx"
-set-variable .fhook-yaml.setup-mask "aefghikmoptux"
+set-variable .fhook-yaml.setup &reg "/history/fhook/yaml" "fghiopvx"
+set-variable .fhook-yaml.setup-mask "aefghikmoptuxv"
+set-variable .fhook-yaml.setup-flags  "|v|"
+set-variable .fhook-yaml.setup-labels "|Indent a new line after a key with no value or a list item|"
+set-variable .fhook-yaml.indent-width 2
 set-variable .fhook-yaml.comment "|#||#|# | #|r|"
 
-; setup yaml file collapse
-set-variable .fhook-yaml.collapse-open  "^[a-z]"
-set-variable .fhook-yaml.collapse-close "^[a-z]\\|\\'"
+; fold a key with its value on the following lines or a list item, at any level
+set-variable .fhook-yaml.collapse-open  "^\\( *\\)\\(-\\( [^\n]*\\)?$\\|[^-# \t\n][^\n]*:\\([ \t]+[&!][^ \t\n]*\\)?\\([ \t]+[#|>][^\n]*\\)?[ \t]*$\\)"
+set-variable .fhook-yaml.collapse-close "%m"
+set-variable .fhook-yaml.collapse-macro "yaml-collapse-close"
 set-variable .fhook-yaml.collapse-mnext "-1"
+
+; setup item-list
+set-variable .fhook-yaml.item-list-s1 "^\\( *\\(- +\\)?\\)\\([^-# \t\n][^:\n]*\\):\\([ \t]+[&!][^ \t\n]*\\)?\\([ \t]+#[^\n]*\\)?[ \t]*$"
+set-variable .fhook-yaml.item-list-r1 "Key  \\1\CCb\\3\CCA"
+set-variable .fhook-yaml.item-list-s2 "^\\( *\\)- +name:[ \t]+\\([^\n]+\\)$"
+set-variable .fhook-yaml.item-list-r2 "Item \\1\CCb\\2\CCA"
 
 !if &and &sin "h" .fhook-yaml.setup &band .hilight.flags 0x02
   !if &not &exist .hilight.yaml
     set-variable .hilight.yaml &pinc .hilight.next 1
   !endif
   0 hilight .hilight.yaml 0                $global-scheme
-  hilight .hilight.yaml  4 "\"" "\"" "\\"   .scheme.string
-  hilight .hilight.yaml  4 "'" "'" "\\"     .scheme.string
-  hilight .hilight.yaml 1 "^\\s*\\w+:"       .scheme.keyword
-  hilight .hilight.yaml 1 "^\\s*- \\w+:"     .scheme.keyword
-  hilight .hilight.yaml 1 "^\\s*\\w+-\\w+:" .scheme.keyword
-  hilight .hilight.yaml 1 "\\d+"           .scheme.prepro
-  hilight .hilight.yaml 0 "false"          .scheme.prepro
-  hilight .hilight.yaml 0 "true"           .scheme.prepro
-
-  hilight .hilight.yaml 2     "---"       .scheme.comment
-  hilight .hilight.yaml 2     "#"         .scheme.comment
-  hilight .hilight.yaml 2     "#\\s*[tT][oO][dD][oO]" .scheme.error
-  hilight .hilight.yaml 0x20  "[a-z]*:"   .scheme.keyword
+  ; a quote only starts a string at the start of a value or key and a # only a comment after a space
+  set-variable #l1 0
+  !while &len &set #l0 &lget "|^|\\s|[[{,(]|" &inc #l1 1
+    hilight .hilight.yaml 4 &cat #l0 "\\{\"" "\"" "\\" .scheme.string
+    hilight .hilight.yaml 4 &cat #l0 "\\{'" "'" ""     .scheme.string
+    hilight .hilight.yaml 0 &cat #l0 "\\{'[^'\n]*''[^'\n]*'" .scheme.string
+    !if &les #l1 3
+      hilight .hilight.yaml 2 &cat #l0 "\\{#"          .scheme.comment
+      hilight .hilight.yaml 2 &cat #l0 "\\{#\\s*[tT][oO][dD][oO]" .scheme.error
+    !endif
+  !done
+  hilight .hilight.yaml 0 "^[- ]*[^-#\"' \t&*!|>%@`{}[,][^\n:]*:\\}$" .scheme.keyword
+  hilight .hilight.yaml 0 "^[- ]*[^-#\"' \t&*!|>%@`{}[,][^\n:]*:\\}\\s" .scheme.keyword
+  hilight .hilight.yaml 0 "[{,]\\{ *[-a-zA-Z0-9_.]+:\\}\\s" .scheme.keyword
+  hilight .hilight.yaml 1 "\\d+"           .scheme.constant
+  hilight .hilight.yaml 1 "\\d+\\.\\d+"   .scheme.constant
+  hilight .hilight.yaml 1 "0x\\h+"          .scheme.constant
+  hilight .hilight.yaml 1 "false"           .scheme.prepro
+  hilight .hilight.yaml 1 "true"            .scheme.prepro
+  hilight .hilight.yaml 1 "null"            .scheme.prepro
+  hilight .hilight.yaml 0 "\\s\\{[&*][-a-zA-Z0-9_.]+" .scheme.variable
+  hilight .hilight.yaml 0 "\\s\\{!+[-a-zA-Z0-9_./:]*" .scheme.type
+  hilight .hilight.yaml 2 "^---"            .scheme.comment
+  hilight .hilight.yaml 2 "^\\.\\.\\."      .scheme.comment
+  hilight .hilight.yaml 2 "^%"              .scheme.prepro
 !endif
+
+; sets #p0 to the close of a fold opened with the indent @1, #p1 to the comments of the next key
+0 define-macro yaml-collapse-close
+  set-variable #l1 &len @1
+  !if &sin "-" @s2
+    set-variable #p0 &spr "^\\( \\{0,%d\\}[^ \t\n#]\\|---\\)" #l1
+  !elif #l1
+    ; the list of a key can have the same indent as the key
+    set-variable #p0 &spr "^\\( \\{0,%d\\}[^-# \t\n]\\| \\{0,%d\\}-\\)" #l1 &sub #l1 1
+  !else
+    set-variable #p0 "^\\([^-# \t\n]\\|---\\)"
+  !endif
+  set-variable #p0 &cat #p0 "\\|\\'"
+  set-variable #p1 &spr "\\( \\{0,%d\\}#.*\\|[ \t]*\\)" #l1
+!emacro
+
+define-macro yaml-newline
+  !if &or @? &not &bmod "indent"
+    @# newline
+    !return
+  !endif
+  set-variable #l0 &lef @wl $window-col
+  newline
+  !if &xse #l0 "\\( *\\)\\(\\(- +\\)*\\)\\([^- \t#][^\n]*\\)"
+    set-variable #l1 &len &cat @s1 @s2
+    set-variable #l2 @s4
+    ; a # after a space starts a comment
+    !iif &set #l3 &sin " #" #l2  set-variable #l2 &lef #l2 #l3
+    !iif &xse #l2 "[^\n]*:\\([ \t]+[&!][^ \t]*\\)?\\([ \t]+[|>][-+0-9]*\\)?[ \t]*"  set-variable #l1 &add #l1 $buffer-indent-width
+    set-variable #l2 $window-col
+    !iif &gre #l1 #l2  &sub #l1 #l2 insert-space
+  !endif
+!emacro
+
+; setup file-* tools
+0 add-next-line "*yaml-lint*"
+add-next-line "*yaml-lint*" "^%f:%l:\\d+: "
+set-variable .fhook-yaml.lint1 "\byamllint\b\b\b\byamllint -f parsable %\"%f%\"\bYamllint\b"
 
 buffer-init-fhook "yaml"
