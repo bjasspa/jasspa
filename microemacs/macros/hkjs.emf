@@ -18,33 +18,92 @@ define-macro fhook-js
 set-variable .fhook-js.setup &reg "/history/fhook/js" "bdfghnopx"
 set-variable .fhook-js.setup-mask "abdefghikmnoptux"
 set-variable .fhook-js.tags "jstags"
-set-variable .fhook-js.comment "|/*|*/|*| * | * |fr|"
+set-variable .fhook-js.comment "|/*| */|*| * | * |fr|"
+set-variable .fhook-js.comment-1 "|//||/|// | //|r|"
 
 ; Set up the folding of functions
-set-variable .fhook-js.collapse-open   "^[ \t]*function[ \t]+[^\n{]*{[ \t]*$"
+set-variable .fhook-js.collapse-open   "^[ \t]*\\(\\(export\\|default\\|async\\)[ \t]+\\)*\\(function\\|class\\)[ \t*]+[^\n{]*{[ \t]*$\\|^[a-zA-Z_$][^\n;(]*=[^\n;]*{[ \t]*$"
 set-variable .fhook-js.collapse-close  "^}"
 set-variable .fhook-js.collapse-mclose "1"
 set-variable .fhook-js.collapse-mnext  "-1"
 
 ; setup item-list
-set-variable .fhook-js.item-list-s1 "^[ \t]*function[ \t]+\\([^A-Z][a-zA-Z0-9_]+\\)[ \t]*("
-set-variable .fhook-js.item-list-r1 "Func \CCb\\1\CCA"
-set-variable .fhook-js.item-list-s2 "^[ \t]*function[ \t]+\\([A-Z][a-zA-Z0-9_]+\\)[ \t]*("
-set-variable .fhook-js.item-list-r2 "Clss \CCb\\1\CCA"
-set-variable .fhook-js.item-list-s3 "^[ \t]*\\([\.a-zA-Z0-9_]+\\) = function[ \t]*("
-set-variable .fhook-js.item-list-r3 "Meth \CCb\\1\CCA"
+set-variable .fhook-js.item-list-s1 "^[ \t]*\\(\\(export\\|default\\|async\\)[ \t]+\\)*function\\([ \t]*\\*[ \t]*\\|[ \t]+\\)\\([a-z_$][a-zA-Z0-9_$]*\\)[ \t]*("
+set-variable .fhook-js.item-list-r1 "Func \CCb\\4\CCA"
+set-variable .fhook-js.item-list-s2 "^[ \t]*\\(\\(export\\|default\\|async\\)[ \t]+\\)*\\(function\\|class\\)[ \t]+\\([A-Z][a-zA-Z0-9_$]*\\)"
+set-variable .fhook-js.item-list-r2 "Clss \CCb\\4\CCA"
+set-variable .fhook-js.item-list-s3 "^[ \t]*\\(\\(export\\|const\\|let\\|var\\)[ \t]+\\)*\\([.a-zA-Z0-9_$]+\\)[ \t]*=[ \t]*\\(async[ \t]+\\)?function\\>"
+set-variable .fhook-js.item-list-r3 "Meth \CCb\\3\CCA"
+set-variable .fhook-js.item-list-s4 "^\\(export[ \t]+\\)?\\(const\\|let\\|var\\)[ \t]+\\([a-zA-Z0-9_$]+\\)[^=\n]*=[ \t]*\\(async[ \t]+\\)?\\(<[^(\n]*>\\)?\\(([^\n;]*)[^=;\n]*\\|[a-zA-Z0-9_$]+[ \t]*\\)=>"
+set-variable .fhook-js.item-list-r4 "Func \CCb\\3\CCA"
+set-variable .fhook-js.item-list-s5 "^[ \t]+\\(\\(static\\|async\\|get\\|set\\)[ \t]+\\)*\\*?[ \t]*\\(#?[a-zA-Z_$][a-zA-Z0-9_$]*\\)[ \t]*([^()\n]*\\(([^()\n]*)[^()\n]*\\)*)[ \t]*{"
+set-variable .fhook-js.item-list-r5 "Meth \CCb\\3\CCA"
+set-variable .fhook-js.item-list-x5 "[ \t]*\\(if\\|for\\|while\\|switch\\|catch\\|with\\|function\\|return\\)[ \t]*(.*"
 
 !if &not &exist .hilight.js
   set-variable .hilight.js &pinc .hilight.next 1
   set-variable .hilight.jse &pinc .hilight.next 1
+  set-variable .hilight.jsT &pinc .hilight.next 1
+  set-variable .hilight.jsI &pinc .hilight.next 1
+  set-variable .hilight.jsU &pinc .hilight.next 1
 !endif
 !if &and &sin "h" .fhook-js.setup &band .hilight.flags 0x02
   ; High-light js Mode
   0 hilight .hilight.js 2 50             $global-scheme
-  hilight .hilight.js 2  "//"            .scheme.comment
-  hilight .hilight.js 20 "/\\*" "*/" ""  .scheme.comment
+  ; 0x10 on the // so a </script> or %> in it is found, so not on the /*
+  hilight .hilight.js 18 "//"            .scheme.comment
+  hilight .hilight.js 4  "/\\*" "*/" ""  .scheme.comment
   hilight .hilight.js 4 "\"" "\"" "\\"   .scheme.string
-  hilight .hilight.js 0x804 "\\W\\{'" "'" "\\" .scheme.quote
+  hilight .hilight.js 0x1804 "\\W\\{'" "'" "\\" .scheme.quote
+  ; regular expressions, a / can only start one after an operator or return
+  ; the extra tokens are for a [..] which can contain a /
+  hilight .hilight.js 0x1004 "[[(,=:!&|?]\\{/\\}[^/* =\n]" "/" "\\" .scheme.quote
+  hilight .hilight.js 0x1004 "[[(,=:!&|?]\\{/[^[/* \n]+\\[[^\\]]*\\]" "/" "\\" .scheme.quote
+  hilight .hilight.js 0x1004 "[[(,=:!&|?] \\{/\\}[^/* =\n]" "/" "\\" .scheme.quote
+  hilight .hilight.js 0x1004 "[[(,=:!&|?] \\{/[^[/* \n]+\\[[^\\]]*\\]" "/" "\\" .scheme.quote
+  hilight .hilight.js 0x1004 "return \\{/\\}[^/* =\n]" "/" "\\" .scheme.quote
+  hilight .hilight.js 0x1004 "return \\{/[^[/* \n]+\\[[^\\]]*\\]" "/" "\\" .scheme.quote
+  ; [..] with up to 2 escaped characters, then 3 or more where a \] would end it
+  set-variable #l0 "\\[[^\\]\\\\]*"
+  set-variable #l1 4
+  !while &pdec #l1 1
+    !iif &not #l1  set-variable #l0 &cat &lef #l0 -4 "]*"
+    set-variable #l2 0
+    !while &len &set #l3 &lget "~[[(,=:!&|?]~[[(,=:!&|?] ~return ~" &inc #l2 1
+      hilight .hilight.js 0x1004 &spr "%s\\{/%s\\]" #l3 #l0 "/" "\\" .scheme.quote
+    !done
+    set-variable #l0 &cat #l0 "\\\\.[^\\]\\\\]*"
+  !done
+  ; template strings, T is the string, I the code within a ${..} & U a template within that
+  hilight .hilight.js 0x80 "`" .hilight.jsT  .scheme.string
+  0 hilight .hilight.jsT 0                  .scheme.string
+  hilight .hilight.jsT 0 "\\\\."             .scheme.string
+  hilight .hilight.jsT 0x80 "\\${" .hilight.jsI .scheme.variable
+  hilight .hilight.jsT 0x80 "`" .hilight.js  .scheme.string
+  0 hilight .hilight.jsI 0                  $global-scheme
+  hilight .hilight.jsI 4 "\"" "\"" "\\"     .scheme.string
+  hilight .hilight.jsI 4 "'" "'" "\\"       .scheme.quote
+  hilight .hilight.jsI 0x80 "`" .hilight.jsU .scheme.string
+  hilight .hilight.jsI 0x80 "}" .hilight.jsT .scheme.variable
+  0 hilight .hilight.jsU 0                  .scheme.string
+  hilight .hilight.jsU 0 "\\\\."             .scheme.string
+  hilight .hilight.jsU 4 "\\${" "}" ""      .scheme.variable
+  hilight .hilight.jsU 0x80 "`" .hilight.jsI .scheme.string
+  hilight .hilight.js 18 "//\\s*[tT][oO][dD][oO]" .scheme.error
+  ; Hilight constants?
+  !if &band .hilight.flags 0x08
+    hilight .hilight.js 1 "\\d+" .scheme.constant
+    hilight .hilight.js 1 "\\d[0-9_]+" .scheme.constant
+    hilight .hilight.js 1 "\\d+n" .scheme.constant
+    hilight .hilight.js 1 "\\d+\\.\\d+" .scheme.constant
+    hilight .hilight.js 1 "\\d+e\\d+" .scheme.constant
+    hilight .hilight.js 1 "\\d+e-\\d+" .scheme.constant
+    hilight .hilight.js 1 "\\d+\\.\\d+e\\d+" .scheme.constant
+    hilight .hilight.js 1 "\\d+\\.\\d+e-\\d+" .scheme.constant
+    hilight .hilight.js 1 "0[xX]\\h+" .scheme.constant
+    hilight .hilight.js 1 "0[bB][01]+" .scheme.constant
+    hilight .hilight.js 1 "0[oO][0-7]+" .scheme.constant
+  !endif
   ;
   hilight .hilight.js 1 "break"          .scheme.keyword
   hilight .hilight.js 1 "case"           .scheme.keyword
@@ -66,6 +125,33 @@ set-variable .fhook-js.item-list-r3 "Meth \CCb\\1\CCA"
   hilight .hilight.js 1 "throw"          .scheme.keyword
   hilight .hilight.js 1 "try"            .scheme.keyword
   hilight .hilight.js 1 "while"          .scheme.keyword
+
+  hilight .hilight.js 1 "async"          .scheme.keyword
+  hilight .hilight.js 1 "await"          .scheme.keyword
+  hilight .hilight.js 1 "debugger"       .scheme.keyword
+  hilight .hilight.js 1 "delete"         .scheme.keyword
+  hilight .hilight.js 1 "export"         .scheme.keyword
+  hilight .hilight.js 1 "extends"        .scheme.keyword
+  hilight .hilight.js 1 "finally"        .scheme.keyword
+  hilight .hilight.js 1 "function"       .scheme.keyword
+  hilight .hilight.js 1 "import"         .scheme.keyword
+  hilight .hilight.js 1 "in"             .scheme.keyword
+  hilight .hilight.js 1 "instanceof"     .scheme.keyword
+  hilight .hilight.js 1 "static"         .scheme.keyword
+  hilight .hilight.js 1 "typeof"         .scheme.keyword
+  hilight .hilight.js 1 "void"           .scheme.keyword
+  hilight .hilight.js 1 "with"           .scheme.keyword
+  hilight .hilight.js 1 "yield"          .scheme.keyword
+  hilight .hilight.js 1 "enum"           .scheme.keyword
+  ; these can also be names, e.g. map.get(x)
+  hilight .hilight.js 0 "\\s\\{as\\} " .scheme.keyword
+  hilight .hilight.js 0 "\\s\\{from\\} " .scheme.keyword
+  hilight .hilight.js 0 "\\s\\{get\\} " .scheme.keyword
+  hilight .hilight.js 0 "\\s\\{of\\} " .scheme.keyword
+  hilight .hilight.js 0 "\\s\\{set\\} " .scheme.keyword
+  hilight .hilight.js 1 "undefined"      .scheme.prepro
+  hilight .hilight.js 1 "NaN"            .scheme.prepro
+  hilight .hilight.js 1 "Infinity"       .scheme.prepro
 
   hilight .hilight.js 1 "virtual"        .scheme.type
   hilight .hilight.js 1 "var"            .scheme.variable
@@ -229,14 +315,29 @@ set-variable .fhook-js.item-list-r3 "Meth \CCb\\1\CCA"
   ;
   !if &band .hilight.flags 0x04
     ; function definitions
-    hilight .hilight.js 0 "\\s\\{function\\s+\\w+\\s?\\}(" .scheme.function
+    hilight .hilight.js 0 "\\s\\{function[ \t*]+[a-zA-Z0-9_$]+\\s?\\}[(<]" .scheme.function
+    ; methods, as a call can not be followed by a {
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~([^()\n]*)\\s*{~([^()\n]*([^()\n]*)[^()\n]*)\\s*{~" &inc #l0 1
+      hilight .hilight.js 0 &spr "\\s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}%s" #l1 .scheme.function
+    !done
+    ; name = (..) => and name = function
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~([^()\n]*)\\s*=>~([^()\n]*([^()\n]*)[^()\n]*)\\s*=>~[a-zA-Z0-9_$]+\\s*=>~function[ \t*(]~" &inc #l0 1
+      set-variable #l2 0
+      !while &len &set #l3 &lget "~\\s~\\.~" &inc #l2 1
+        hilight .hilight.js 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*=\\s*%s" #l3 #l1 .scheme.function
+        hilight .hilight.js 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*=\\s*async\\s*%s" #l3 #l1 .scheme.function
+      !done
+    !done
   !endif
   ; let html based files use the java hilight for any JavaScripts
   set-variable .hilight.javascript .hilight.js
 !endif
 !if &sin "d" .fhook-js.setup
   ; use the built in C indenter for js files
-  0 indent .hilight.js 28
+  0 indent .hilight.js 0x64
+  indent .hilight.js "c" t
   indent .hilight.js "l" 0
   indent .hilight.js "u" " * "
   indent .hilight.js "x" 5t
@@ -246,11 +347,21 @@ set-variable .fhook-js.item-list-r3 "Meth \CCb\\1\CCA"
   indent .hilight.jse o "}" -t
   indent .hilight.jse e "\"" "\"" "\\"
   indent .hilight.jse e "\'" "\'" "\\"
+  indent .hilight.jse e "`" "`" "\\"
   indent .hilight.jse b "\\[" "]"
   indent .hilight.jse b "(" ")"
-  indent .hilight.jse b "/\\*" "\\*/"
+  indent .hilight.jse b "/\\}\\*" "\\*/"
   indent .hilight.jse i "//"
   set-variable .indent.javascript .hilight.jse
 !endif
+
+; setup file-* tools
+add-next-line "*js-exec*" "^\\(file://\\)?%f:%l$"
+add-next-line "*js-lint*" "^%f:%l$"
+set-variable .fhook-js.coms "\bnode\bbun\b"
+set-variable .fhook-js.coms-windows "\bC:/Program Files/nodejs/node.exe\b"
+set-variable .fhook-js.exec1   "\b%v[com]\b\b\b\b%\"%v[com]%\" %\"%f%\" %v[args|20|Additional command-line arguments|]\b"
+set-variable .fhook-js.format1 "\bprettier\b\b\b\bprettier --write %\"%f%\"\bPrettier\b"
+set-variable .fhook-js.lint1   "\bnode\b\b\b\bnode --check %\"%f%\"\bNode\b"
 
 buffer-init-fhook "js"

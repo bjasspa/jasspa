@@ -45,20 +45,17 @@ A set of JSON utilities exist to manage editing JSON files as follows:
 .TP
 .Ht json-format 3 
 .\"
-Reformat the buffer as indented JSON. This reformats the current buffer as
-indented \s-1JSON\s0, one value to a line, with the indentation step taken
-from
+Reformats the selected region, clipboard or buffer as indented \s-1JSON\s0, one value to a line, with the indentation
+step taken from
 .B %json-indent-width
 (2 by default). Empty objects and arrays are left compact as \fC{}\fR and
 \fC[]\fR.
 .TP
-.Ht json-compact 3 
+.Ht json-minify 3 
 .\"
-Reformat the buffer as compact JSON. This compacts a JSON buffer, removing all
-white space that lies outside of a string so that the whole document is
-reduced to a single line. line.
+Removes all white space that lies outside of a string so that the whole document is reduced to a single line.
 .TP 
-.Ht json-validate 3
+.Ht json-verify 3
 .\"
 Checks that the \s-1JSON\s0 is well formed without changing it.
 .TP 
@@ -79,13 +76,13 @@ outline:
 .Me $ehf-scheme
 .RE
 .LP
-The JSON utilities are macros defined in \fCjsonview.emf\fR.
+The JSON utilities are macros defined in \fCjsonview.emf\fR and \fCfmtutil.emf\fR.
 .SH "SEE ALSO"
 .na
-.Ht json-compact 3 ,
 .Ht json-context 3 ,
 .Ht json-format 3 ,
-.Ht json-validate 3 .
+.Ht json-minify 3 ,
+.Ht json-verify 3 .
 .br
 .Hl "Supported File Types" FileTypes - .
 .ad

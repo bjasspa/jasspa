@@ -1,0 +1,621 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    The interface shared by the <lang>-format, <lang>-minify and <lang>-verify commands.
+; Authors:     Steven Phillips
+;
+; Usage: n fmt-run <lang> <label> <modes> <"format"|"minify"> [ <string> | <regex> <replace> ]
+;          fmt-verify <lang> <label> <modes>
+;
+; n is the argument the user gave the command, or 0x1000 if none was given, and modes is a list of the major modes which
+; are taken to be of the language. The language supplies the following macros, which work on the whole of the current
+; buffer without having to know where its text is from, the last line always ends with a new line:
+;
+;   <lang>-text-sniff  : Set .fmt-run.ok to 1 if the text looks like the language.
+;   <lang>-text-verify : Set .fmt-run.err to what is wrong, leaving the cursor on it. It must not change the buffer.
+;   <lang>-text-format : Only called when the text is valid. Must use fmt-indent when it is safe to indent every line.
+;   <lang>-text-minify : Only called when the text is valid.
+;
+;
+; fmt-take-part, fmt-return-parts and fmt-join-lines are for the use of these macros.
+;
+; Lines longer than ME supports are split, bit 16 of $line-flags is set on a line which has no real new line at the end.
+
+; Save (n=0) which of the lines from the current to line @1 are split, or set (n=1) them from the current line
+0 define-macro fmt-split-lines
+  set-variable #l0 $window-line
+  set-variable #l2 0
+  !if &not @#
+    set-variable #l1 @1
+    set-variable #l3 "|"
+    set-variable .fmt-split-lines.no 0
+    !while &les $window-line #l1
+      !if &band $line-flags 16
+        set-variable #l3 &spr "%s%d|" #l3 &sub $window-line #l0
+        !if &gre &len #l3 1000
+          set-variable &spr ".fmt-split-lines.l%d" &inc .fmt-split-lines.no 1 #l3
+          set-variable #l3 "|"
+        !endif
+      !endif
+      !force forward-line
+      !iif &not $status  !break
+    !done
+    set-variable &spr ".fmt-split-lines.l%d" &inc .fmt-split-lines.no 1 #l3
+  !else
+    !while &les #l2 .fmt-split-lines.no
+      set-variable #l3 &ind &spr ".fmt-split-lines.l%d" &inc #l2 1
+      set-variable #l4 0
+      !while &len &set #l5 &lget #l3 &inc #l4 1
+        set-variable $window-line &add #l0 #l5
+        set-variable $line-flags &bor $line-flags 16
+      !done
+    !done
+  !endif
+  set-variable $window-line #l0
+!emacro
+
+; Copy the source text to the end of the current, empty, buffer @1
+0 define-macro fmt-copy-source
+  set-variable #l0 @1
+  find-buffer .fmt-run.source
+  set-variable $window-line .fmt-run.line1
+  0 fmt-split-lines .fmt-run.line2
+  set-variable .fmt-run.split &not &and &equ .fmt-split-lines.no 1 &seq .fmt-split-lines.l1 "|"
+  set-variable $window-col .fmt-run.col1
+  set-mark
+  set-variable $window-line .fmt-run.line2
+  set-variable $window-col .fmt-run.col2
+  copy-region
+  !force -1 show-region
+  find-buffer #l0
+  !force yank
+  -1 yank
+  beginning-of-buffer
+  1 fmt-split-lines
+!emacro
+
+; Set .fmt-run.line1 etc to the range of the source without the white space around it, sets .fmt-run.ok to 0 if it is empty
+0 define-macro fmt-trim
+  set-variable .fmt-run.ok 0
+  set-variable $window-line .fmt-run.line2
+  set-variable $window-col .fmt-run.col2
+  !repeat
+    !iif &not &or &gre $window-line .fmt-run.line1 &and &equ $window-line .fmt-run.line1 &gre $window-col .fmt-run.col1  !return
+    backward-char
+  !until &not &sin @wc " \t\r\n"
+  forward-char
+  set-variable .fmt-run.line2 $window-line
+  set-variable .fmt-run.col2 $window-col
+  set-variable $window-line .fmt-run.line1
+  set-variable $window-col .fmt-run.col1
+  !if @#
+    !while &sin @wc " \t\r\n"
+      forward-char
+    !done
+  !endif
+  set-variable .fmt-run.line1 $window-line
+  set-variable .fmt-run.col1 $window-col
+  set-variable .fmt-run.ok 1
+!emacro
+
+; Is there a selected region? Must be used before set-position, which hides it
+0 define-macro fmt-check-region
+  0 show-region
+  set-variable .fmt-run.region &equ &band $result 5 5
+  ; one still being dragged out has no end yet
+  !iif &equ &band $result 7 5  3 show-region
+  ; a yank and a search leave a region which the user did not select
+  !iif &lfind "|yank|reyank|yank-rectangle|search-forward|search-backward|isearch-forward|isearch-backward|hunt-forward|hunt-backward|search-buffer|replace-string|query-replace-string|" @cl  set-variable .fmt-run.region 0
+!emacro
+
+; Set the source to the selected region, sets .fmt-run.ok to 0 if there is none
+0 define-macro fmt-region
+  set-variable .fmt-run.ok 0
+  !iif &not .fmt-run.region  !return
+  0x13f set-position "\x8b"
+  !force -2 show-region
+  set-variable .fmt-run.line1 $window-line
+  set-variable .fmt-run.col1 $window-col
+  !force 2 show-region
+  set-variable .fmt-run.line2 $window-line
+  set-variable .fmt-run.col2 $window-col
+  !if &or &gre .fmt-run.line1 .fmt-run.line2 &and &equ .fmt-run.line1 .fmt-run.line2 &gre .fmt-run.col1 .fmt-run.col2
+    set-variable #l0 .fmt-run.line1
+    set-variable .fmt-run.line1 .fmt-run.line2
+    set-variable .fmt-run.line2 #l0
+    set-variable #l0 .fmt-run.col1
+    set-variable .fmt-run.col1 .fmt-run.col2
+    set-variable .fmt-run.col2 #l0
+  !endif
+  !if &bmo "narrow"
+    ; the lines hidden by a narrow are part of the text
+    set-variable $window-line .fmt-run.line1
+    set-variable $window-col .fmt-run.col1
+    set-alpha-mark "\x8c"
+    set-variable $window-line .fmt-run.line2
+    set-variable $window-col .fmt-run.col2
+    set-alpha-mark "\x8d"
+    !force 1 narrow-buffer
+    goto-alpha-mark "\x8c"
+    set-variable .fmt-run.line1 $window-line
+    set-variable .fmt-run.col1 $window-col
+    goto-alpha-mark "\x8d"
+    set-variable .fmt-run.line2 $window-line
+    set-variable .fmt-run.col2 $window-col
+  !endif
+  1 fmt-trim
+  set-variable .fmt-run.from "region"
+  goto-position "\x8b"
+!emacro
+
+; Set the source to the current buffer, sets .fmt-run.ok to 0 if it is not a buffer to use
+0 define-macro fmt-buffer
+  set-variable .fmt-run.ok 0
+  set-variable .fmt-run.type &lfind .fmt-run.modes $buffer-major-mode
+  !iif &not &or .fmt-run.type &or &seq $buffer-major-mode "" &lfind "|default|txt|" $buffer-major-mode  !return
+  !iif &bmo "narrow"  !force 1 narrow-buffer
+  0x13f set-position "\x8b"
+  end-of-buffer
+  set-variable .fmt-run.line1 1
+  set-variable .fmt-run.col1 0
+  set-variable .fmt-run.line2 $window-line
+  set-variable .fmt-run.col2 $window-col
+  0 fmt-trim
+  set-variable .fmt-run.from "buffer"
+  goto-position "\x8b"
+!emacro
+
+; Create a new buffer called *@1-#* and make it current
+0 define-macro fmt-new-buffer
+  set-variable #l0 @1
+  set-variable #l1 0
+  !while &exi &spr ":*%s-%d*:" #l0 &inc #l1 1
+  !done
+  set-variable .fmt-run.buffer &spr "*%s-%d*" #l0 #l1
+  find-buffer .fmt-run.buffer
+!emacro
+
+0 define-macro fmt-empty-buffer
+  beginning-of-buffer
+  set-mark
+  end-of-buffer
+  -1 kill-region
+!emacro
+
+; Fill the new buffer from the first source with something suitable, sets .fmt-run.ok to 0 if there is nothing
+0 define-macro fmt-get-source
+  set-variable .fmt-run.from "string"
+  !if &not .fmt-run.n
+    insert-string .fmt-run.arg1
+    set-variable .fmt-run.ok 1
+    !return
+  !endif
+  find-buffer .fmt-run.source
+  fmt-region
+  !if .fmt-run.ok
+    fmt-copy-source .fmt-run.buffer
+    !iif &or .fmt-run.in-place .fmt-run.fix  !return
+    execute-line &spr "%s-text-sniff" .fmt-run.lang
+    !iif .fmt-run.ok  !return
+    fmt-empty-buffer
+  !endif
+  find-buffer .fmt-run.buffer
+  !if &not .fmt-run.in-place
+    ; get the clipboard into the kill buffer first, which needs it enabled
+    set-variable $system .fmt-run.system
+    !force -98 yank
+    set-variable $system &bor .fmt-run.system 0x800000
+    !force yank
+    !if $status
+      !force -1 show-region
+      set-variable .fmt-run.from "clipboard"
+      set-variable .fmt-run.ok 1
+      !iif &not .fmt-run.fix  execute-line &spr "%s-text-sniff" .fmt-run.lang
+      !iif .fmt-run.ok  !return
+      fmt-empty-buffer
+    !endif
+  !endif
+  find-buffer .fmt-run.source
+  fmt-buffer
+  !if .fmt-run.ok
+    fmt-copy-source .fmt-run.buffer
+    !iif &not .fmt-run.type  execute-line &spr "%s-text-sniff" .fmt-run.lang
+  !endif
+!emacro
+
+; Put the cursor in the source at the place of the current position in the new buffer
+0 define-macro fmt-goto-source
+  set-variable #l0 $window-line
+  set-variable #l1 $window-col
+  !iif &equ #l0 1  set-variable #l1 &add #l1 .fmt-run.col1
+  set-variable #l0 &add .fmt-run.line1 &sub #l0 1
+  !if &or &gre #l0 .fmt-run.line2 &and &equ #l0 .fmt-run.line2 &gre #l1 .fmt-run.col2
+    set-variable #l0 .fmt-run.line2
+    set-variable #l1 .fmt-run.col2
+  !endif
+  goto-position "\x8a"
+  !force -1 show-region
+  set-variable $window-line #l0
+  set-variable $window-col #l1
+!emacro
+
+; Indent all but the first line of the current buffer by the indent of the line the source started on
+0 define-macro fmt-indent
+  !iif &not &len .fmt-run.indent  !return
+  beginning-of-buffer
+  !repeat
+    set-variable #l0 &band $line-flags 16
+    !force forward-line
+    !iif &or &not $status &equ $window-line $window-eline  !return
+    beginning-of-line
+    !iif &not &or #l0 &seq @wc "\n"  insert-string .fmt-run.indent
+  !until 0
+!emacro
+
+; Insert "\x01<@1><no>X..X\x02" for the last part taken
+0 define-macro fmt-insert-part
+  set-variable #l1 &ind &spr ":n%d" :parts
+  set-variable #l1 &sub &cond &gre #l1 @# @# #l1 &add 3 &len :parts
+  insert-string &spr "\x01%s%d%n\x02" @1 :parts &cond &gre #l1 0 #l1 0 "X"
+!emacro
+
+; Replace the text from alpha mark \x82 to the cursor by "\x01<@1><no>X..X\x02", so that it is not changed by what is done to
+; the rest, @1 is a single upper case letter. The X's give it the length of the text, up to @#. The text is kept in :p<no>, or
+; in the buffer *fmt-part-<no>* when it is too long for a variable, its length is in :n<no>. :parts must be set to 0 first.
+0 define-macro fmt-take-part
+  set-variable #l3 @1
+  set-alpha-mark "\x83"
+  goto-alpha-mark "\x82"
+  set-mark
+  goto-alpha-mark "\x83"
+  kill-region
+  set-variable #l0 &inc :parts 1
+  set-variable #l1 &len @y
+  !if &les #l1 1000
+    set-variable &spr ":p%d" #l0 @y
+    -1 yank
+  !else
+    set-variable #l2 $buffer-bname
+    !force 0 delete-buffer &spr "*fmt-part-%d*" #l0
+    find-buffer &spr "*fmt-part-%d*" #l0
+    yank
+    -1 yank
+    set-variable #l1 $window-col
+    !while &gre $window-line 1
+      backward-line
+      end-of-line
+      set-variable #l1 &add #l1 &add $window-col 1
+    !done
+    find-buffer #l2
+    set-variable &spr ":p%d" #l0 ""
+  !endif
+  set-variable &spr ":n%d" #l0 #l1
+  @# fmt-insert-part #l3
+!emacro
+
+; Put the text taken by fmt-take-part back
+0 define-macro fmt-return-parts
+  beginning-of-buffer
+  !repeat
+    !force search-buffer "me" "\x01[A-Z]\\([0-9]+\\)X*\x02"
+    !if &not $status
+      ; fail if any are left rather than give a broken result
+      beginning-of-buffer
+      !force search-buffer "me" "[\x01\x02]"
+      !iif $status  !abort
+      !return
+    !endif
+    set-variable #l0 @s1
+    set-variable #l1 &len @s0
+    #l1 backward-char
+    set-mark
+    #l1 forward-char
+    -1 kill-region
+    !if &len &ind &spr ":p%d" #l0
+      insert-string &ind &spr ":p%d" #l0
+    !else
+      set-variable #l1 $buffer-bname
+      find-buffer &spr "*fmt-part-%d*" #l0
+      beginning-of-buffer
+      set-mark
+      end-of-buffer
+      ; not the new line ME ends every buffer with
+      backward-char
+      copy-region
+      find-buffer #l1
+      yank
+      -1 yank
+      !force 0 delete-buffer &spr "*fmt-part-%d*" #l0
+    !endif
+  !until 0
+!emacro
+
+; Join all the lines with a space, unless the line would get too long
+0 define-macro fmt-join-lines
+  set-variable #l0 0
+  beginning-of-buffer
+  !while &les $window-line $window-eline
+    set-variable #l1 $window-line
+    set-variable #l2 $window-col
+    end-of-line
+    set-variable #l3 &add 1 &sub $window-col #l2
+    set-variable $window-col #l2
+    !repeat
+      !force -1 search-buffer "me" "\x01[A-Z]\\([0-9]+\\)X*\x02"
+      !iif &not $status  !break
+      set-variable #l3 &add #l3 &ind &spr ":n%d" @s1
+    !until 0
+    set-variable #l0 &add #l0 #l3
+    !if &and &gre #l0 60000 &gre #l2 0
+      set-variable $window-col #l2
+      backward-delete-char
+      insert-newline
+      set-variable #l1 &add #l1 1
+      set-variable #l0 #l3
+    !endif
+    set-variable $window-line #l1
+    end-of-line
+    !iif &equ $window-line &sub $window-eline 1  !return
+    forward-delete-char
+    insert-string " "
+  !done
+!emacro
+
+; Is the text of the new buffer the same as the source? Sets .fmt-run.same
+0 define-macro fmt-compare
+  set-variable .fmt-run.same 0
+  find-buffer .fmt-run.buffer
+  set-variable #l2 .fmt-run.buffer
+  !iif &or &gre $window-eline 5000 &not &equ $window-eline &add 2 &sub .fmt-run.line2 .fmt-run.line1  !return
+  fmt-new-buffer "fmt-source"
+  set-variable #l3 .fmt-run.buffer
+  set-variable .fmt-run.buffer #l2
+  fmt-copy-source #l3
+  set-variable #l0 1
+  !while #l0
+    find-buffer #l3
+    set-variable #l1 @wl
+    !force forward-line
+    set-variable #l0 $status
+    find-buffer #l2
+    ; @wl does not give all of a very long line
+    !iif &or &gre &len #l1 2000 &not &seq #l1 @wl  !break
+    !force forward-line
+  !done
+  !iif &not #l0  set-variable .fmt-run.same 1
+  !force 0 delete-buffer #l3
+  find-buffer #l2
+!emacro
+
+; Replace the source with the text of the new buffer
+0 define-macro fmt-replace-source
+  beginning-of-buffer
+  0 fmt-split-lines $window-eline
+  set-mark
+  end-of-buffer
+  backward-char
+  copy-region
+  !force -1 show-region
+  find-buffer .fmt-run.source
+  ; the split flag of the last line is of the text after the source
+  set-variable $window-line .fmt-run.line2
+  set-variable #l0 &band $line-flags 16
+  set-variable $line-flags &band $line-flags &bnot 16
+  set-variable $window-line .fmt-run.line1
+  set-variable $window-col .fmt-run.col1
+  set-mark
+  set-variable $window-line .fmt-run.line2
+  set-variable $window-col .fmt-run.col2
+  -1 kill-region
+  !force yank
+  -1 yank
+  set-variable .fmt-run.line2 $window-line
+  set-variable .fmt-run.col2 $window-col
+  set-variable $window-line .fmt-run.line1
+  set-variable $line-flags &band $line-flags &bnot 16
+  1 fmt-split-lines
+  set-variable $window-line .fmt-run.line2
+  set-variable $line-flags &bor &band $line-flags &bnot 16 #l0
+  set-variable $window-line .fmt-run.line1
+  set-variable $window-col .fmt-run.col1
+  set-mark
+  set-variable $window-line .fmt-run.line2
+  set-variable $window-col .fmt-run.col2
+  !force -1 show-region
+!emacro
+
+; Do the work of fmt-run, sets .fmt-run.msg and .fmt-run.fail
+0 define-macro fmt-run-int
+  fmt-new-buffer &spr "%s-%s" .fmt-run.lang .fmt-run.op
+  1 buffer-mode "magic"
+  -1 buffer-mode "undo"
+  set-variable .fmt-run.ok 0
+  fmt-get-source
+  !if &not .fmt-run.ok
+    set-variable .fmt-run.msg &spr "[No %s found - select it as a region%s]" .fmt-run.label &cond .fmt-run.in-place "" " or copy it"
+    !return
+  !endif
+  find-buffer .fmt-run.source
+  !iif &or &bmo "view" &or &bmo "pipe" &seq $buffer-major-mode "ipipe"  set-variable .fmt-run.in-place 0
+  set-variable .fmt-run.indent ""
+  !if &and .fmt-run.in-place &seq .fmt-run.from "region"
+    set-variable $window-line .fmt-run.line1
+    ; back to the real start of a split line
+    !while &gre $window-line 1
+      backward-line
+      !if &not &band $line-flags 16
+        forward-line
+        !break
+      !endif
+    !done
+    !iif &xse &lef @wl 1000 "\\([ \t]*\\)\\(.\\|\n\\)*"  set-variable .fmt-run.indent @s1
+  !endif
+  find-buffer .fmt-run.buffer
+  !force major-mode .fmt-run.lang
+  1 buffer-mode "magic"
+  -1 buffer-mode "undo"
+  set-variable .fmt-run.count ""
+  !if .fmt-run.fix
+    beginning-of-buffer
+    !force replace-string .fmt-run.arg1 .fmt-run.arg2
+    set-variable .fmt-run.count &spr ", %d replaced" &cond $status &lget $result 1 0
+  !endif
+  beginning-of-buffer
+  set-variable .fmt-run.err ""
+  execute-line &spr "%s-text-verify" .fmt-run.lang
+  !if &len .fmt-run.err
+    ; leave text which is only in the new buffer there so it can be fixed
+    !if &or .fmt-run.fix &or &not .fmt-run.n &seq .fmt-run.from "clipboard"
+      set-variable .fmt-run.show 1
+    !else
+      fmt-goto-source
+      set-variable .fmt-run.show -1
+    !endif
+    set-variable .fmt-run.msg &spr "[%s line %d col %d: %s]" .fmt-run.label $window-line $window-col .fmt-run.err
+    !return
+  !endif
+  !if &and .fmt-run.split &not &seq .fmt-run.lang "json"
+    set-variable .fmt-run.msg &spr "[%s has a line which is too long to %s]" .fmt-run.label .fmt-run.op
+    !return
+  !endif
+  beginning-of-buffer
+  !force execute-line &spr "%s-text-%s" .fmt-run.lang .fmt-run.op
+  !if &not $status
+    set-variable .fmt-run.msg &spr "[%s %s failed]" .fmt-run.label .fmt-run.op
+    !return
+  !endif
+  find-buffer .fmt-run.buffer
+  set-variable .fmt-run.fail 0
+  set-variable #l0 &cond &seq .fmt-run.op "format" "formatted" "minified"
+  !if .fmt-run.in-place
+    fmt-compare
+    !if .fmt-run.same
+      set-variable .fmt-run.msg &spr "[%s %s is already %s]" .fmt-run.label .fmt-run.from #l0
+      !return
+    !endif
+    fmt-replace-source
+    set-variable .fmt-run.show -1
+    set-variable .fmt-run.msg &spr "[%s %s %s%s]" .fmt-run.label .fmt-run.from #l0 .fmt-run.count
+    !return
+  !endif
+  ; a split line can only be copied with a new line at the split, which would break the text
+  beginning-of-buffer
+  0 fmt-split-lines $window-eline
+  set-variable #l1 &and &equ .fmt-split-lines.no 1 &seq .fmt-split-lines.l1 "|"
+  end-of-buffer
+  backward-char
+  set-mark
+  beginning-of-buffer
+  !if #l1
+    set-variable $system .fmt-run.system
+    copy-region
+    set-variable $system &bor .fmt-run.system 0x800000
+    !force -1 show-region
+  !endif
+  1 buffer-mode "undo"
+  set-variable .fmt-run.show 1
+  set-variable .fmt-run.msg &spr "[%s from the %s %s%s%s]" .fmt-run.label .fmt-run.from #l0 &cond #l1 " and copied" ", too long to copy" .fmt-run.count
+!emacro
+
+0 define-macro fmt-run
+  set-variable .fmt-run.n @#
+  set-variable .fmt-run.lang @1
+  set-variable .fmt-run.label @2
+  set-variable .fmt-run.modes @3
+  set-variable .fmt-run.op @4
+  set-variable .fmt-run.fix &band .fmt-run.n 2
+  set-variable .fmt-run.in-place &not &not &band .fmt-run.n &bnot 0x1002
+  set-variable .fmt-run.arg1 ""
+  set-variable .fmt-run.arg2 ""
+  !if &not .fmt-run.n
+    !force set-variable .fmt-run.arg1 @5
+    !iif &not $status  set-variable .fmt-run.arg1 @ml &spr "%s string" .fmt-run.label
+  !elif .fmt-run.fix
+    !force set-variable .fmt-run.arg1 @5
+    !if $status
+      set-variable .fmt-run.arg2 @6
+    !else
+      set-variable .fmt-run.arg1 @ml05 "Replace regex"
+      !iif &len .fmt-run.arg1  set-variable .fmt-run.arg2 @ml05 &spr "Replace [%s] with" .fmt-run.arg1
+    !endif
+    !iif &not &len .fmt-run.arg1  set-variable .fmt-run.fix 0
+  !endif
+  set-variable .fmt-run.source $buffer-bname
+  set-variable .fmt-run.buffer ""
+  set-variable .fmt-run.fail 1
+  set-variable .fmt-run.split 0
+  ; 1 to show the new buffer, 0 to go back to the start or -1 to stay where it is
+  set-variable .fmt-run.show 0
+  set-variable .fmt-run.msg &spr "[%s %s failed]" .fmt-run.label .fmt-run.op
+  fmt-check-region
+  0x13f set-position "\x8a"
+  ; the copies made must not get to the clipboard
+  set-variable .fmt-run.system $system
+  set-variable $system &bor $system 0x800000
+  !force !force fmt-run-int
+  set-variable $system .fmt-run.system
+  !iif &sub .fmt-run.show -1  goto-position "\x8a"
+  !if &equ .fmt-run.show 1
+    popup-window .fmt-run.buffer
+  !else
+    !force 0 delete-buffer .fmt-run.buffer
+  !endif
+  !iif .fmt-run.fail  -8 ml-write .fmt-run.msg
+  ml-write .fmt-run.msg
+!emacro
+
+0 define-macro fmt-verify-int
+  fmt-region
+  !if &not .fmt-run.ok
+    !if &not &lfind .fmt-run.modes $buffer-major-mode
+      set-variable .fmt-run.msg &spr "[Not a %s buffer - select the %s to verify as a region]" .fmt-run.label .fmt-run.label
+      !return
+    !endif
+    !iif &bmo "narrow"  !force 1 narrow-buffer
+    set-variable .fmt-run.from "buffer"
+  !else
+    fmt-new-buffer "fmt-verify"
+    -1 buffer-mode "undo"
+    fmt-copy-source .fmt-run.buffer
+  !endif
+  set-variable #l0 &bmo "magic"
+  1 buffer-mode "magic"
+  beginning-of-buffer
+  set-variable .fmt-run.err ""
+  !force execute-line &spr "%s-text-verify" .fmt-run.lang
+  !iif &not $status  set-variable .fmt-run.err "failed to verify"
+  !iif &not #l0  -1 buffer-mode "magic"
+  !if &len .fmt-run.err
+    !iif &seq .fmt-run.from "region"  fmt-goto-source
+    set-variable .fmt-run.show -1
+    set-variable .fmt-run.msg &spr "[%s line %d col %d: %s]" .fmt-run.label $window-line $window-col .fmt-run.err
+  !else
+    set-variable .fmt-run.fail 0
+    set-variable .fmt-run.msg &spr "[%s %s is valid]" .fmt-run.label .fmt-run.from
+  !endif
+!emacro
+
+0 define-macro fmt-verify
+  set-variable .fmt-run.lang @1
+  set-variable .fmt-run.label @2
+  set-variable .fmt-run.modes @3
+  set-variable .fmt-run.source $buffer-bname
+  set-variable .fmt-run.buffer ""
+  set-variable .fmt-run.fail 1
+  set-variable .fmt-run.show 0
+  set-variable .fmt-run.msg &spr "[%s verify failed]" .fmt-run.label
+  fmt-check-region
+  0x13f set-position "\x8a"
+  set-variable .fmt-run.system $system
+  set-variable $system &bor $system 0x800000
+  !force !force fmt-verify-int
+  set-variable $system .fmt-run.system
+  !iif &sub .fmt-run.show -1  goto-position "\x8a"
+  !iif &len .fmt-run.buffer  !force 0 delete-buffer .fmt-run.buffer
+  !iif .fmt-run.fail  -8 ml-write .fmt-run.msg
+  ml-write .fmt-run.msg
+!emacro

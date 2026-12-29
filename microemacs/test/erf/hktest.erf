@@ -1,0 +1,13 @@
+; hktest_comment header
+; hktest_comment_cont hktest_indent
+"hktest_code_a" = "; hktest_code_b"
+"hktest_code_c" = "a \" ; hktest_code_d" ; hktest_comment one
+"one" = "1" {
+ "hktest_body_one" = "1"
+ "sub" = "2" {
+  "x" = "hktest_code_e"
+ }
+}
+"two" = "2" {
+ "hktest_body_two" = "1"
+}

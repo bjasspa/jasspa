@@ -11,40 +11,50 @@
 define-macro fhook-ts
   set-variable $buffer-mask "luh1"
   @# buffer-init
+  ; tsx files use the js indent as it supports JSX tags
+  !iif &and &and $buffer-indent .hilight.js &sin ".tsx" $buffer-bname  set-variable $buffer-indent .hilight.js
   buffer-init-hooks
-  set-variable $buffer-indent-width 2
 !emacro
 
 ; buffer-init variables
 set-variable .fhook-ts.setup &reg "/history/fhook/ts" "bdfghnopx"
 set-variable .fhook-ts.setup-mask "abdefghikmnoptux"
-set-variable .fhook-ts.comment "|/*|*/|*| * | * |fr|"
+set-variable .fhook-ts.indent-width 2
+set-variable .fhook-ts.comment "|/*| */|*| * | * |fr|"
+set-variable .fhook-ts.comment-1 "|//||/|// | //|r|"
 
 ; Set up the folding of functions, classes, enums, types, interfaces ...
-set-variable .fhook-ts.collapse-open   "^[ \t]*\\(function\\|class\\|abstract class\\|enum\\|const\\|type\\|interface\\)[ \t]+.+{[ \t]*$"
+set-variable .fhook-ts.collapse-open   "^[ \t]*\\(\\(export\\|default\\|declare\\|abstract\\|async\\|const\\)[ \t]+\\)*\\(function\\|class\\|enum\\|type\\|interface\\|namespace\\|module\\)[ \t*]+[^\n]*{[ \t]*$\\|^[a-zA-Z_$][^\n;(]*=[^\n;]*{[ \t]*$"
 set-variable .fhook-ts.collapse-close  "^}"
 set-variable .fhook-ts.collapse-mclose "1"
 set-variable .fhook-ts.collapse-mnext  "-1"
 
 ; setup item-list
-set-variable .fhook-ts.item-list-s1 "^[ \t]*function[ \t]+\\([^A-Z][a-zA-Z0-9_]+\\)[ \t]*("
-set-variable .fhook-ts.item-list-r1 "Func \CCb\\1\CCA"
-set-variable .fhook-ts.item-list-s2 "^[ \t]*class[ \t]+\\([A-Z][a-zA-Z0-9_<>]+\\)[ \t]*"
-set-variable .fhook-ts.item-list-r2 "Clss \CCb\\1\CCA"
-set-variable .fhook-ts.item-list-s3 "^  \\([a-zA-Z0-9_]+[ a-zA-Z0-9_]+\\).+: ?[a-z]+[ ]*{"
-set-variable .fhook-ts.item-list-r3 "Meth   \CCb\\1\CCA"
-set-variable .fhook-ts.item-list-s4 "^[ \t]*enum[ \t]+\\([a-zA-Z0-9_]+\\)[ \t]*{"
-set-variable .fhook-ts.item-list-r4 "Enum \CCb\\1\CCA"
-set-variable .fhook-ts.item-list-s5 "^[ \t]*abstract +class[ \t]+\\([A-Z][a-zA-Z0-9_]+\\)[ \t]*"
-set-variable .fhook-ts.item-list-r5 "ACls \CCb\\1\CCA"
-set-variable .fhook-ts.item-list-s6 "^[ \t]*type[ \t]+\\([a-zA-Z0-9_]+\\)[ \t]*{"
-set-variable .fhook-ts.item-list-r6 "Type \CCb\\1\CCA"
-set-variable .fhook-ts.item-list-s7 "^[ \t]*interface[ \t]+\\([a-zA-Z0-9_]+\\)[ \t]*{"
-set-variable .fhook-ts.item-list-r7 "Intf \CCb\\1\CCA"
-set-variable .fhook-ts.item-list-r3 "Meth \CCb\\1\CCA"
+set-variable .fhook-ts.item-list-s1 "^[ \t]*\\(\\(export\\|default\\|declare\\|abstract\\|async\\|const\\)[ \t]+\\)*function\\([ \t]*\\*[ \t]*\\|[ \t]+\\)\\([a-zA-Z0-9_$]+\\)[ \t]*\\(<[^(\n]*>\\)?[ \t]*("
+set-variable .fhook-ts.item-list-r1 "Func \CCb\\4\CCA"
+set-variable .fhook-ts.item-list-s2 "^[ \t]*\\(\\(export\\|default\\|declare\\|abstract\\|async\\|const\\)[ \t]+\\)*class[ \t]+\\([a-zA-Z0-9_$]+\\)"
+set-variable .fhook-ts.item-list-r2 "Clss \CCb\\3\CCA"
+set-variable .fhook-ts.item-list-s3 "^[ \t]+\\(\\(public\\|private\\|protected\\|static\\|abstract\\|override\\|async\\|get\\|set\\)[ \t]+\\)*\\*?[ \t]*\\(#?[a-zA-Z_$][a-zA-Z0-9_$]*\\)[ \t]*\\(<[^(\n]*>\\)?([^()\n]*\\(([^()\n]*)[^()\n]*\\)*)[ \t]*\\(:[^=;{\n]*\\)?[ \t]*{"
+set-variable .fhook-ts.item-list-r3 "Meth \CCb\\3\CCA"
+set-variable .fhook-ts.item-list-x3 "[ \t]*\\(if\\|for\\|while\\|switch\\|catch\\|with\\|function\\|return\\)[ \t]*(.*"
+set-variable .fhook-ts.item-list-s4 "^[ \t]*\\(\\(export\\|default\\|declare\\|abstract\\|async\\|const\\)[ \t]+\\)*enum[ \t]+\\([a-zA-Z0-9_$]+\\)"
+set-variable .fhook-ts.item-list-r4 "Enum \CCb\\3\CCA"
+set-variable .fhook-ts.item-list-s5 "^[ \t]*\\(\\(export\\|default\\|declare\\|abstract\\|async\\|const\\)[ \t]+\\)*type[ \t]+\\([a-zA-Z0-9_$]+\\)[ \t]*\\(<[^(\n]*>\\)?[ \t]*[={]"
+set-variable .fhook-ts.item-list-r5 "Type \CCb\\3\CCA"
+set-variable .fhook-ts.item-list-s6 "^[ \t]*\\(\\(export\\|default\\|declare\\|abstract\\|async\\|const\\)[ \t]+\\)*interface[ \t]+\\([a-zA-Z0-9_$]+\\)"
+set-variable .fhook-ts.item-list-r6 "Intf \CCb\\3\CCA"
+set-variable .fhook-ts.item-list-s7 "^\\(export[ \t]+\\)?\\(const\\|let\\|var\\)[ \t]+\\([a-zA-Z0-9_$]+\\)[^=\n]*=[ \t]*\\(async[ \t]+\\)?\\(<[^(\n]*>\\)?\\(([^\n;]*)[^=;\n]*\\|[a-zA-Z0-9_$]+[ \t]*\\)=>"
+set-variable .fhook-ts.item-list-r7 "Func \CCb\\3\CCA"
+set-variable .fhook-ts.item-list-s8 "^[ \t]*\\(\\(export\\|const\\|let\\|var\\)[ \t]+\\)*\\([.a-zA-Z0-9_$]+\\)[ \t]*=[ \t]*\\(async[ \t]+\\)?function\\>"
+set-variable .fhook-ts.item-list-r8 "Meth \CCb\\3\CCA"
+set-variable .fhook-ts.item-list-s9 "^[ \t]*\\(\\(export\\|default\\|declare\\|abstract\\|async\\|const\\)[ \t]+\\)*\\(namespace\\|module\\)[ \t]+\\([.a-zA-Z0-9_$]+\\)[ \t]*{"
+set-variable .fhook-ts.item-list-r9 "Modl \CCb\\4\CCA"
 
 !if &not &exist .hilight.ts
   set-variable .hilight.ts &pinc .hilight.next 1
+  set-variable .hilight.tsT &pinc .hilight.next 1
+  set-variable .hilight.tsI &pinc .hilight.next 1
+  set-variable .hilight.tsU &pinc .hilight.next 1
 !endif
 !if &and &sin "h" .fhook-ts.setup &band .hilight.flags 0x02
   ; High-light.tsMode
@@ -52,7 +62,56 @@ set-variable .fhook-ts.item-list-r3 "Meth \CCb\\1\CCA"
   hilight .hilight.ts 2  "//"            .scheme.comment
   hilight .hilight.ts 20 "/\\*" "*/" ""  .scheme.comment
   hilight .hilight.ts 4 "\"" "\"" "\\"   .scheme.string
-  hilight .hilight.ts 0x804 "\\W\\{'" "'" "\\" .scheme.quote
+  hilight .hilight.ts 0x1804 "\\W\\{'" "'" "\\" .scheme.quote
+  ; regular expressions, a / can only start one after an operator or return
+  ; the extra tokens are for a [..] which can contain a /
+  hilight .hilight.ts 0x1004 "[[(,=:!&|?]\\{/\\}[^/* =\n]" "/" "\\" .scheme.quote
+  hilight .hilight.ts 0x1004 "[[(,=:!&|?]\\{/[^[/* \n]+\\[[^\\]]*\\]" "/" "\\" .scheme.quote
+  hilight .hilight.ts 0x1004 "[[(,=:!&|?] \\{/\\}[^/* =\n]" "/" "\\" .scheme.quote
+  hilight .hilight.ts 0x1004 "[[(,=:!&|?] \\{/[^[/* \n]+\\[[^\\]]*\\]" "/" "\\" .scheme.quote
+  hilight .hilight.ts 0x1004 "return \\{/\\}[^/* =\n]" "/" "\\" .scheme.quote
+  hilight .hilight.ts 0x1004 "return \\{/[^[/* \n]+\\[[^\\]]*\\]" "/" "\\" .scheme.quote
+  ; [..] with up to 2 escaped characters, then 3 or more where a \] would end it
+  set-variable #l0 "\\[[^\\]\\\\]*"
+  set-variable #l1 4
+  !while &pdec #l1 1
+    !iif &not #l1  set-variable #l0 &cat &lef #l0 -4 "]*"
+    set-variable #l2 0
+    !while &len &set #l3 &lget "~[[(,=:!&|?]~[[(,=:!&|?] ~return ~" &inc #l2 1
+      hilight .hilight.ts 0x1004 &spr "%s\\{/%s\\]" #l3 #l0 "/" "\\" .scheme.quote
+    !done
+    set-variable #l0 &cat #l0 "\\\\.[^\\]\\\\]*"
+  !done
+  ; template strings, T is the string, I the code within a ${..} & U a template within that
+  hilight .hilight.ts 0x80 "`" .hilight.tsT  .scheme.string
+  0 hilight .hilight.tsT 0                  .scheme.string
+  hilight .hilight.tsT 0 "\\\\."             .scheme.string
+  hilight .hilight.tsT 0x80 "\\${" .hilight.tsI .scheme.variable
+  hilight .hilight.tsT 0x80 "`" .hilight.ts  .scheme.string
+  0 hilight .hilight.tsI 0                  $global-scheme
+  hilight .hilight.tsI 4 "\"" "\"" "\\"     .scheme.string
+  hilight .hilight.tsI 4 "'" "'" "\\"       .scheme.quote
+  hilight .hilight.tsI 0x80 "`" .hilight.tsU .scheme.string
+  hilight .hilight.tsI 0x80 "}" .hilight.tsT .scheme.variable
+  0 hilight .hilight.tsU 0                  .scheme.string
+  hilight .hilight.tsU 0 "\\\\."             .scheme.string
+  hilight .hilight.tsU 4 "\\${" "}" ""      .scheme.variable
+  hilight .hilight.tsU 0x80 "`" .hilight.tsI .scheme.string
+  hilight .hilight.ts 18 "//\\s*[tT][oO][dD][oO]" .scheme.error
+  ; Hilight constants?
+  !if &band .hilight.flags 0x08
+    hilight .hilight.ts 1 "\\d+" .scheme.constant
+    hilight .hilight.ts 1 "\\d[0-9_]+" .scheme.constant
+    hilight .hilight.ts 1 "\\d+n" .scheme.constant
+    hilight .hilight.ts 1 "\\d+\\.\\d+" .scheme.constant
+    hilight .hilight.ts 1 "\\d+e\\d+" .scheme.constant
+    hilight .hilight.ts 1 "\\d+e-\\d+" .scheme.constant
+    hilight .hilight.ts 1 "\\d+\\.\\d+e\\d+" .scheme.constant
+    hilight .hilight.ts 1 "\\d+\\.\\d+e-\\d+" .scheme.constant
+    hilight .hilight.ts 1 "0[xX]\\h+" .scheme.constant
+    hilight .hilight.ts 1 "0[bB][01]+" .scheme.constant
+    hilight .hilight.ts 1 "0[oO][0-7]+" .scheme.constant
+  !endif
   ;
   hilight .hilight.ts 1 "abstract"       .scheme.keyword
   hilight .hilight.ts 1 "asserts"        .scheme.keyword
@@ -99,6 +158,25 @@ set-variable .fhook-ts.item-list-r3 "Meth \CCb\\1\CCA"
   hilight .hilight.ts 1 "while"          .scheme.keyword
 
   hilight .hilight.ts 1 "let"            .scheme.variable
+  hilight .hilight.ts 1 "debugger"       .scheme.keyword
+  hilight .hilight.ts 1 "delete"         .scheme.keyword
+  hilight .hilight.ts 1 "export"         .scheme.keyword
+  hilight .hilight.ts 1 "finally"        .scheme.keyword
+  hilight .hilight.ts 1 "function"       .scheme.keyword
+  hilight .hilight.ts 1 "import"         .scheme.keyword
+  hilight .hilight.ts 1 "in"             .scheme.keyword
+  hilight .hilight.ts 1 "instanceof"     .scheme.keyword
+  hilight .hilight.ts 1 "static"         .scheme.keyword
+  hilight .hilight.ts 1 "typeof"         .scheme.keyword
+  hilight .hilight.ts 1 "with"           .scheme.keyword
+  hilight .hilight.ts 1 "yield"          .scheme.keyword
+  hilight .hilight.ts 1 "as"             .scheme.keyword
+  hilight .hilight.ts 1 "accessor"       .scheme.keyword
+  hilight .hilight.ts 1 "satisfies"      .scheme.keyword
+  hilight .hilight.ts 1 "unique"         .scheme.keyword
+  hilight .hilight.ts 1 "NaN"            .scheme.prepro
+  hilight .hilight.ts 1 "Infinity"       .scheme.prepro
+
   hilight .hilight.ts 1 "virtual"        .scheme.type
   hilight .hilight.ts 1 "var"            .scheme.variable
   hilight .hilight.ts 1 "this"           .scheme.variable
@@ -277,15 +355,44 @@ set-variable .fhook-ts.item-list-r3 "Meth \CCb\\1\CCA"
   
   !if &band .hilight.flags 0x04
     ; function definitions
-    hilight .hilight.ts 0 "\\s\\{function\\s+\\w+\\s?\\}(" .scheme.function
+    hilight .hilight.ts 0 "\\s\\{function[ \t*]+[a-zA-Z0-9_$]+\\s?\\}[(<]" .scheme.function
+    ; methods, as a call can not be followed by a {
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~([^()\n]*)\\s*{~([^()\n]*)\\s*:\\s*[a-zA-Z_[][^;={}()\n]*{~([^()\n]*([^()\n]*)[^()\n]*)\\s*{~([^()\n]*([^()\n]*)[^()\n]*)\\s*:\\s*[a-zA-Z_[][^;={}()\n]*{~<[^(>\n]*>([^()\n]*)\\s*{~<[^(>\n]*>([^()\n]*)\\s*:\\s*[a-zA-Z_[][^;={}()\n]*{~<[^(>\n]*>([^()\n]*([^()\n]*)[^()\n]*)\\s*{~<[^(>\n]*>([^()\n]*([^()\n]*)[^()\n]*)\\s*:\\s*[a-zA-Z_[][^;={}()\n]*{~" &inc #l0 1
+      hilight .hilight.ts 0 &spr "\\s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}%s" #l1 .scheme.function
+    !done
+    ; name = (..) => and name = function
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~([^()\n]*)\\s*=>~([^()\n]*)\\s*:[^=;(){}\n]*=>~([^()\n]*([^()\n]*)[^()\n]*)\\s*=>~([^()\n]*([^()\n]*)[^()\n]*)\\s*:[^=;(){}\n]*=>~<[^(>\n]*>([^()\n]*)\\s*=>~<[^(>\n]*>([^()\n]*)\\s*:[^=;(){}\n]*=>~<[^(>\n]*>([^()\n]*([^()\n]*)[^()\n]*)\\s*=>~<[^(>\n]*>([^()\n]*([^()\n]*)[^()\n]*)\\s*:[^=;(){}\n]*=>~[a-zA-Z0-9_$]+\\s*=>~function[ \t*(]~" &inc #l0 1
+      set-variable #l2 0
+      !while &len &set #l3 &lget "~\\s~\\.~" &inc #l2 1
+        hilight .hilight.ts 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*=\\s*%s" #l3 #l1 .scheme.function
+        hilight .hilight.ts 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*=\\s*async\\s*%s" #l3 #l1 .scheme.function
+        hilight .hilight.ts 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*:[^=;\n]*\\s*=\\s*%s" #l3 #l1 .scheme.function
+        hilight .hilight.ts 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*:[^=;\n]*\\s*=\\s*async\\s*%s" #l3 #l1 .scheme.function
+      !done
+    !done
   !endif
 !endif
 !if &sin "d" .fhook-ts.setup
   ; use the built in C indenter for ts files
-  0 indent .hilight.ts 28
+  ; not 0x40 (JSX tags) as <x> is a type cast, except in tsx files which use .hilight.js
+  0 indent .hilight.ts 0x24
+  indent .hilight.ts "c" t
   indent .hilight.ts "l" 0
   indent .hilight.ts "u" " * "
   indent .hilight.ts "x" 5t
 !endif
+
+; setup file-* tools
+add-next-line "*ts-exec*" "^\\(file://\\)?%f:%l$"
+add-next-line "*ts-lint*" "^%f(%l,\\d+): .+"
+set-variable .fhook-ts.exec1   "\btsx\b\b\b\btsx %\"%f%\" %v[args|20|Additional command-line arguments|]\btsx\b"
+set-variable .fhook-ts.exec2   "\bbun\b\b\b\bbun %\"%f%\" %v[args|20|Additional command-line arguments|]\bBun\b"
+set-variable .fhook-ts.exec3   "\bnode\b\b\b\bnode %\"%f%\" %v[args|20|Additional command-line arguments|]\bNode\b"
+set-variable .fhook-ts.format1 "\bprettier\b\b\b\bprettier --write %\"%f%\"\bPrettier\b"
+set-variable .fhook-ts.lint1   "\btsc\b\b\b\btsc --noEmit --pretty false %\"%f%\"\btsc\b"
+
+!iif &not &exist fhook-js  execute-file "hkjs"
 
 buffer-init-fhook "ts"

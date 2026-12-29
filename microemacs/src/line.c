@@ -53,6 +53,9 @@
 static meKillNode **currkill=NULL;	/* current kill buffer */
 static meKill *reyankLastYank=NULL;
 
+/* incremented when the lines of any buffer may have changed */
+meUInt lineEditCount=0;
+
 static meLine *
 meLineShrink(meLine *lp, int newlen)
 {
@@ -127,6 +130,7 @@ meLineMalloc(int length, int editLine)
     register meLine *lp ;
     register size_t ss ;
     
+    lineEditCount++;
     if(!editLine)
         ss = meLineMallocSize(length) ;
     else
@@ -156,6 +160,9 @@ meLineResetAnchors(meInt flags, meBuffer *bp, meLine *lp, meLine *nlp,
      * The line "lp" is marked by an alphabetic mark. Look through
      * the linked list of marks for the one that references this
      * line and update to the new line
+     *
+     * Note a narrow only has a non-zero offset when its line was joined to the end of another, the offset being the start
+     * of its line, so must move with any text at the offset.
      */
     register meAnchor *p=bp->anchorList;
     
@@ -167,7 +174,8 @@ meLineResetAnchors(meInt flags, meBuffer *bp, meLine *lp, meLine *nlp,
         if(p->line == lp)
         {
             if(((flags & (meLINEANCHOR_IF_LESS|meLINEANCHOR_IF_GREATER)) == 0) ||
-               ((flags & meLINEANCHOR_IF_GREATER) && (p->offs > offset)) ||
+               ((flags & meLINEANCHOR_IF_GREATER) &&
+                ((p->offs > offset) || (offset && (p->offs == offset) && (meAnchorGetType(p) == meANCHOR_NARROW)))) ||
                ((flags & meLINEANCHOR_IF_LESS) && (p->offs <= offset)))
             {
                 p->line = nlp ;
@@ -234,6 +242,7 @@ int
 bufferSetEdit(void)
 {
     meBuffer *cbp=frameCur->windowCur->buffer;
+    lineEditCount++;
     if(meModeTest(cbp->mode,MDVIEW))
         return rdonly() ;
     if(!meModeTest(cbp->mode,MDEDIT))      /* First change, so     */
@@ -274,6 +283,7 @@ lineSetChanged(register int flag)
     register meWindow *wp=frameCur->windowCur;
     register meBuffer *bp;
     
+    lineEditCount++;
     wp->dotLine->flag |= meLINE_CHANGED;
     
     if((bp=wp->buffer)->windowCount > 1)             /* If more than 1 window, update rest */
@@ -1533,6 +1543,64 @@ mldelete(meInt noChrs, meUByte *kstring)
     return nn ;
 }
 
+static void
+ldeleteChars(meInt nn, int kflag, meUByte *kstring)
+{
+#if MEOPT_UNDO
+    if(kflag & 2)
+    {
+        meWindow *cwp=frameCur->windowCur;
+        if(!(kflag & 4) &&
+           (nn == ((cwp->dotOffset < meLineGetLength(cwp->dotLine)) ? (meLineNextChar(cwp->dotLine,cwp->dotOffset)-cwp->dotOffset):1)))
+            meUndoAddDelChar(nn);
+        else
+            meUndoAddDelChars(nn);
+    }
+#endif
+    mldelete(nn,kstring);
+}
+
+#if MEOPT_NARROW
+/* Delete from the start of a line which has narrowed out lines before it. The narrows are removed and put back after so an
+ * undo puts the text back after them, and as the newest so they stay before any narrow at the end of the deleted text */
+void
+ldeleteNarrow(meInt nn, int kflag, meUByte *kstring, int keepName)
+{
+    meWindow *wp, *cwp=frameCur->windowCur;
+    meBuffer *cbp=cwp->buffer;
+    meNarrow *nrrw;
+    meScheme scheme;
+    meLine *slp;
+    meInt name, noLines;
+    
+    if((nrrw=meLineGetNarrow(cbp,cwp->dotLine)) == NULL)
+    {
+        ldeleteChars(nn,kflag,kstring);
+        return;
+    }
+    slp = nrrw->slp;
+    name = nrrw->name;
+    noLines = nrrw->noLines;
+    scheme = (nrrw->scheme) ? cbp->lscheme[nrrw->scheme]:meSCHEME_INVALID;
+    /* top & bottom narrows are paired by their number so must keep it, as must any older ones */
+    if((name & meNARROW_TYPE_MASK) != meNARROW_TYPE_OUT)
+        keepName = 1;
+    cbp->dotLine = cwp->dotLine;
+    cbp->dotLineNo = cwp->dotLineNo;
+    cbp->dotOffset = 0;
+    meBufferRemoveNarrow(cbp,nrrw,NULL,1);
+    /* removing a narrow does not change the scroll but creating one does */
+    meFrameLoopBegin();
+    for(wp=loopFrame->windowList ; wp!=NULL ; wp=wp->next)
+        if((wp->buffer == cbp) && (wp->dotLineNo >= cwp->dotLineNo))
+            wp->vertScroll += noLines;
+    meFrameLoopEnd();
+    ldeleteNarrow(nn,kflag,kstring,keepName);
+    meBufferCreateNarrow(cbp,slp,cwp->dotLine,cwp->dotLineNo-noLines,cwp->dotLineNo,
+                         (keepName) ? name:(name & meNARROW_TYPE_MASK),scheme,NULL,0,0);
+}
+#endif
+
 /*
  * This function deletes "n" bytes, starting at dot. It understands how do deal
  * with end of lines, etc. It returns meTRUE if all of the characters were
@@ -1663,17 +1731,16 @@ ldelete(meInt nn, int kflag)
     }
     else
         kstring = NULL;
+#if MEOPT_NARROW
+    if((cwp->dotOffset == 0) && (nn > meLineGetLength(cwp->dotLine)) && (cwp->dotLine->flag & meLINE_ANCHOR_NARROW)
 #if MEOPT_UNDO
-    if(kflag & 2)
-    {
-        if(!(kflag & 4) &&
-           (nn == ((cwp->dotOffset < meLineGetLength(cwp->dotLine)) ? (meLineNextChar(cwp->dotLine,cwp->dotOffset)-cwp->dotOffset):1)))
-            meUndoAddDelChar(nn);
-        else
-            meUndoAddDelChars(nn);
-    }
+       && ((kflag & 2) || (cbp->undoHead == NULL))
 #endif
-    mldelete(nn,kstring);
+       )
+        ldeleteNarrow(nn,kflag,kstring,0);
+    else
+#endif
+        ldeleteChars(nn,kflag,kstring);
     return ret;
 }
 

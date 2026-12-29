@@ -17,8 +17,8 @@ define-macro fhook-psf
   buffer-init-hooks
 !emacro
 
-set-variable .fhook-psf.setup &reg "/history/fhook/psf" "bdghinopx"
-set-variable .fhook-psf.setup-mask "aebdghikmnoptux"
+set-variable .fhook-psf.setup &reg "/history/fhook/psf" "dghinopx"
+set-variable .fhook-psf.setup-mask "aedghikmnoptux"
 set-variable .fhook-psf.comment "|#||#|# | #||"
 ; Hilighting
 !if &and &sin "h" .fhook-psf.setup &band .hilight.flags 0x02

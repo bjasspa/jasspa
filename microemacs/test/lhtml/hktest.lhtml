@@ -1,0 +1,15 @@
+<!-- hktest_comment header
+-- hktest_comment_cont hktest_indent -->
+<html>
+<body class="hktest_string_a">
+  <h1>hktest_item_head</h1>
+  <p>hktest_code_a <%= hktest_code_b %> hktest_code_c</p><!-- hktest_comment one --><p>hktest_code_d</p>
+  <%
+    local hktest_code_e = "-- hktest_string_b" -- hktest_comment two
+    for i = 1, 10 do
+      hktest_code_f = i
+    end
+  %>
+  <h2 id="x">hktest_item_sub</h2>
+</body>
+</html>

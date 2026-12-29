@@ -1,0 +1,23 @@
+# hktest_comment header
+# hktest_comment_cont
+
+hktest_code_a = "hktest_string_a # x" # hktest_comment one
+"hktest_string_b" = 'C:\hktest_string_c\' # hktest_comment two
+hktest_code_b.c-d = """
+hktest_string_d # "x" \""" it's
+""" # hktest_comment three
+Server-hktest_code_key_a = { Port-hktest_code_key_b = 1 }
+hktest_code_e = '''
+hktest_string_e # it's \
+'''
+hktest_code_f = 1979-05-27T07:32:00Z
+
+[hktest_item_one]
+hktest_body_one = [
+  ["hktest_string_f", 1], # hktest_comment four
+  [0xff, 1_000.5e3]
+]
+
+[[hktest_item_two.sub]] # hktest_comment five
+hktest_body_two = { hktest_code_g = true, hktest_code_h = "hktest_string_g" }
+; hktest_code_i

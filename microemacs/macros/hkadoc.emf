@@ -15,7 +15,7 @@ define-macro fhook-adoc
 ; buffer-init variables
 set-variable .fhook-adoc.setup &reg "/history/fhook/adoc" "bfghijnopswx"
 set-variable .fhook-adoc.setup-mask "abefghijkmnopstuwx"
-set-variable .fhook-adoc.comment "|////|////|*|* |* ||"
+set-variable .fhook-adoc.comment "|//||/|// | //||"
 
 set-variable .fhook-adoc.command-flag  "|bo|"
 set-variable .fhook-adoc.command-name  "|about|"
@@ -30,8 +30,10 @@ set-variable .fhook-adoc.item-list-s2 "^\\(==\\|##\\) \\(.+\\)"
 set-variable .fhook-adoc.item-list-r2 "H1 \CCb\\2\CCA"
 set-variable .fhook-adoc.item-list-s3 "^\\(===\\|###\\) \\(.+\\)"
 set-variable .fhook-adoc.item-list-r3 "H2 \CCb\\2\CCA"
-set-variable .fhook-adoc.item-list-s3 "^TODO: \\(.+\\)"
-set-variable .fhook-adoc.item-list-r3 "\CCcTD \\1\CCA"
+set-variable .fhook-adoc.item-list-s4 "^\\(====\\|####\\) \\(.+\\)"
+set-variable .fhook-adoc.item-list-r4 "H3 \CCb\\2\CCA"
+set-variable .fhook-adoc.item-list-s5 "^TODO: \\(.+\\)"
+set-variable .fhook-adoc.item-list-r5 "\CCcTD \\1\CCA"
 
 !if &sin "f" .fhook-adoc.setup
   ; setup emf collapsing
@@ -47,16 +49,16 @@ set-variable .fhook-adoc.item-list-r3 "\CCcTD \\1\CCA"
 !if &and &sin "h" .fhook-adoc.setup &band .hilight.flags 0x02
   0 hilight .hilight.adoc 1                  $global-scheme
   hilight .hilight.adoc 20 "////" "////" ""  .scheme.comment
-  hilight .hilight.adoc 2 "//"               .scheme.comment
+  hilight .hilight.adoc 2 "^//"              .scheme.comment
   hilight .hilight.adoc 2 "^include"         .scheme.prepro
   hilight .hilight.adoc 2 "^[A-Z]+:"         .scheme.link
   hilight .hilight.adoc 2 "^\\..+"           .scheme.prepro
-  hilight .hilight.adoc 2 "<<.+>>"           .scheme.link  
+  hilight .hilight.adoc 0 "<<[^>]+>>"           .scheme.link  
   hilight .hilight.adoc 2 "^= "              .scheme.header
   hilight .hilight.adoc 2 "^== "             .scheme.header  
   hilight .hilight.adoc 2 "^=== "            .scheme.bold
   hilight .hilight.adoc 2 "^----"             .scheme.string
-  hilight .hilight.adoc 4 "\"" "\"" ""       .scheme.string
+  hilight .hilight.adoc 0 "\"[^\"\n]*\""        .scheme.string
   hilight .hilight.adoc 4 "\\*\\w+" "\\*" "" .scheme.bold
   hilight .hilight.adoc 1 "_[^_]+_"          .scheme.italic
   hilight .hilight.adoc 1 "`[^`]+`"          .scheme.quote

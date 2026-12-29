@@ -10,23 +10,34 @@
 .Id $Id: m9typ008.9,v 2.7 2025/07/05 07:38:28 jon Exp $
 .Im MicroEmacs filetype
 .so me.tni
-.TH ini 9
+.TH cnfg 9
+.XI cnfg - "Configuration files"
 .XI ini - "MS-Windows Initialization File"
 .XI hpj - "MS-Windows Help Project File"
 .XI reg - "Registry file"
 .XI rgy - "Registry file"
 .XI toml - "Tom's obvious minimal language file"
+.XI apache - "Apache configuration file"
+.XI samba - "Samba smb.conf configuration file"
+.XI dovecot - "Dovecot configuration file"
+.XI named - "BIND named.conf configuration file"
+.XI fvwm - "FVWM configuration file"
+.XI properties - "Java properties file"
+.XI desktop - "Desktop entry file"
 .SH SYNOPSIS
-ini, hpj, reg, rgy \-  MS-Windows initialization and registry files
-.br
-toml \- Tom's obvious minimal language file
+cnfg \- Configuration files
 .SH FILES
 .na
-.B hkini.emf
-\- MS-Windows initialization and registry files.
+.B hkcnfg.emf
+\- Configuration file hook definition
+.br
+.B cnfgcore.emf
+\- Creates the sub-types
 .ad
 .SH EXTENSIONS
 .na
+\fB.conf\fR, \fB.cfg\fR, \fB.cnf\fR \- Configuration files, the style is found from the content
+.br
 \fB.ini\fR \- MS-Windows Initialization File
 .br
 \fB.hpj\fR \- MS-Windows Help Project File
@@ -36,27 +47,110 @@ toml \- Tom's obvious minimal language file
 \fB.rgy\fR \- (Other) registry File
 .br
 \fB.toml\fR \- Tom's Obvious Minimal Language File
+.br
+\fB.properties\fR \- Java properties File
+.br
+\fB.env\fR, \fB.env.*\fR \- Environment variable File
+.br
+\fB.gitconfig\fR, \fB.gitmodules\fR \- Git configuration Files
+.br
+\fB.desktop\fR \- Desktop entry File
+.br
+\fB.editorconfig\fR \- EditorConfig File
+.br
+\fBhttpd.conf\fR, \fBapache2.conf\fR, \fB.htaccess\fR \- Apache configuration Files
+.br
+\fBsmb.conf\fR \- Samba configuration File
+.br
+\fBdovecot.conf\fR, \fB.conf.ext\fR \- Dovecot configuration Files
+.br
+\fBnamed.conf\fR, \fBnamed.conf.*\fR \- BIND configuration Files
+.br
+\fBmaster.cf\fR, \fBaliases\fR \- Postfix master and aliases Files, see
+.Ht postfix 9
+for \fBmain.cf\fR
+.br
+\fB.fvwm\fR, \fB.fvwmrc\fR, \fB.fvwm2rc\fR \- FVWM window manager configuration Files
+.br
+\fBconfig\fR \- Configuration File, including \fC.fvwm/config\fR and \fC.git/config\fR
+.br
+\fB.service\fR, \fB.socket\fR, \fB.timer\fR, \fB.target\fR, \fB.mount\fR, \fB.automount\fR, \fB.slice\fR \- systemd unit Files
 .ad
 .SH DESCRIPTION
-The \fBini\fR  file type  templates  provide  simple  hilighting of MS-Windows
-initialization  and registry  files. The file format is similar to a number of
-other registry type files and to toml configuration files which are also
-over-loaded into the same template.
+The \fBcnfg\fR file type template provides support for simple configuration files, made up of comments, settings and
+optionally sections. These differ in which characters start a comment, whether a \fC=\fR or \fC:\fR follows the name of
+a setting and whether strings are quoted. Each style in use is a \fIsub-type\fR, created when first needed.
+.IP "\fBSub-Types\fR"
+The common styles have a name:
+.RS
+.IP "\fBini\fR"
+\fC;\fR, \fC#\fR and \fC//\fR comment lines, used for \fB.ini\fR and \fB.hpj\fR files.
+.IP "\fBreg\fR"
+\fC;\fR comment lines and quoted strings.
+.IP "\fBtoml\fR"
+\fC#\fR comments, strings which can be over several lines, and dates.
+.IP "\fBprop\fR"
+\fC#\fR and \fC!\fR comment lines, no sections.
+.IP "\fBenv\fR"
+\fC#\fR comments and quoted strings, no sections.
+.IP "\fBgit\fR"
+\fC#\fR and \fC;\fR comments, and quoted strings.
+.IP "\fBunit\fR"
+\fC#\fR and \fC;\fR comment lines. Also used for any \fB.conf\fR file in a \fCsystemd\fR directory.
+.IP "\fBkeyfile\fR"
+\fC#\fR comment lines, the freedesktop and GLib key file format used by \fB.desktop\fR files and many Linux services.
+.IP "\fBapache\fR"
+\fC#\fR comment lines, quoted strings and \fC<\fR\fIname\fR\fC ...>\fR to \fC</\fR\fIname\fR\fC>\fR sections, which can be
+nested. Also used for any \fB.conf\fR file in an \fCapache\fR, \fCapache2\fR or \fChttpd\fR directory, or which has a section
+such as \fC<VirtualHost>\fR or \fC<IfModule>\fR.
+.IP "\fBsamba\fR"
+\fC#\fR and \fC;\fR comment lines, quoted strings and variables such as \fC%U\fR.
+.IP "\fBdovecot\fR"
+\fC#\fR comments, quoted strings, variables and \fIname\fR\fC {\fR to \fC}\fR sections, which can be nested. Also used for any
+\fB.conf\fR file in a \fCdovecot\fR directory.
+.IP "\fBnamed\fR"
+\fC//\fR, \fC#\fR and \fC/* */\fR comments, quoted strings and \fIname\fR\fC {\fR to \fC}\fR sections.
+.RE
+.IP
+The sub-type is taken from the file name or its directory. For any other file the first 150 lines are searched for comments, sections etc.
+To set it, include its name in the first two lines of the file, e.g.
+.CS
+# -!- toml -!-
+.CE
 .IP \fBHilighting\fR
-The  template   provides  minimal   hilighting  ,  but  allows  the  different
-components of the file to be differentiated.
+Comments, sections, the names of settings, strings, numbers and values such as \fCtrue\fR are differentiated.
 .IP "\fBFolding and Information Hiding\fR"
-Generic  folding is enabled  within the ini files. The folds occur about
-lines with leading square brackets \fB[\fR...\fB[\fR located on the left-hand margin.
+In files with sections, folds occur about lines with a leading square bracket \fB[\fR on the left-hand margin, or for
+files with \fC<\fR\fIname\fR\fC>\fR or \fIname\fR\fC {\fR sections, about the section the cursor is in. The end of a section must
+have the same indent as its start.
 .Ht collapse-all 3
 (un)folds all regions in the file,
 .Ht collapse-current 3
 (un)folds the current region.
+.IP "\fBNavigation via Item List\fR"
+The section names may be listed using
+.Ht item-list 3 .
+.IP "\fBShort Cuts\fR"
+The short cut keys used within the buffer are:
+.IP
+\fB\*cc \*cc\fR \- Comment out the current line.
+.br
+\fB\*cc \*cd\fR \- Uncomment the current line.
+.br
+\fBf2\fR \- (un)fold the current region.
+.SH NOTES
+As well as \fCmy-fhook-cnfg\fR, a macro called \fCmy-fhook-cnfg-\fR\fIsub-type\fR, e.g. \fCmy-fhook-cnfg-toml\fR, is executed if defined.
+.PP
+The main Postfix configuration file has a file type of its own, see
+.Ht postfix 9 .
 .SH BUGS
 None reported.
 .SH "SEE ALSO"
 .na
-.Ht bat 9 .
+.Ht bat 9 ,
+.Ht collapse-all 3 ,
+.Ht collapse-current 3 ,
+.Ht item-list 3 .
 .sp 1
 .Hl "Supported File Types" FileTypes -
 .ad

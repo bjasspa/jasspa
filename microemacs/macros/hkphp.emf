@@ -17,6 +17,7 @@ define-macro fhook-php
 ; buffer-init variables
 set-variable .fhook-php.setup &reg "/history/fhook/php" "bcdfghinopsx"
 set-variable .fhook-php.setup-mask "abcdefghikmnopstux"
+set-variable .fhook-php.file-cid "<?php"
 set-variable .fhook-php.command-flag  "|"
 set-variable .fhook-php.command-name  "|"
 set-variable .fhook-php.command-nbind "|"
@@ -29,9 +30,17 @@ set-variable .fhook-php.indent-width  2
 !iif &not &exist fhook-phps  execute-file "hkphps"
 execute-file "htmlcore" "php"
 
+; fold the script functions, even when not in the script
+set-variable .fhook-php.collapse-open   .fhook-phps.collapse-open
+set-variable .fhook-php.collapse-close  .fhook-phps.collapse-close
+set-variable .fhook-php.collapse-mclose .fhook-phps.collapse-mclose
+set-variable .fhook-php.collapse-mnext  .fhook-phps.collapse-mnext
+
 ; add php functions to item-list
-set-variable .fhook-php.item-list-s5 "^[ \t]*function[ \t]+\\(\\w[1-9A-Za-z_']*\\)"
-set-variable .fhook-php.item-list-r5 "Func \CCb\\1\CCA"
+set-variable .fhook-php.item-list-s5 "^[ \t]*\\(\\(public\\|private\\|protected\\|static\\|final\\|abstract\\)[ \t]+\\)*function[ \t]+&?\\(\\w+\\)"
+set-variable .fhook-php.item-list-r5 "Func \CCb\\3\CCA"
+set-variable .fhook-php.item-list-s6 "^[ \t]*\\(\\(final\\|abstract\\|readonly\\)[ \t]+\\)*\\(class\\|interface\\|trait\\|enum\\)[ \t]+\\(\\w+\\)"
+set-variable .fhook-php.item-list-r6 "Clss \CCb\\4\CCA"
 
 !if &and &sin "h" .fhook-php.setup &band .hilight.flags 0x02
   hilight .hilight.phptag 4 "=\\{[^ \t\n<>]*<\\?php" "\\?>[^ \t\n>]*" ""  .scheme.string
@@ -62,7 +71,10 @@ set-variable .fhook-php.item-list-r5 "Func \CCb\\1\CCA"
     hilight .hilight.php      0x180 "}$"       .hilight.phpscript $global-scheme
     hilight .hilight.phptag    0x80 "<\\?"     .hilight.phpscript .scheme.prepro
     hilight .hilight.phptag    0x80 "<\\?php"  .hilight.phpscript .scheme.prepro
-    hilight .hilight.phpscript 0x80 "\\?>" 0   .scheme.prepro
+    hilight .hilight.phpscript 0x90 "\\?>" .hilight.php .scheme.prepro
+    !if &exist .hilight.phpsdoxygen
+      hilight .hilight.phpsdoxygen 0x80 "\\?>" .hilight.php .scheme.prepro
+    !endif
   !endif
 !endif
 !if &sin "d" .fhook-php.setup
@@ -84,6 +96,8 @@ set-variable .fhook-php.item-list-r5 "Func \CCb\\1\CCA"
     indent .hilight.php x "^<\\?"    0 .indent.phpscript
     indent .hilight.php x ".<\\?"    t .indent.phpscript
     indent .hilight.phpscript w "\\?>" -t 0
+    indent .hilight.phpscript w "//[^?]*\\?>" -t 0
+    indent .hilight.phpscript w "#[^?]*\\?>" -t 0
     ; picking up the </script> seems wrong, but the look-back phptag can incorrectly
     ; identify javascript as php, this limits the damage (hopefully)
     indent .hilight.phpscript w "</script>" -t 0

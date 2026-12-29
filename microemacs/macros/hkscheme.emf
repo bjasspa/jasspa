@@ -19,6 +19,16 @@ set-variable .fhook-scheme.setup &reg "/history/fhook/scheme" "ghiopx"
 set-variable .fhook-scheme.setup-mask "aeghikmoptux"
 set-variable .fhook-scheme.comment "|;||;|; | ;|r|"
 
+; setup item-list
+set-variable .fhook-scheme.item-list-s1 "^[ \t]*(define[ \t]+(+\\([^ \t\n()]+\\)"
+set-variable .fhook-scheme.item-list-r1 "Func \CCb\\1\CCA"
+set-variable .fhook-scheme.item-list-s2 "^[ \t]*(define[ \t]+\\([^ \t\n()]+\\)"
+set-variable .fhook-scheme.item-list-r2 "Var  \CCb\\1\CCA"
+set-variable .fhook-scheme.item-list-s3 "^[ \t]*(define-\\(syntax\\|macro\\)[ \t]+(?\\([^ \t\n()]+\\)"
+set-variable .fhook-scheme.item-list-r3 "Macr \CCb\\2\CCA"
+set-variable .fhook-scheme.item-list-s4 "^[ \t]*(define-\\(record-type\\|structure\\)[ \t]+(?\\([^ \t\n()]+\\)"
+set-variable .fhook-scheme.item-list-r4 "Type \CCb\\2\CCA"
+
 !if &and &sin "h" .fhook-scheme.setup &band .hilight.flags 0x02
   !if &not &exist .hilight.scheme
     set-variable .hilight.scheme &pinc .hilight.next 1
@@ -26,6 +36,8 @@ set-variable .fhook-scheme.comment "|;||;|; | ;|r|"
   0 hilight    .hilight.scheme 0                               $global-scheme
   hilight   .hilight.scheme 2 ";"                              .scheme.comment
   hilight   .hilight.scheme 4 "\"" "\"" "\\"                   .scheme.string
+  hilight   .hilight.scheme 20 "#|" "|#" ""                    .scheme.comment
+  hilight   .hilight.scheme 0 "#\\\\."                          .scheme.quote
   hilight   .hilight.scheme 0 "'.'"                            .scheme.quote
   hilight   .hilight.scheme 0 "'\\\\.'"                        .scheme.quote
   ; Keywords

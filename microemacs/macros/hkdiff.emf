@@ -35,7 +35,7 @@ set-variable .fhook-diff.command-4  "|btho||diff-previous-change|S-up|\HPrevious
 set-variable .fhook-diff.command-5  "|btho||diff-next-file|S-right|Next file||"
 set-variable .fhook-diff.command-6  "|btho||diff-previous-file|S-left|Previous file||"
 ; Setup item-list
-set-variable .fhook-diff.item-list-s1 "^diff\\(\\s+-[^\\s]*\\)*\\s*\\([^\\s]*\\)"
+set-variable .fhook-diff.item-list-s1 "^diff\\([ \t]+-[^ \t\n]*\\)*[ \t]+\\([^ \t\n]+\\)"
 set-variable .fhook-diff.item-list-r1 "File \CCb\\2\CCA"
 set-variable .fhook-diff.item-list-s2 "^@@\\s+\\(.*\\)\\s+@@"
 set-variable .fhook-diff.item-list-r2 "Diff \CCb\\1\CCA"

@@ -19,7 +19,7 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	balls.emf	bintools.emf	bookmark.emf	brag.emf	\
 	buffinit.emf	\
 	calc.emf	cc.emf		cfind.emf	cmacros.emf	\
-	codepage.emf	collapse.emf	comment.emf	\
+	cnfgcore.emf	codepage.emf	collapse.emf	comment.emf	\
 	cpascii.emf	cpcp1250.emf	cpcp1251.emf	cpcp1252.emf	\
 	cpcp1253.emf	cpcp1254.emf	cpcp437.emf	cpcp850.emf	\
 	cpcp866.emf	cpiso1.emf	cpiso15.emf	cpiso16.emf	\
@@ -30,26 +30,25 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	docutl.emf	dos.emf		draw.emf	\
 	ehftools.emf	emftags.emf	encodutl.emf	etfinsrt.emf	\
 	fahtzee.emf	fattrib.emf	favorite.emf	fileopen.emf	\
-	filetool.emf	filetype.emf	find.emf	fold.emf	\
-	format.emf	freebsd.emf	ftp.emf		\
+	filetool.emf	filetype.emf	find.emf	fmtutil.emf	\
+	fold.emf	format.emf	freebsd.emf	ftp.emf		\
 	games.emf	gdiff.emf	gentagsc.emf	gentags.emf	\
 	git.emf		hearts.emf	\
-	hkada.emf	hkadoc.emf	hkapache.emf	hkapt.emf	\
-	hkasm.emf	\
+	hkada.emf	hkadoc.emf	hkapt.emf	hkasm.emf	\
 	hkasn1.emf	hkasp.emf	hkautoit.emf	hkawk.emf	\
 	hkbat.emf	hkbibtex.emf	hkbinary.emf	hkbison.emf	\
 	hkblist.emf	hkbnf.emf	\
-	hkc.emf		hkcfml.emf	hkcfms.emf	hkcobol.emf	\
-	hkcpp.emf	hkcs.emf	hkcss.emf	hkcygwin.emf	\
-	hkc3.emf	hkd.emf		hkdart.emf	\
+	hkc.emf		hkcfml.emf	hkcfms.emf	hkcnfg.emf	\
+	hkcobol.emf	hkcpp.emf	hkcs.emf	hkcss.emf	\
+	hkcygwin.emf	hkc3.emf	hkd.emf		hkdart.emf	\
 	hkdiff.emf	hkdirlst.emf	hkdirtre.emf	\
-	hkdoc.emf	hkdot.emf	hkdovecot.emf	\
+	hkdoc.emf	hkdot.emf	\
 	hkehf.emf	hkemf.emf	hkerf.emf	hkerlang.emf	\
 	hkeuphor.emf	\
-	hkf.emf		hkfetchmail.emf	hkfvwm.emf	\
+	hkf.emf		hkfetchmail.emf	\
 	hkgo.emf	hkgroovy.emf	\
 	hkfusion.emf	hkhaxe.emf	hkhask.emf	hkhtml.emf	\
-	hkidl.emf	hkimake.emf	hkinfo.emf	hkini.emf	\
+	hkidl.emf	hkimake.emf	hkinfo.emf	\
 	hkipipe.emf	hkiss.emf	\
 	hkjava.emf	hkjs.emf	hkjson.emf	hkjsp.emf	\
 	hkjst.emf	hkjulia.emf	hkkotlin.emf	\
@@ -63,14 +62,14 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	hkpseudo.emf	hkpsf.emf	hkpuml.emf	hkpython.emf	\
 	hkr.emf		hkrbin.emf	hkrd.emf	\
 	hkruby.emf	hkrul.emf	hkrust.emf	hkscala.emf	\
-	hksamba.emf	hkscheme.emf	hksgml.emf	hksh.emf	\
+	hkscheme.emf	hksgml.emf	hksh.emf	\
 	hkslang.emf	hkspec.emf	hksql.emf	hkswift.emf	\
 	hktcl.emf	hktcldoc.emf	hktexi.emf	hktlsosd.emf	\
 	hktools.emf	hkts.emf	hktxt.emf	hktypst.emf	\
 	hkvala.emf	hkvb.emf	hkverilg.emf	hkvhdl.emf	\
 	hkvlang.emf	hkvrml.emf	hkwiki.emf	\
-	hkxml.emf	hkyaml.emf	hkzig.emf	\
-	hpux.emf	htmlcore.emf	htmltool.emf	htmlutil.emf	\
+	hkxml.emf	hkyaml.emf	hkzig.emf	hpux.emf	\
+	htmlcore.emf	htmlfmt.emf	htmltool.emf	htmlutil.emf	\
 	info.emf	insdate.emf	irix.emf	itemlist.emf	\
 	javatags.emf	jsonview.emf	jst2html.emf	jst2ltx.emf	\
 	jst2rtf.emf	jst2text.emf	jstags.emf	jstutl.emf	\
@@ -79,9 +78,9 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	luatags.emf	\
 	macos.emf	mahjongg.emf	mail.emf	mailmerg.emf	\
 	majormod.emf	matchit.emf	matrix.emf	mdtools.emf	\
-	mdview.emf	\
-	me.emf		mecua.emf	meemacs.emf	melogo.emf	\
-	memcua.emf	menano.emf	menedit.emf	mevim.emf	\
+	mdview.emf	me.emf		mecua.emf	meemacs.emf	\
+	melogo.emf	memcua.emf	menano.emf	menedit.emf	\
+	mevim.emf	\
 	mepinst.emf	meserver.emf	\
 	meth.emf	metris.emf	misc.emf	mouse.emf	\
 	mouseosd.emf	mouserec.emf	msshift.emf	msyswin.emf	\
@@ -120,51 +119,37 @@ EMFS=	2dos.emf	2mac.emf	2unix.emf	2win.emf	\
 	xfind.emf	xmlutil.emf	xrdb.emf	\
 	zaurus.emf	zfile.emf
 # ETFS:sh =ls *.etf
-ETFS=	ada.etf		adoc.etf	asm.etf		asn1.etf	\
-	autoit.etf	awk.etf		bibtex.etf	bison.etf	\
-	c.etf		cfml.etf	cobol.etf	cpp.etf		\
-	cs.etf		c3.etf		d.etf		\
-	dart.etf	doc.etf		dot.etf		\
-	emf.etf		erlang.etf	euphor.etf	\
-	f.etf		f90.etf		fusion.etf	haxe.etf	\
-	hask.etf	\
-	h.etf		hpp.etf		html.etf	go.etf	\
-	idl.etf		imake.etf	\
-	java.etf	js.etf		jst.etf		julia.etf	\
-	groovy.etf	kotlin.etf	latex.etf	lua.etf		\
-	makefile.etf	md.etf		mhg.etf		mod2.etf	\
-	newcomp.etf	newuser.etf	nim.etf		\
-	nroff.etf	octave.etf	\
-	pascal.etf	perl.etf	php.etf		plsql.etf	\
-	ps1.etf		psf.etf		puml.etf	python.etf	\
-	qd.etf		\
-	rd.etf		rmd.etf		ruby.etf	rul.etf		\
-	rust.etf	\
-	scala.etf	sh.etf		spec.etf	sql.etf		\
-	swift.etf	\
-	tcl.etf		tcldoc.etf	ts.etf		typst.etf	\
-	vala.etf	vlang.etf	vhdl.etf	\
-	xml.etf		\
-	zig.etf
+ETFS=	adoc.etf	awk.etf		bibtex.etf	c3.etf		\
+	d.etf		dart.etf	default.etf	doc.etf		\
+	euphor.etf	f.etf		f90.etf		go.etf		\
+	h.etf		hpp.etf		html.etf	jst.etf		\
+	makefile.etf	md.etf		mod2.etf	\
+	newcomp.etf	newuser.etf	nroff.etf	\
+	pascal.etf	php.etf		psf.etf		python.etf	\
+	qd.etf		rd.etf		rmd.etf		rust.etf	\
+	spec.etf	tcldoc.etf	typst.etf	\
+	vala.etf	vlang.etf	zig.etf
 #EAFS:sh=ls *.eaf
 EAFS=	ada.eaf		adoc.eaf	asp.eaf		autoit.eaf	\
 	awk.eaf		\
-	c.eaf		c3.eaf		cfml.eaf	cpp.eaf		\
-	cs.eaf		d.eaf		\
-	dart.eaf	dot.eaf		emf.eaf		\
-	erlang.eaf	euphor.eaf	\
+	c.eaf		c3.eaf		cfml.eaf	cobol.eaf	\
+	cpp.eaf		cs.eaf		\
+	d.eaf		dart.eaf	dot.eaf		\
+	emf.eaf		erlang.eaf	euphor.eaf	\
 	f.eaf		fusion.eaf	go.eaf		groovy.eaf	\
 	haxe.eaf	hask.eaf	hkasp.eaf	hkc.eaf		\
 	hkcpp.eaf	\
 	hkemf.eaf	hkhtml.eaf	hkjsp.eaf	hkjst.eaf	\
 	hknroff.eaf	hkphp.eaf	html.eaf	\
 	java.eaf	js.eaf		jsp.eaf		jst.eaf		\
-	julia.eaf	kotlin.eaf	latex.eaf	lua.eaf		\
-	md.eaf		nim.eaf		octave.eaf	\
+	julia.eaf	kotlin.eaf	\
+	latex.eaf	lua.eaf		\
+	md.eaf		mod2.eaf	nim.eaf		octave.eaf	\
 	pascal.eaf	perl.eaf	php.eaf		plsql.eaf	\
 	ps1.eaf		puml.eaf	python.eaf	\
-	r.eaf		rd.eaf		rust.eaf	scala.eaf	\
-	sh.eaf		sgml.eaf	swift.eaf	\
+	r.eaf		rd.eaf		ruby.eaf	rust.eaf	\
+	scala.eaf	sgml.eaf	sh.eaf		sql.eaf		\
+	swift.eaf	\
 	tcl.eaf		tcldoc.eaf	ts.eaf		txt.eaf		\
 	typst.eaf	\
 	vala.eaf	vlang.eaf	vhdl.eaf	zig.eaf

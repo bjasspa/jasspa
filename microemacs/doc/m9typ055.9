@@ -24,12 +24,16 @@ js \- Javascript programming language
 .B js.eaf
 \- Javascript programming language abbreviation file
 .br
-.B js.etf
+.B default.etf
 \- Javascript programming language template file
 .ad
 .SH EXTENSIONS
 .na
 \fB.js\fR \- Javascript language file
+.br
+\fB.mjs\fR, \fB.cjs\fR \- Javascript module
+.br
+\fB.jsx\fR \- Javascript with JSX
 .ad
 .SH DESCRIPTION
 The \fBjs\fR file type  templates share much with the 
@@ -43,12 +47,13 @@ is by default enabled, allowing the modification time-stamp to be maintained in
 the header.
 .IP "\fBHilighting\fR"
 The  hilighting  features allow  commands,  variables,  logical,  preprocessor
-definitions,   comments,   strings  and  characters  of  the  language  to  be
-differentiated and rendered in different colors.
+definitions,   comments,   strings, function names, numbers and  characters  of  the  language  to  be
+differentiated and rendered in different colors. Template strings, including the code within a \fC${..}\fR, regular
+expressions are also hilighted.
 .IP "\fBAuto Layout\fR"
 The C-Mode
 .Ht indent 2
-performs automatic layout of the text.
+performs automatic layout of the text. Template strings are left as they are.
 .IP
 .Ht restyle-region 3
 and
@@ -60,16 +65,16 @@ Comments  may be formatted  using  \fC\*eo\fR,  which  reformats  the  comments
 according  to  the  current  fill  paragraph.  If  a  comment  commences  with
 \fC/***...\fR then the comment is automatically formatted to a box.
 .IP "\fBFolding and Information Hiding\fR"
-Generic  folding  is  enabled  within  the Javascrip  file. The folds  occur  about
-functions defined with the \fBfunction\fR keyword and  a closing  curly brace both 
-at the  beginning  of a line.
+Generic  folding  is  enabled  within  the Javascript  file. The folds  occur  about
+functions, classes and top level variables set to a function or object, up to the next
+closing  curly brace at the  beginning  of a line.
 .Ht collapse-all 3
 (un)folds all regions in the file,
 .Ht collapse-current 3
 (un)folds the current region.
 .IP "\fBNavigation via Item List\fR"
 The Javascript offers beside folding as well support for displaying an outline of the
-functions and classes of the Javascript file for easy navigation using the 
+functions, arrow functions, classes and methods of the Javascript file for easy navigation using the 
 .Ht item-list 3
 command. 
 .IP "\fBAbbreviations\fR"
@@ -85,6 +90,13 @@ command.
 .IP "\fBList Items\fR"
 Item listing is available and the key  constructs of the file may be listed in
 the \fIitem-list\fR.
+.IP "\fBTools\fR"
+.Ht file-exec 3
+runs the current file, using \fBnode\fR or \fBbun\fR.
+.Ht file-format 3
+uses \fBprettier\fR and
+.Ht file-lint 3
+uses \fBnode --check\fR. The programs must be installed and in the search path.
 .IP "\fBTags\fR"
 A C-tags file may be generated within the editor using the \fBTools\fR \->
 \fBJavascript-Tools\fR \-> \fBGenerate Tag File\fR.
@@ -123,6 +135,9 @@ extended  using  a  file   \fBmyjs.emf\fR.
 .Ht collapse-all 3 ,
 .Ht collapse-current 3 ,
 .Ht expand-abbrev-handle 3 ,
+.Ht file-exec 3 ,
+.Ht file-format 3 ,
+.Ht file-lint 3 ,
 .Ht find-tag 2 ,
 .Ht item-list 3 ,
 .Ht jstags 3f ,

@@ -1,0 +1,27 @@
+/* hktest_comment header
+ * hktest_comment_cont hktest_indent
+ */
+#include <orb.idl>
+const long hktest_code_a = 1; // hktest_comment one
+const string hktest_code_b = "/* hktest_string_a"; const char hktest_code_c = '"'; /* hktest_comment two */
+const char hktest_code_d = '\'';
+typedef sequence<long> hktest_code_e; // hktest_comment three
+
+struct hktest_item_struct
+{
+    long hktest_body_struct;
+    string name;
+};
+
+enum hktest_item_enum
+{
+    hktest_body_enum,
+    B
+};
+
+interface hktest_item_face : hktest_code_f
+{
+    attribute long hktest_body_face;
+    long add(in long a, in long b);
+    oneway void stop();
+};

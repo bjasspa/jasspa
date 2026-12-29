@@ -1,0 +1,9 @@
+# hktest_comment header
+hktest_code_a: 1 # hktest_comment one
+hktest_code_b: "# hktest_string_a"
+hktest_code_c: '# hktest_string_b'
+# hktest_comment two
+one:
+  - hktest_body_one
+two:
+  - hktest_body_two

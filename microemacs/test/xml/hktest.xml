@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- hktest_comment header
+    hktest_comment_cont hktest_indent -->
+<hktest_code_root>
+  <hktest_code_a/><!-- hktest_comment one --><hktest_code_b/>
+  <!-- hktest_comment two
+      hktest_comment_cont three -->
+  <hktest_code_c name="hktest_string_a">text</hktest_code_c>
+  <hktest_code_d>
+    <hktest_code_e/>
+  </hktest_code_d>
+</hktest_code_root>

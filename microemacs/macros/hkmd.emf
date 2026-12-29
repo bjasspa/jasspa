@@ -32,13 +32,22 @@ set-variable .fhook-md.command-nbind "||||999999|-999999|"
 set-variable .fhook-md.command-kbind "|C-c C-h|esc q|esc o|||"
 set-variable .fhook-md.command-desc  "|\HView in MicroEmacs|\HFill Paragraph||Fill \HAll Paragraphs|All Paragraphs to Li\Hnes|"
 
-; setup item-list
-set-variable .fhook-md.item-list-s1 "^# \\(\\w\.+\\)"
-set-variable .fhook-md.item-list-r1 "H1 \CCb\\1\CCA"
-set-variable .fhook-md.item-list-s2 "^## <a \.+>\\(\.+\\)</a>"
-set-variable .fhook-md.item-list-r2 "H2 \CCb\\1\CCA"
-set-variable .fhook-md.item-list-s3 "^## \\(\\w\[^<\]\.+\\)"
-set-variable .fhook-md.item-list-r3 "H2 \CCb\\1\CCA"
+; setup item-list, each search also finds the start of a fenced code block which is then skipped, as a # in one is not a heading
+set-variable #l0 "^ *\\(```\\|~~~\\)[^`\n]*$\\|"
+set-variable #l1 " *\\(```\\|~~~\\).*"
+set-variable #l2 "^ *%s"
+set-variable .fhook-md.item-list-s1 &cat #l0 "^# \\(\\w.+\\)"
+set-variable .fhook-md.item-list-x1 #l1
+set-variable .fhook-md.item-list-e1 #l2
+set-variable .fhook-md.item-list-r1 "H1 \CCb\\2\CCA"
+set-variable .fhook-md.item-list-s2 &cat #l0 "^## <a .+>\\(.+\\)</a>"
+set-variable .fhook-md.item-list-x2 #l1
+set-variable .fhook-md.item-list-e2 #l2
+set-variable .fhook-md.item-list-r2 "H2 \CCb\\2\CCA"
+set-variable .fhook-md.item-list-s3 &cat #l0 "^## \\(\\w[^<].+\\)"
+set-variable .fhook-md.item-list-x3 #l1
+set-variable .fhook-md.item-list-e3 #l2
+set-variable .fhook-md.item-list-r3 "H2 \CCb\\2\CCA"
 
 !if &sin "f" .fhook-md.setup
   ; setup emf collapsing
@@ -151,6 +160,21 @@ set-variable .fhook-md.item-list-r3 "H2 \CCb\\1\CCA"
   ; Maths formulae blocks
   hilight .hilight.md 4 "\\\\(" "\\\\)" "\\"    .scheme.quote
 
+  ; use scheme @1 for the code blocks of language @2, a regex, which ends by going to scheme @3
+  0 define-macro md-add-scheme
+    ; the fences may be indented by up to 3 spaces.
+    set-variable #l2 ""
+    !repeat
+      !if &len @2
+        hilight .hilight.md 0x180 &spr "%s```[ \t]*%s[ \t]*$" #l2 @2 @1 .scheme.hide
+        hilight .hilight.md 0x180 &spr "%s```[ \t]*%s[ \t{,:][^`]*$" #l2 @2 @1 .scheme.hide
+        hilight .hilight.md 0x180 &spr "%s```[ \t]*{\\.?%s}[^`]*$" #l2 @2 @1 .scheme.hide
+        hilight .hilight.md 0x180 &spr "%s```[ \t]*{\\.?%s[, \t][^`]*$" #l2 @2 @1 .scheme.hide
+      !endif
+      hilight @1 0x180 &cat #l2 "```" @3 .scheme.hide
+      set-variable #l2 &cat #l2 " "
+    !until &gre &len #l2 3
+  !emacro
   ; Allow inserts into the markdown mode. You may add to the inserts in your mymd.emf file
   0 define-macro md-add-file-support
     set-variable #l0 @1
@@ -162,26 +186,77 @@ set-variable .fhook-md.item-list-r3 "H2 \CCb\\1\CCA"
     !endif
     ; If the hilighting mode is loaded then modify it, else leave to the default code block hilighter
     !if &sin "h" &ind &spr ".fhook-%s.setup" #l0 &band .hilight.flags 0x02
-      hilight .hilight.md 0x080 &spr "^```%s" #l1 &ind &cat ".hilight." #l0 .scheme.hide
-      hilight .hilight.md 0x0a0 &spr "```{%s}" #l1 &ind &cat ".hilight." #l0 .scheme.hide
-      hilight .hilight.md 0x0a0 &spr "```{\\.%s}" #l1 &ind &cat ".hilight." #l0 .scheme.hide
-      hilight .hilight.md 0x0a0 &spr "```{%s[, ][^}]+}" #l1 &ind &cat ".hilight." #l0 .scheme.hide
-      hilight .hilight.md 0x0a0 &spr "```{\\.%s[, ][^}]+}" #l1 &ind &cat ".hilight." #l0 .scheme.hide
-      ; the block ends at a line starting with backticks, which may be indented by up to 3 spaces.
-      hilight &ind &cat ".hilight." #l0 0x180 "```" .hilight.md .scheme.hide
-      hilight &ind &cat ".hilight." #l0 0x180 " ```" .hilight.md .scheme.hide
-      hilight &ind &cat ".hilight." #l0 0x180 "  ```" .hilight.md .scheme.hide
-      hilight &ind &cat ".hilight." #l0 0x180 "   ```" .hilight.md .scheme.hide
+      ; the block ends by going back to 0, the scheme of the buffer, as other documents such as an AI chat also use
+      ; these. The exception is emf as this can be in the help of a macro file
+      md-add-scheme &ind &cat ".hilight." #l0 #l1 &cond &seq #l0 "emf" .hilight.md 0
     !endif
+  !emacro
+  ; the names of a language are regexes, a hook followed by its names
+  0 define-macro md-add-file-names
+    set-variable #l0 0
+    !while &len &set #l1 &lget @2 &inc #l0 1
+      md-add-file-support @1 #l1
+    !done
   !emacro
   md-add-file-support "tcl" "tcl"
   md-add-file-support "r" "r"
   md-add-file-support "dot" "dot"
-  md-add-file-support "python" "python"
-  md-add-file-support "python" "py"
+  md-add-file-names "python" "|python|python3|py|py3|"
   md-add-file-support "sql" "sql"
   md-add-file-support "emf" "emf"
-  md-add-file-support "js" "javascript"
+  md-add-file-names "js" "|javascript|js|jsx|mjs|"
+  md-add-file-names "sh" "|sh|bash|shell|zsh|ksh|"
+  md-add-file-names "json" "|json|jsonc|json5|"
+  md-add-file-names "c" "|c|h|"
+  md-add-file-names "cpp" "|cpp|c\\+\\+|cxx|cc|hpp|"
+  md-add-file-support "java" "java"
+  md-add-file-names "cs" "|cs|csharp|c#|"
+  ; start in the script as the <?php tag is often left out, a ?> in it goes to the php scheme
+  !iif &not &exi .hilight.php  !force execute-file "hkphp"
+  !if &and &exi .hilight.php &exi .hilight.phps
+    md-add-scheme .hilight.phps "php" 0
+    hilight .hilight.phps 0 "<\\?php" .scheme.prepro
+    md-add-scheme .hilight.php "" 0
+    md-add-scheme .hilight.phptag "" 0
+  !endif
+  ; add html or xml, @1, with names @2. A </script> or </style> goes back to 0, i.e. to markdown before the end of the block,
+  ; so read the hooks again with other scheme numbers to get copies of the schemes which can go back to the html
+  0 define-macro md-add-tag-support
+    !iif &not &exi &cat ".hilight." @1  !force execute-file &cat "hk" @1
+    !iif &not &and &exi .hilight.javascript &exi .hilight.cssstyle  !return
+    set-variable #l5 &cat "|js|jsT|jsI|jsU|css|cssc|cssv|" &cond &seq @1 "xml" "xml|xmlT|" "html|htmltag|"
+    set-variable #l6 "|"
+    set-variable #l0 0
+    !while &len &set #l1 &lget #l5 &inc #l0 1
+      set-variable #l6 &spr "%s%d|" #l6 &ind &cat ".hilight." #l1
+      set-variable &ind &cat ".hilight." #l1 &pinc .hilight.next 1
+    !done
+    !force execute-file "hkjs"
+    !force execute-file "hkcss"
+    !force execute-file &cat "hk" @1
+    set-variable #l4 &ind &cat ".hilight." @1
+    hilight .hilight.js   0x90 "</script>" #l4  .scheme.prepro
+    hilight .hilight.jsT  0x90 "</script>" #l4  .scheme.prepro
+    hilight .hilight.css  0x90 "</style>" #l4   .scheme.prepro
+    hilight .hilight.cssv 0x90 "</style>" #l4   .scheme.prepro
+    hilight .hilight.cssc 0x90 "</style>" #l4   .scheme.prepro
+    !iif &seq @1 "html"  hilight .hilight.js 0x90 "</SCRIPT>" #l4  .scheme.prepro
+    md-add-scheme .hilight.js "" 0
+    md-add-scheme .hilight.css "" 0
+    set-variable #l0 0
+    !while &len &set #l1 &lget @2 &inc #l0 1
+      md-add-scheme #l4 #l1 0
+    !done
+    set-variable #l0 0
+    !while &len &set #l1 &lget #l5 &inc #l0 1
+      set-variable &ind &cat ".hilight." #l1 &lget #l6 #l0
+    !done
+    set-variable .hilight.javascript .hilight.js
+    set-variable .hilight.cssstyle .hilight.css
+  !emacro
+  md-add-tag-support "html" "|html|htm|xhtml|"
+  md-add-tag-support "xml" "|xml|svg|xsl|xslt|"
+  md-add-file-names "yaml" "|yaml|yml|"
 !endif
 
 !if &sin "x" .fhook-md.setup

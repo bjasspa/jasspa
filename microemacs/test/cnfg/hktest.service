@@ -1,0 +1,9 @@
+# hktest_comment header
+[hktest_item_unit]
+hktest_body_one=it's "quoted
+; hktest_comment one
+hktest_code_a[de]=no # hktest_code_b
+
+[hktest_item_service]
+hktest_body_two=/bin/sh -c 'a; hktest_code_c'
+# hktest_comment two

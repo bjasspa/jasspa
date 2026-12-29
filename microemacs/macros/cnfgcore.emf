@@ -1,0 +1,173 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    Creates a sub-type of the configuration file hook, see hkcnfg.emf
+; Authors:     Steven Phillips
+;
+; Usage:       execute-file "cnfgcore" <sub-type> <flags>
+;
+set-variable #l0 &cat "cnfg-" @1
+set-variable #l1 @2
+set-variable #l9 &spr ".fhook-%s." #l0
+
+; the macro is the namespace of the variables and shows the sub-type exists
+0 define-macro &cat "fhook-" #l0
+!emacro
+set-variable &ind &cat #l9 "setup" .fhook-cnfg.setup
+
+; comments
+set-variable #l2 0
+set-variable #l3 0
+!while &len &set #l4 &mid #l1 #l2 1
+  set-variable #l2 &add #l2 1
+  !if &set #l5 &sin #l4 "hsbca"
+    set-variable #l5 &lget "|#|;|!|//|/*|" #l5
+    set-variable #l6 &lef #l5 1
+    set-variable #l7 &con &seq #l4 "a" "|/*| */|*| * | * |f|" &spr "|%s||%s|%s | %s|r|" #l5 #l6 #l5 #l5
+    set-variable &ind &cat #l9 &con #l3 &cat "comment-" #l3 "comment" #l7
+    set-variable #l3 &add #l3 1
+  !endif
+!done
+
+; sections
+!if &sin "t" #l1
+  set-variable &ind &cat #l9 "collapse-open"  "^\\["
+  set-variable &ind &cat #l9 "collapse-close" "^\\[\\|\\'"
+  set-variable &ind &cat #l9 "collapse-mnext" "-1"
+  !if &sin "m" #l1
+    ; a line of an array can also start with a [
+    set-variable &ind &cat #l9 "item-list-s1" "^[ \t]*\\[+[ \t]*\\([^],[\n]+\\)\\]+[ \t]*\\(#.*\\)?$"
+  !else
+    set-variable &ind &cat #l9 "item-list-s1" "^[ \t]*\\[+\\([^]\n]+\\)\\]"
+  !endif
+  set-variable &ind &cat #l9 "item-list-r1" "Sect \CCb\\1\CCA"
+!endif
+
+; name ... { sections, which can be nested when indented. In a file which also has [section] lines only those fold
+!if &sin "n" #l1
+  !if &not &sin "t" #l1
+    set-variable &ind &cat #l9 "collapse-open"   "^\\([ \t]*\\)[^#;{} \t\n][^#\n]*{[ \t]*\\([#;/].*\\)?$"
+    set-variable &ind &cat #l9 "collapse-close"  "^%s}"
+    set-variable &ind &cat #l9 "collapse-mclose" "1"
+    set-variable &ind &cat #l9 "collapse-mnext"  "-1"
+  !endif
+  set-variable #l3 &con &sin "t" #l1 "2" "1"
+  set-variable &ind &cat #l9 &cat "item-list-s" #l3 "^[ \t]*\\([^#;{} \t\n]\\([^#\n]*[^= \t\n#]\\)?\\)[ \t]*=?[ \t]*{[ \t]*\\([#;/].*\\)?$"
+  set-variable &ind &cat #l9 &cat "item-list-r" #l3 "Sect \CCb\\1\CCA"
+!endif
+
+; <name ...> sections, which can be nested
+!if &sin "x" #l1
+  set-variable &ind &cat #l9 "collapse-open"   "^\\([ \t]*\\)<\\([a-zA-Z]\\w*\\)"
+  set-variable &ind &cat #l9 "collapse-close"  "^%s</%s>"
+  set-variable &ind &cat #l9 "collapse-mclose" "1"
+  set-variable &ind &cat #l9 "collapse-mnext"  "-1"
+  set-variable &ind &cat #l9 "item-list-s1" "^[ \t]*<\\([a-zA-Z]\\w*\\)[ \t]+\"?\\(.*[^\" \t\n]\\)\"?[ \t]*>[ \t]*$"
+  set-variable &ind &cat #l9 "item-list-r1" "\\1 \CCb\\2\CCA"
+!endif
+
+!if &and &sin "h" .fhook-cnfg.setup &band .hilight.flags 0x02
+  set-variable #l8 &cat ".hilight." #l0
+  !iif &not &exi &cat ".hilight." #l0  set-variable &ind #l8 &pinc .hilight.next 1
+  set-variable #l8 &ind #l8
+  ; the case is ignored except in a [..]
+  0 hilight #l8 3 50 $global-scheme
+
+  ; comments
+  set-variable #l2 0
+  !while &len &set #l3 &mid #l1 #l2 1
+    set-variable #l2 &add #l2 1
+    !if &set #l3 &sin #l3 "hsbc"
+      set-variable #l3 &lget "|#|;|!|//|" #l3
+      hilight #l8 0x22 #l3                         .scheme.comment
+      hilight #l8 0x22 &cat #l3 "\\s*todo"         .scheme.error
+      !if &sin "i" #l1
+        hilight #l8 2 &cat "[ \t]\\{" #l3          .scheme.comment
+        hilight #l8 2 &spr "[ \t]\\{%s\\s*todo" #l3 .scheme.error
+      !endif
+    !endif
+  !done
+
+  !iif &sin "a" #l1  hilight #l8 4 "/\\*" "\\*/" "" .scheme.comment
+
+  ; keys, the first word when there is nothing between it and the value
+  set-variable #l3 &cat &con &sin "e" #l1 "=" "" &con &sin "k" #l1 ":" ""
+  !if &len #l3
+    set-variable #l4 &con &sin "n" #l1 "{}" ""
+    hilight #l8 0x20 &spr "[^][\"'#;!/%s%s \t\n][^\"%s%s\n]*\\}[%s]" #l4 #l3 #l4 #l3 #l3 .scheme.keyword
+  !endif
+  ; name { } files often have both forms, e.g. nginx
+  !if &or &sin "n" #l1 &not &len #l3
+    hilight #l8 0x20 "[a-zA-Z_][-a-zA-Z0-9_.]*"    .scheme.keyword
+  !endif
+  !if &sin "t" #l1
+    !if &sin "m" #l1
+      hilight #l8 0 "^\\s*\\[+[^],[]+\\]+"         .scheme.header
+    !else
+      hilight #l8 0 "^\\s*\\[[^]]+\\]"             .scheme.header
+    !endif
+  !endif
+
+  !if &sin "n" #l1
+    hilight #l8 0x20 "[a-zA-Z_][-a-zA-Z0-9_.]*[^#=;{}$%]*\\}{" .scheme.header
+    hilight #l8 0x20 "!include\\w*"                .scheme.prepro
+  !endif
+
+  ; strings, one with no end stops at the end of the line
+  !if &sin "q" #l1
+    set-variable #l7 &spr ".hilight.%sS" #l0
+    !iif &not &exi &spr ".hilight.%sS" #l0  set-variable &ind #l7 &pinc .hilight.next 1
+    set-variable #l7 &ind #l7
+    0 hilight #l7 0                                .scheme.string
+    hilight #l7 0 "\\\\."                          .scheme.string
+    hilight #l7 0x80 "\"" #l8                      .scheme.string
+    hilight #l8 0x1080 "\"" #l7                    .scheme.string
+    hilight #l8 0 "[[(=,:{ \t]\\{'[^']+'"          .scheme.string
+  !endif
+
+  !if &sin "x" #l1
+    hilight #l8 0x20 "</?[a-zA-Z]\\w*"             .scheme.header
+    hilight #l8 0 ">$"                             .scheme.header
+  !endif
+
+  ; variables, also within strings
+  !if &sin "v" #l1
+    set-variable #l2 0
+    !while &len &set #l3 &lget "\b[$%@]{[^}]*}\b%?[$][(][^)]*)\b[$][a-zA-Z_][a-zA-Z0-9_:]*\b%[a-zA-Z]\b" &inc #l2 1
+      hilight #l8 0 #l3                            .scheme.variable
+      !iif &sin "q" #l1  hilight #l7 0 #l3         .scheme.variable
+    !done
+  !endif
+
+  !if &sin "m" #l1
+    hilight #l8 4 "\"\"\"" "\"\"\"" "\\"           .scheme.string
+    hilight #l8 4 "'''" "'''" ""                   .scheme.string
+    hilight #l8 0 "[{,]\\s?\\{[-a-zA-Z0-9_.]+\\}\\s*=" .scheme.keyword
+    hilight #l8 1 "false"                          .scheme.constant
+    hilight #l8 1 "inf"                            .scheme.constant
+    hilight #l8 1 "nan"                            .scheme.constant
+    hilight #l8 1 "true"                           .scheme.constant
+  !else
+    ; only when it is all of the value, as in other text these are just words
+    set-variable #l2 0
+    !while &len &set #l3 &lget "|false|no|none|null|off|on|true|yes|" &inc #l2 1
+      hilight #l8 0 &spr "[=: \t]\\{%s$" #l3       .scheme.constant
+    !done
+  !endif
+  !if &band .hilight.flags 0x08
+    hilight #l8 1 "\\d[0-9_.]*"                    .scheme.constant
+    hilight #l8 1 "0[xob][0-9a-fA-F_]+"            .scheme.constant
+    !if &sin "m" #l1
+      hilight #l8 1 "\\d[0-9_.]*e[-+]?\\d+"        .scheme.constant
+      hilight #l8 1 "\\d\\d\\d\\d-\\d\\d-\\d\\d"   .scheme.constant
+      hilight #l8 1 "\\d\\d:\\d\\d:\\d\\d"         .scheme.constant
+    !endif
+  !endif
+!endif
+
+; load in user extensions if found
+!force execute-file &cat "my" #l0

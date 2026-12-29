@@ -1,0 +1,11 @@
+# hktest_comment header
+[hktest_item_one]
+	hktest_body_one = "hktest_string_a \" # x" # hktest_comment one
+	hktest_code_a = it is ; hktest_comment two
+	hktest_code_b = #hktest_comment three
+	hktest_code_e = 1
+; hktest_comment four
+[hktest_item_two "sub"]
+	hktest_body_two = !git log "hktest_string_b"
+	hktest_code_c = a#hktest_code_d
+# hktest_comment five

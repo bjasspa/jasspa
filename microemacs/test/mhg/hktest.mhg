@@ -1,0 +1,10 @@
+// hktest_comment header
+// hktest_comment_cont
+{:Scene
+    ( 'DSM://hktest_string_a' 0 )
+    :hktest_code_a 10 // hktest_comment one
+    :OrigContent
+        '// hktest_string_b'
+    :Info hktest_body_scene 1
+    :Text "it's hktest_string_c" hktest_code_b
+}

@@ -23,7 +23,7 @@ define-macro fhook-yaml
 ; buffer-init variables
 set-variable .fhook-yaml.setup &reg "/history/fhook/yaml" "fghiopx"
 set-variable .fhook-yaml.setup-mask "aefghikmoptux"
-;set-variable .fhook-yaml.comment "|#||#|# | #|r|"
+set-variable .fhook-yaml.comment "|#||#|# | #|r|"
 
 ; setup yaml file collapse
 set-variable .fhook-yaml.collapse-open  "^[a-z]"

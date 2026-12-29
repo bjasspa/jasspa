@@ -41,9 +41,17 @@ command.  The  list  of  abbreviations  can be used  interactively  in the GUI
 version of \*(mS using the 
 .Ht abbrev-list 3
 command.
-.IP "\fBList Items\fR"
-Item listing is available and the key  constructs of the file may be listed in
-the \fIitem-list\fR.
+.IP "\fBFolding and Information Hiding\fR"
+Generic folding is enabled within PHP files. The folds occur about functions
+located on the left-hand margin.
+.Ht collapse-all 3
+(un)folds all regions in the file,
+.Ht collapse-current 3
+(un)folds the current region.
+.IP "\fBNavigation via Item List\fR"
+The functions, classes, interfaces, traits and enums of the file, and any HTML
+headings, may be listed using
+.Ht item-list 3 .
 .IP "\fBTags\fR"
 A C-tags file may be generated within the editor using the \fBTools\fR \->
 \fBPHP-Tools\fR \-> \fBCreate Tag File\fR.
@@ -70,6 +78,8 @@ None  reported.
 .SH "SEE ALSO"
 .na
 .Ht abbrev-list 3 ,
+.Ht collapse-all 3 ,
+.Ht collapse-current 3 ,
 .Ht expand-abbrev-handle 3 ,
 .Ht find-tag 2 ,
 .Ht item-list 3 ,

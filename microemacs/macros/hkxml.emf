@@ -26,7 +26,8 @@ define-macro fhook-xml
 ; buffer-init variables
 set-variable .fhook-xml.setup &reg "/history/fhook/xml" "cdghinopsx"
 set-variable .fhook-xml.setup-mask "acdeghikmnopstux"
-set-variable .fhook-xml.comment  "|<!--|-->|--|  -- | -- |f|"
+set-variable .fhook-xml.file-cid "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>"
+set-variable .fhook-xml.comment  "|<!--|-->| |    | ||"
 set-variable .fhook-xml.command-flag  "|thb|thb|b|b|thb|th|th|th|"
 set-variable .fhook-xml.command-name  "|xml-forward-tag|xml-backward-tag|xml-forward-tag|xml-backward-tag|xml-goto-matching-tag|xml-find-tag|xml-collapse-tag|xml-verify|"
 set-variable .fhook-xml.command-nbind "|||||||||"
@@ -37,6 +38,7 @@ set-variable .fhook-xml.exact -1
 
 !iif &not &exist fhook-vb  execute-file "hkvb"
 !iif &not &exist fhook-js  execute-file "hkjs"
+!iif &not &exist fhook-css  execute-file "hkcss"
 !iif &not &exist xml-forward-tag  execute-file "xmlutil"
 
 !if &not &exist .hilight.xml
@@ -63,11 +65,19 @@ set-variable .fhook-xml.exact -1
 
   !if &exist .hilight.javascript
     hilight .hilight.xml 0x80 "<script\\s+type=\"text/javascript[^>]*>" .hilight.javascript .scheme.prepro
-    hilight .hilight.javascript 0x80 "</script>" 0  .scheme.prepro
+    hilight .hilight.javascript 0x90 "</script>" 0  .scheme.prepro
+    hilight .hilight.jsT 0x90 "</script>" 0  .scheme.prepro
   !endif
   !if &exist .hilight.vbscript
     hilight .hilight.xml 0x80 "<script\\s+type=\"text/vbscript[^>]*>" .hilight.vbscript .scheme.prepro
-    hilight .hilight.vbscript 0x80 "</script>" 0    .scheme.prepro
+    hilight .hilight.vbscript 0x90 "</script>" 0    .scheme.prepro
+  !endif
+  !if &exist .hilight.cssstyle
+    hilight .hilight.xml 0x80 "<style>" .hilight.cssstyle .scheme.prepro
+    hilight .hilight.xml 0x80 "<style\\s[^>]*>" .hilight.cssstyle .scheme.prepro
+    hilight .hilight.cssstyle 0x90 "</style>" 0     .scheme.prepro
+    hilight .hilight.cssv 0x90 "</style>" 0         .scheme.prepro
+    hilight .hilight.cssc 0x90 "</style>" 0         .scheme.prepro
   !endif
 !endif
 
@@ -84,6 +94,7 @@ set-variable .fhook-xml.exact -1
     indent .hilight.xmlT t "<script\\s+language=\"?jscript[^>]*>"    .indent.javascript
     indent .hilight.xml  x "<script\\s+language=\"?jscript[^>]*>"    t .indent.javascript
     indent .indent.javascript w "</script>" -t 0
+    indent .indent.javascript w "//[^<]*</script>" -t 0
   !endif
   !if &exist .indent.vbscript
     indent .hilight.xmlT t "<script\\s+type=\"text/vbscript[^>]*>" .indent.vbscript
@@ -91,6 +102,17 @@ set-variable .fhook-xml.exact -1
     indent .hilight.xmlT t "<script\\s+language=\"?vbscript[^>]*>" .indent.vbscript
     indent .hilight.xml  x "<script\\s+language=\"?vbscript[^>]*>" t .indent.vbscript
     indent .indent.vbscript w "</script>" -t 0
+    indent .indent.vbscript w "'[^<]*</script>" -t 0
+    indent .indent.vbscript w "\\srem\\s[^<]*</script>" -t 0
+  !endif
+  !if &exist .indent.cssstyle
+    indent .hilight.xmlT t "<style>" .indent.cssstyle
+    indent .hilight.xml  x "<style>" t .indent.cssstyle
+    indent .hilight.xmlT t "<style\\s[^>]*>" .indent.cssstyle
+    indent .hilight.xml  x "<style\\s[^>]*>" t .indent.cssstyle
+    indent .indent.cssstyle w "</style>" -t 0
+    indent .hilight.xmlT t "</style>" 0
+    indent .hilight.xml  o "</style>" -t
   !endif
   indent .hilight.xmlT t "</script>" 0
   indent .hilight.xml  o "</script>" -t
@@ -117,6 +139,11 @@ set-variable .fhook-xml.exact -1
       !return
     !endif
     set-variable :chook "js"
+  !elif &equ $result .indent.cssstyle
+    !if &seq :chook "css"
+      !return
+    !endif
+    set-variable :chook "css"
   !elif &exi :chook
     unset-variable :chook
   !else

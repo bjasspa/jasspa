@@ -1,0 +1,7 @@
+<!DOCTYPE hktest_code_root SYSTEM "hktest.dtd">
+<!-- hktest_comment header
+    hktest_comment_cont one hktest_indent -->
+<hktest_code_root>
+<hktest_code_a><!-- hktest_comment two --><hktest_code_b>
+<hktest_code_c name="hktest_string_a">text</hktest_code_c>
+</hktest_code_root>

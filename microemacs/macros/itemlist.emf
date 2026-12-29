@@ -9,40 +9,38 @@
 ; Authors:     Detlef Groth & Steven Phillips
 ;
 ; Notes:
-;     To add support for a new buffer type a list of search/replace strings must
-;     be created. The search strings must use regex (magic mode) and groups \(..\)
-;     to get the found function name into the replace string, e.g. given the ME
-;     macro definition is:
 ;
-;         define-macro macro-name
+;   To add support for a new buffer type a list of search/replace strings must be created. The search strings must
+;   use regex (magic mode) and groups \(..\) to get the found function name into the replace string, e.g. given the
+;   ME macro definition is:
 ;
-;     Searching for "define-macro \([a-z-]+\)" and replacing with "Macro \1" will
-;     work... most of the time. The space between define-macro and the name does
-;     not have to be a single space and the name does not have to contain just
-;     lower case latters, so these search strings should be a flexible as
-;     possible, try "define-macro\s +\(\w+\)".
+;     define-macro macro-name
 ;
-;     This however is not as optimal as it could be and if you have large files
-;     this could become slow. Performance can be greatly increased if it can be
-;     anchored to the start of the line, e.g. "^define-macro\s +\(\w+\)", but to
-;     allow for intial white spaces and the optional numeric argument, you really
-;     need "^\s *[0-9]*\s *define-macro\s +\(\w+\)".
+;   Searching for "define-macro \([a-z-]+\)" and replacing with "Macro \1" will work... most of the time. The space
+;   between define-macro and the name does not have to be a single space and the name does not have to contain just
+;   lower case latters, so these search strings should be a flexible as possible, try "define-macro\s +\(\w+\)".
 ;
-;     To hilight the function name you need to encase it in a meth magic
-;     hilighting string, "\CCBmacro-name\CCA" where \CC is a ^C char, so the
-;     replace string should be "Macro \CCB\1\CCA".
+;   This however is not as optimal as it could be and if you have large files this could become slow. Performance can
+;   be greatly increased if it can be anchored to the start of the line, e.g. "^define-macro\s +\(\w+\)", but to allow
+;   for intial white spaces and the optional numeric argument, you really need "^\s *[0-9]*\s *define-macro\s
+;   +\(\w+\)".
 ;
-;     Now all thats needed is to set these variables as fhook command variables,
-;     for macro files, the file hook command is fhook-emf, therefore the
-;     following is required:
+;   To hilight the function name you need to encase it in a meth magic hilighting string, "\CCBmacro-name\CCA" where
+;   \CC is a ^C char, so the replace string should be "Macro \CCB\1\CCA".
 ;
-;    set-variable .fhook-emf.item-list-s1 "^[ \t]*[0-9]*[ \t]*define-macro[ \t]+\\(\\w+\\)"
-;    set-variable .fhook-emf.item-list-r1 "Macr \CCB\\1\CCA"
+;   Now all thats needed is to set these variables as fhook command variables, for macro files, the file hook command
+;   is fhook-emf, therefore the following is required:
 ;
-;    Also note that you can have as many of these search and replace variables as you
-;    require, i.e. .item-list-s1, .item-list-s2, .item-list-s3, ...
-;    but the more you have the slower it will be, often a good regex can do the
-;    job of 2 or 3.
+;     set-variable .fhook-emf.item-list-s1 "^[ \t]*[0-9]*[ \t]*define-macro[ \t]+\\(\\w+\\)"
+;     set-variable .fhook-emf.item-list-r1 "Macr \CCB\\1\CCA"
+;
+;   Also note that you can have as many of these search and replace variables as you require, i.e. .item-list-s1,
+;   .item-list-s2, .item-list-s3, ... but the more you have the slower it will be, often a good regex can do the job
+;   of 2 or 3.
+;
+;   An optional .item-list-x# regex can be set to skip any text matched by .item-list-s# which it also matches, e.g.
+;   to not list "if (..) {" as a function. If .item-list-e# is also set the text up to a match of it is skipped as well,
+;   any %s in it is replaced by the first group of .item-list-s#, e.g. to skip the code blocks of a document.
 ;
 !iif &not &exi meth-add-format  execute-file "meth"
 
@@ -147,6 +145,8 @@ define-macro item-list-create
   !iif &not $status  set-variable #l6 "*item-list*"
   set-variable #l1 $buffer-bname
   set-variable #l3 $buffer-mask
+  set-variable .item-list.skip "ERROR"
+  set-variable .item-list.skip-to "ERROR"
   !force set-variable #l5 @3
   !if &set @# $status
     set-variable #l0 @2
@@ -170,6 +170,8 @@ define-macro item-list-create
     !endif
     set-variable #l0 &ind &spr ".fhook-%s.item-list-s1" #l8
     set-variable #l5 &ind &spr ".fhook-%s.item-list-r1" #l8
+    set-variable .item-list.skip &ind &spr ".fhook-%s.item-list-x1" #l8
+    set-variable .item-list.skip-to &ind &spr ".fhook-%s.item-list-e1" #l8
   !endif
   set-variable #l9 &cond &les &ind &spr ".fhook-%s.exact" #l8 0 -1 1
   find-buffer #l6
@@ -204,11 +206,23 @@ define-macro item-list-create
     !repeat
       !force search-buffer #l2 #l0
       !iif &not $status  !break
+      set-variable .item-list.text @s0
+      !if &seq .item-list.skip "ERROR"
+      !elif &not &seq .item-list.skip-to "ERROR"
+        set-variable #l3 @s1
+        !if &xse .item-list.text .item-list.skip
+          !force search-buffer #l2 &spr .item-list.skip-to #l3
+          !iif &not $status  !break
+          !continue
+        !endif
+      !elif &xse .item-list.text .item-list.skip
+        !continue
+      !endif
       set-variable #l3 $window-line
       set-variable #l7 $window-col
       find-buffer #l6
       set-variable $window-line &inc #l4 1
-      insert-string @s0
+      insert-string .item-list.text
       !if &not &seq #l5 "ERROR"
         #l4 goto-line
         -1 replace-string #l0 #l5
@@ -222,7 +236,8 @@ define-macro item-list-create
       end-of-line
       insert-newline
       backward-line
-      insert-string &spr "\CEH%6d\CEh" #l3
+      ; the search ends on the last line of the match, list the first
+      insert-string &spr "\CEH%6d\CEh" &sub #l3 &sub &len .item-list.text &len &rep .item-list.text "\n" ""
       find-buffer #l1
       set-variable $window-line #l3
       set-variable $window-col #l7
@@ -230,6 +245,8 @@ define-macro item-list-create
     !iif @#  !break
     !iif &seq "ERROR" &set #l0 &ind &spr ".fhook-%s.item-list-s%d" #l8 &inc #l9 1  !break
     set-variable #l5 &ind &spr ".fhook-%s.item-list-r%d" #l8 #l9
+    set-variable .item-list.skip &ind &spr ".fhook-%s.item-list-x%d" #l8 #l9
+    set-variable .item-list.skip-to &ind &spr ".fhook-%s.item-list-e%d" #l8 #l9
   !done
   find-buffer #l6
   end-of-buffer
@@ -247,7 +264,7 @@ define-macro item-list-close
 !emacro
 
 define-macro item-list
-  !iif &not &exi &ind &spr ".%s.item-list-s1" $buffer-fhook  -8 ml-write "[item-list not setup]"
+  !iif &not &or &exi &ind &spr ".%s.item-list-s1" $buffer-fhook &exi &spr ".fhook-%s.item-list-s1" :chook  -8 ml-write "[item-list not setup]"
   item-list-create "*item-list*"
   !force 0 popup-window "*item-list*"
   !if $status

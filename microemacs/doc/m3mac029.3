@@ -74,6 +74,10 @@ line character whenever possible. i.e. in C the open is defined as "\fC^{\fR".
 A regular  expression  search string used to locate the end of the string. For
 speed the search string should include a regular  expression start or end line
 character whenever possible. i.e. in C the close is defined as "\fC^}\fR".
+.IP
+If this contains a \fC%s\fR, the first is replaced by the text of the first group of the open match and a second by the
+second. This allows regions to be nested, e.g. an open of "\fC^\\\\([ \\t]*\\\\)<\\\\(\\\\w+\\\\)\fR" and a close of
+"\fC^%s</%s>\fR".
 .IP "\fB.fhook-\fR\|\fIXXX\fR\|\fB-collapse-mopen\fR"
 An  integer  value  that  denotes  the number of lines to move in a forward or
 (negative  n) backward  direction  from the  \fIstart\fR  line  located by the

@@ -11,27 +11,35 @@
 define-macro fhook-python
   set-variable $buffer-mask "luh1"
   @# buffer-init
+  ; python does not allow a mix of tabs and spaces so use what the file does
+  beginning-of-buffer
+  !force search-forward "\n\t"
+  !iif $status  -1 buffer-mode "tab"
+  beginning-of-buffer
   buffer-init-hooks
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-python.setup &reg "/history/fhook/python" "bfghiopx"
-set-variable .fhook-python.setup-mask "aefghikmnoptux"
+set-variable .fhook-python.setup &reg "/history/fhook/python" "bdfghiopx"
+set-variable .fhook-python.setup-mask "abdefghikmnoptux"
+; re-indenting can change what the code does
+set-variable .fhook-python.no-restyle 1
+set-variable .fhook-python.file-cid "#!/usr/bin/env python3"
 set-variable .fhook-python.comment "|#||#|# | #|r|"
 
 ; Set up collapse for python
-set-variable .fhook-python.collapse-open  "^\\(class \\|def \\)"
-set-variable .fhook-python.collapse-close "^[a-z]\\|\\'"
+set-variable .fhook-python.collapse-open  "^\\(class \\|def \\|async def \\)"
+set-variable .fhook-python.collapse-close "^[a-zA-Z_@]\\|\\'"
 set-variable .fhook-python.collapse-mclose "0"
 set-variable .fhook-python.collapse-mnext "-1"
 
 ; setup item-list
-set-variable .fhook-python.item-list-s1 "^def[ \t]+\\(\\w+\\)"
-set-variable .fhook-python.item-list-r1 "Defn \CCb\\1\CCA"
-set-variable .fhook-python.item-list-s2 "^[ \t]*class*[ \t]+\\(\\w+\\)"
+set-variable .fhook-python.item-list-s1 "^\\(async[ \t]+\\)?def[ \t]+\\(\\w+\\)"
+set-variable .fhook-python.item-list-r1 "Defn \CCb\\2\CCA"
+set-variable .fhook-python.item-list-s2 "^[ \t]*class[ \t]+\\(\\w+\\)"
 set-variable .fhook-python.item-list-r2 "Clss \CCb\\1\CCA"
-set-variable .fhook-python.item-list-s3 "^[ \t]+def[ \t]+\\(\\w+\\)"
-set-variable .fhook-python.item-list-r3 "  df \CCb\\1\CCA"
+set-variable .fhook-python.item-list-s3 "^[ \t]+\\(async[ \t]+\\)?def[ \t]+\\(\\w+\\)"
+set-variable .fhook-python.item-list-r3 "  df \CCb\\2\CCA"
 set-variable .fhook-python.item-list-s4 "^if __name__"
 set-variable .fhook-python.item-list-r4 "Main \CCbBlock\CCA"
 
@@ -40,11 +48,13 @@ set-variable .fhook-python.item-list-r4 "Main \CCbBlock\CCA"
   0 hilight .hilight.python 0                        $global-scheme
   hilight   .hilight.python 2 "^#!"                  .scheme.header
   hilight   .hilight.python 2 "#"                    .scheme.comment
+  hilight   .hilight.python 2 "#\\s*[tT][oO][dD][oO]" .scheme.error
   hilight   .hilight.python 4 "\"\"\"" "\"\"\"" "\\" .scheme.string    
   hilight   .hilight.python 4 "\"" "\"" "\\"         .scheme.string
   hilight   .hilight.python 0 "\\["                  .scheme.string
   hilight   .hilight.python 0 "\\]"                  .scheme.string
   ; Quote
+  hilight   .hilight.python 4 "'''" "'''" "\\" .scheme.quote
   hilight   .hilight.python 4 "'" "'" "\\"        .scheme.quote
   ; Variables
   hilight   .hilight.python 1 "\\.real"           .scheme.variable
@@ -71,7 +81,6 @@ set-variable .fhook-python.item-list-r4 "Main \CCbBlock\CCA"
   hilight   .hilight.python 1 "global"            .scheme.keyword
   hilight   .hilight.python 1 "if"                .scheme.keyword
   hilight   .hilight.python 1 "import"            .scheme.keyword
-  hilight   .hilight.python 1 "import from"       .scheme.keyword
   hilight   .hilight.python 1 "in"                .scheme.keyword
   hilight   .hilight.python 1 "is"                .scheme.keyword
   hilight   .hilight.python 1 "lambda"            .scheme.keyword
@@ -82,9 +91,25 @@ set-variable .fhook-python.item-list-r4 "Main \CCbBlock\CCA"
   hilight   .hilight.python 1 "raise"             .scheme.keyword
   hilight   .hilight.python 1 "return"            .scheme.keyword
   hilight   .hilight.python 1 "try"               .scheme.keyword
-  hilight   .hilight.python 1 "then"              .scheme.keyword
   hilight   .hilight.python 1 "while"             .scheme.keyword
   hilight   .hilight.python 1 "with"              .scheme.keyword
+  hilight   .hilight.python 1 "async"             .scheme.keyword
+  hilight   .hilight.python 1 "await"             .scheme.keyword
+  hilight   .hilight.python 1 "nonlocal"          .scheme.keyword
+  hilight   .hilight.python 1 "yield"             .scheme.keyword
+  ; the name in a definition
+  !if &band .hilight.flags 0x04
+    !iif &not &exist .hilight.pythonfn  set-variable .hilight.pythonfn &pinc .hilight.next 1
+    0 hilight .hilight.pythonfn 0 $global-scheme
+    hilight .hilight.python 0x80 "\\W\\{def\\}[ \t]+[a-zA-Z_]" .hilight.pythonfn .scheme.keyword
+    hilight .hilight.pythonfn 0x80 "\\w+" .hilight.python .scheme.function
+  !endif
+  ; these are only keywords at the start of a line
+  hilight   .hilight.python 0 "^\\s*\\{case\\} [^=]" .scheme.keyword
+  hilight   .hilight.python 0 "^\\s*\\{match\\} [^=]" .scheme.keyword
+  hilight   .hilight.python 0 "^\\s*\\{type\\} \\w" .scheme.keyword
+  ; Decorators
+  hilight   .hilight.python 0 "^\\s*\\{@[a-zA-Z0-9_.]+" .scheme.prepro
   ; Operators
   hilight   .hilight.python 0 "("                 .scheme.operator
   hilight   .hilight.python 0 ")"                 .scheme.operator
@@ -129,10 +154,24 @@ set-variable .fhook-python.item-list-r4 "Main \CCbBlock\CCA"
   hilight   .hilight.python 1 "\\.reverse"        .scheme.operator
   hilight   .hilight.python 1 "\\.sort"           .scheme.operator
  ; True/False boolean constant
+  !if &band .hilight.flags 0x08
+    hilight .hilight.python 1 "\\d+"              .scheme.constant
+    hilight .hilight.python 1 "\\d[0-9_]+"        .scheme.constant
+    hilight .hilight.python 1 "\\d+\\.\\d+"       .scheme.constant
+    hilight .hilight.python 1 "\\d+e-?\\d+"      .scheme.constant
+    hilight .hilight.python 1 "\\d+\\.\\d+e-?\\d+" .scheme.constant
+    hilight .hilight.python 1 "0[xX]\\h+"        .scheme.constant
+    hilight .hilight.python 1 "0[bB][01]+"       .scheme.constant
+    hilight .hilight.python 1 "0[oO][0-7]+"      .scheme.constant
+  !endif
   hilight   .hilight.python 1 "False"             .scheme.constant
   hilight   .hilight.python 1 "True"              .scheme.constant
   hilight   .hilight.python 1 "None"              .scheme.constant  
   
+!endif
+!if &sin "d" .fhook-python.setup
+  !iif &not &exist .hilight.python  set-variable .hilight.python &pinc .hilight.next 1
+  0 indent .hilight.python 0x84
 !endif
 
 ; setup file-* tools
@@ -146,7 +185,7 @@ set-variable .fhook-python.format2 "\b%v[com]\b%\"%v[com]%\" -m yapf -h\b0\b\b%\
 set-variable .fhook-python.format3 "\b%v[com]\b%\"%v[com]%\" -m black -h\b0\b\b%\"%v[com]%\" -m black -q %\"%p%f%\"\bBlack\b"
 set-variable .fhook-python.lint1   "\bruff\bruff -h\b0\b\bruff check %\"%f%\"\bRuff\b"
 set-variable .fhook-python.lint2   "\b%v[com]\b%\"%v[com]%\" -m pylint -h\b0\b\b%\"%v[com]%\" -m pylint %\"%p%f%\"\bPylint\b:\\d+:\\d+: E\\d+:\b:\\d+:\\d+: W\\d+:\b:\\d+:\\d+: [CR]\\d+:\b"
-set-variable .fhook-python.lint2   "\b%v[com]\b%\"%v[com]%\" -m py_compile -h\b0\b\b%\"%v[com]%\" -m py_compile %\"%p%f%\"\bPyCompile\b"
+set-variable .fhook-python.lint3   "\b%v[com]\b%\"%v[com]%\" -m py_compile -h\b0\b\b%\"%v[com]%\" -m py_compile %\"%p%f%\"\bPyCompile\b"
 
 ; Setup py-doc
 define-macro fhook-py-doc

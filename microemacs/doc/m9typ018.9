@@ -23,7 +23,7 @@ java \- Java programming language templates
 .B java.eaf
 \- Java programming language abbreviation file
 .br
-.B java.etf
+.B default.etf
 \- Java programming language template file
 .ad
 .SH EXTENSIONS
@@ -42,7 +42,7 @@ is by default enabled, allowing the modification time-stamp to be maintained in
 the header.
 .IP \fBHilighting\fR
 The  hilighting  features allow  commands,  variables,  logical,  preprocessor
-definitions,   comments,   strings  and  characters  of  the  language  to  be
+definitions,   comments,   strings,  function names  and  characters  of  the  language  to  be
 differentiated and rendered in different colors.
 .IP "\fBAbbreviations\fR"
 The  installation  comes with a default  abbreviation  file for Java file  editing
@@ -63,25 +63,33 @@ performs automatic layout of the text.
 and
 .Ht restyle-buffer 3
 are available to reformat  (re-layout) selected sections of the buffer, or the
-whole buffer, respectively.
+whole buffer, respectively. The lines of a text block (\fC"""\fR) are not changed.
 .IP
 Comments  may be formatted  using  \fC\*eo\fR,  which  reformats  the  comments
 according  to  the  current  fill  paragraph.  If  a  comment  commences  with
 \fC/***...\fR then the comment is automatically formatted to a box.
 .IP "\fBFolding and Information Hiding\fR"
-Generic folding is enabled within the Java files. The folds occur about braces
-\fB{\fR...\fB}\fR located on the left-hand margin.
+Generic folding is enabled within the Java files. The folds occur about
+lines starting at the left-hand margin and ending in an open brace \fB{\fR, up to
+the closing brace \fB}\fR on the left-hand margin.
 .Ht collapse-all 3
 (un)folds all regions in the file,
 .Ht collapse-current 3
 (un)folds the current region.
-Note that  folding does not operate on K&R style code, with the trailing  open
-brace.
+Note that folding does not operate when the open brace is on its own line.
 .IP "\fBNavigation via Item List\fR"
 The Java mode offers beside folding as well support for displaying an outline of the
-functions and classes for easy navigation using the 
+functions, classes, records, interfaces and enums for easy navigation using the 
 .Ht item-list 3
 command.
+.IP "\fBExecuting, Formatting and Linting Java Code\fR"
+The
+.Ht file-exec 3 ,
+.Ht file-format 3
+and
+.Ht file-lint 3
+macros are supported, \fBjava\fR is used to run a single source file, \fBgoogle-java-format\fR or \fBastyle\fR to format it
+and \fBjavac\fR to check it, no class files are created.
 .IP "\fBTags\fR"
 A c-tags file may be  generated  within the editor using the  \fBTools\fR  \->
 \fBJava-Tools\fR \-> \fBCreate Tag File\fR.

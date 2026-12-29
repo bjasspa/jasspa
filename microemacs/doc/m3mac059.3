@@ -61,8 +61,8 @@ Where:
 .IP \fIhookname\fR 
 The name of the file hook i.e. \fCfhook-c\fR for ANSI 'C'.
 .IP \fIx\fR
-The search  number,  this is valid in the range 1..9,  commencing  from 1. The
-search is processed in the order of the numeric identity.
+The search number, commencing from 1 with no gaps. The searches are processed in
+numeric order.
 .IP \fIregexp\fR
 The regular expression to search for. One of the arguments must include a 
 groups  \fC\\(..\\)\fR  definition  to  allow  the  string  to be moved to the
@@ -70,6 +70,15 @@ replace.
 .IP  \fIreplace\fR
 The replace  string,  this  typically  includes a  \fItype\fR  and part of the
 search string.
+.LP
+The following can also be set for a search to not list some of the text it finds:
+.IP "\fB.\fIhookname\fB.item-list-x\fIx\fR"
+A regular expression, any text found by the search which this also matches is not listed.
+.IP "\fB.\fIhookname\fB.item-list-e\fIx\fR"
+A regular expression used with the above, the search continues from the end of the next match of this. Any \fC%s\fR in it is
+replaced by the first group of the search. This is used to skip a block, such as the code blocks of a
+.Ht markdown 9
+file.
 .LP
 On invocation of \fBitem-list\fR the buffer is searched and the results are presented in the
 \fC*item-list*\fR   window   appearing   at   the   left-hand   side   of  the

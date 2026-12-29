@@ -1264,6 +1264,9 @@ meTab(int f, int n)
     meWindow *cwp=frameCur->windowCur;
     meBuffer *cbp=cwp->buffer;
     int ii;
+#if MEOPT_HILIGHT
+    int jj;
+#endif
 
     if(n<=0)
         return meTRUE;
@@ -1271,8 +1274,9 @@ meTab(int f, int n)
 #if MEOPT_HILIGHT
     if((cbp->indent) &&
        ((meSystemCfg & meSYSTEM_TABINDANY) ||
-        ((meSystemCfg & meSYSTEM_TABINDFST) && (cwp->dotOffset == 0))))
-        return indentLine(&ii);
+        ((meSystemCfg & meSYSTEM_TABINDFST) && (cwp->dotOffset == 0))) &&
+       ((ii=indentLine(INDENT_TAB,&jj)) != INDENT_NONE))
+        return ii;
 #endif
 
     if((ii=bufferSetEdit()) <= 0)               /* Check we can change the buffer */
@@ -1476,11 +1480,27 @@ winsert(void)	/* insert a newline and indentation for Wrap indent mode */
 int
 indentInsert(void)
 {
-    meWindow *cwp;
-    int inComment, doto;
+    meWindow *cwp=frameCur->windowCur;
+    int inComment, doto, python, keep=-1;
     meUByte *str, *comCont;
 
-    indentLine(&inComment);
+    if((python = (meIndentGetFlags(indents[cwp->buffer->indent]) & (HICMODE|HICPYTHON)) == (HICMODE|HICPYTHON)) != 0)
+    {
+        doto = cwp->dotOffset;
+        cwp->dotOffset = 0;
+        inComment = gotoFrstNonWhite();
+        if((inComment == 0) || (cwp->dotOffset >= doto))
+        {
+            /* The line is blank or being moved down, keep its indent */
+            keep = getwcol(cwp);
+            if(meLineSetIndent(cwp->dotOffset,0,1) <= 0)
+                return meFALSE;
+        }
+        else
+            cwp->dotOffset = doto;
+    }
+    if(!python)
+        indentLine(INDENT_TYPED,&inComment);
 
     /* put in the newline */
     if(lineInsertNewline(0) <= 0)
@@ -1488,10 +1508,11 @@ indentInsert(void)
 #if MEOPT_UNDO
     meUndoAddInsChar(1);
 #endif
-    if(indentLine(&inComment) <= 0)
+    if(keep >= 0)
+        return (keep) ? meLineSetIndent(0,keep,1):meTRUE;
+    if(indentLine(INDENT_NEW,&inComment) <= 0)
         return meFALSE;
 
-    cwp = frameCur->windowCur;
     if(inComment && ((comCont=meIndentGetCommentContinue(indents[cwp->buffer->indent])) != NULL))
     {
         doto = cwp->dotOffset;
@@ -1625,6 +1646,11 @@ meNewline(int f, int n)
     return meTRUE;
 }
 
+#if MEOPT_FENCE
+static int cbkIsValid(void);
+static void cbkKeepAbove(long lno);
+#endif
+
 /* forward-delete-char. This is real easy, because the basic delete routine
  * does all of the work. Watches for negative arguments, and does the right
  * thing. If any argument is present, it kills rather than deletes, to prevent
@@ -1633,6 +1659,10 @@ int
 forwDelChar(int f, int n)
 {
     int s, keep;
+#if MEOPT_FENCE
+    long lno;
+    int cbk;
+#endif
 
     if(n == 0)
         return meTRUE;
@@ -1642,6 +1672,15 @@ forwDelChar(int f, int n)
         if((s = meWindowBackwardChar(frameCur->windowCur, n)) <= 0)
             return s;
     }
+#if MEOPT_FENCE
+    lno = frameCur->windowCur->dotLineNo;
+    cbk = cbkIsValid();
+#if MEOPT_NARROW
+    /* this could remove a narrow from above the line */
+    if(frameCur->windowCur->buffer->narrow != NULL)
+        cbk = 0;
+#endif
+#endif
     if((s = bufferSetEdit()) <= 0)             /* Check we can change the buffer */
         return s;
 
@@ -1652,7 +1691,12 @@ forwDelChar(int f, int n)
 
     /* Always make ldelete save the deleted stuff in a kill buffer
      * unless only one character and not in letter kill mode. */
-    return ldelete(meWindowCharsToBytes(frameCur->windowCur,n),keep);
+    s = ldelete(meWindowCharsToBytes(frameCur->windowCur,n),keep);
+#if MEOPT_FENCE
+    if(cbk)
+        cbkKeepAbove(lno);
+#endif
+    return s;
 }
 
 /* backward-delete-char. Normally bound to C-h */
@@ -1794,6 +1838,592 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth);
 #define MTNW_SKIPHASH  0x08
 #define MTNW_SIMPLE    0x10
 
+/* Support for the strings which can go over several lines, the """ ... """ of Java & C#, C# @"..." and C++ R"x( ... )x".
+ * The number of lines looked back is limited so files which don't have any are not slowed down */
+#define mlsMAX_LINES 1000
+#define mlsMAX_DELIM 16
+
+/* set while indenting a line which has none of these strings before it, so there is no need to look for them */
+static meUByte mlsNone=0, mlsSeen=0;
+
+/* the last few lines looked at while indenting a line, the line being indented is needed many times but few others are so
+ * having more makes little difference. Only valid when used is mlsCount and mlsKeep set */
+#define mlsKEPT 16
+typedef struct {
+    meLine *lp, *olp;
+    meUInt  used;
+    int     off;
+    meUByte close[mlsMAX_DELIM+3];
+} mlsLINE;
+static mlsLINE mlsLines[mlsKEPT];
+static meUInt mlsCount=0;
+static int mlsKeep=0;
+/* The open brackets found while indenting a line are kept for the next, otherwise restyling a long function scans back over
+ * all of it for every line. Each entry gives where scanning back from a character gets to, this is either:
+ *   CBK_NEXT - the next character getCoffset acts on, i.e. the open bracket it is in, skipping all the matched ones
+ *   CBK_PAIR - the open bracket matching a close bracket
+ * An entry replaces any within the text it skips so there are only a few for each level of nesting. They are kept in order,
+ * the last in the buffer first, and are all above the line being indented so indenting or deleting text there only loses
+ * those from that line on, any other change (see lineEditCount) drops them all */
+#define cbkMAX   128
+#define CBK_NEXT 0
+#define CBK_PAIR 1
+typedef struct {
+    meLine  *lp, *tlp;
+    long     lno, tlno;
+    meUShort off, toff;
+    meUByte  type, flags, cc;
+} cbkENTRY;
+static cbkENTRY cbkList[cbkMAX];
+static int cbkNo=0;
+static int cbkOn=0;             /* set while indenting a line */
+static meBuffer *cbkBuff=NULL;
+static meUInt cbkEdit=0;
+static int cbkIndent=0, cbkFlags=0, cbkTypes=0;
+
+#define cbkBefore(l1,o1,l2,o2) (((l1) < (l2)) || (((l1) == (l2)) && ((o1) < (o2))))
+
+/* lose all entries on or after the given line */
+static void
+cbkTrim(long lno)
+{
+    int ii=0;
+    while((ii < cbkNo) && (cbkList[ii].lno >= lno))
+        ii++;
+    if(ii && ((cbkNo -= ii) > 0))
+        memmove(cbkList,cbkList+ii,cbkNo*sizeof(cbkENTRY));
+}
+
+static int
+cbkIsValid(void)
+{
+    return (cbkNo && (cbkBuff == frameCur->windowCur->buffer) && (cbkEdit == lineEditCount));
+}
+
+/* Call after a change to the text of the current buffer from the given line on if cbkIsValid was true before it */
+static void
+cbkKeepAbove(long lno)
+{
+    cbkTrim(lno);
+    cbkEdit = lineEditCount;
+}
+
+/* If there is an entry for the current position move to where it goes and return the character there */
+static int
+cbkGoto(meWindow *cwp, int type, meUByte flags, meUByte *cc)
+{
+    cbkENTRY *cb=cbkList, *ce=cbkList+cbkNo;
+    
+    while((cb != ce) && cbkBefore(cwp->dotLineNo,cwp->dotOffset,cb->lno,cb->off))
+        cb++;
+    for( ; (cb != ce) && (cb->lp == cwp->dotLine) && (cb->off == cwp->dotOffset) ; cb++)
+    {
+        if((cb->type == type) && (cb->flags == flags))
+        {
+            cwp->dotLine = cb->tlp;
+            cwp->dotLineNo = cb->tlno;
+            cwp->dotOffset = cb->toff;
+            *cc = cb->cc;
+            return meTRUE;
+        }
+    }
+    return meFALSE;
+}
+
+static void
+cbkAdd(int type, meUByte flags, meUByte cc, meLine *lp, long lno, meUShort off, meLine *tlp, long tlno, meUShort toff)
+{
+    cbkENTRY *cb;
+    int ii=0, jj;
+    
+    while((ii < cbkNo) && cbkBefore(lno,off,cbkList[ii].lno,cbkList[ii].off))
+        ii++;
+    /* replace those from here to where it goes, keep the other type if at the same place */
+    for(jj=ii ; (jj < cbkNo) && cbkBefore(tlno,toff,cbkList[jj].lno,cbkList[jj].off) ; jj++)
+        if((cbkList[jj].type != type) && (cbkList[jj].lno == lno) && (cbkList[jj].off == off))
+            cbkList[ii++] = cbkList[jj];
+    if((jj == ii) && (cbkNo == cbkMAX))
+    {
+        /* full, lose the outer most */
+        if(ii == cbkNo)
+            return;
+        cbkNo--;
+    }
+    memmove(cbkList+ii+1,cbkList+jj,(cbkNo-jj)*sizeof(cbkENTRY));
+    cbkNo += ii+1-jj;
+    cb = cbkList+ii;
+    cb->type = type;
+    cb->flags = flags;
+    cb->cc = cc;
+    cb->lp = lp;
+    cb->lno = lno;
+    cb->off = off;
+    cb->tlp = tlp;
+    cb->tlno = tlno;
+    cb->toff = toff;
+}
+
+/* offset of the open quote of the last C# @"..." found by mlsGetOpen */
+static int mlsVerbOff=0;
+
+/* the types of multi-line string the buffer's indent supports, set by mlsGetTypes */
+static meUByte mlsTypes=0;
+
+static int
+mlsGetTypes(meBuffer *bp)
+{
+#if MEOPT_HILIGHT
+    if(bp->indent && (meIndentGetFlags(indents[bp->indent]) & HICMODE))
+        mlsTypes = meIndentGetStringTypes(indents[bp->indent]);
+    else
+#endif
+        mlsTypes = 0;
+    return mlsTypes;
+}
+
+/* is this a comment line? These are not checked for strings */
+static int
+mlsIsComment(meUByte *ss)
+{
+    while((*ss == ' ') || (*ss == '\t'))
+        ss++;
+    return ((ss[0] == '*') || ((ss[0] == '/') && ((ss[1] == '/') || (ss[1] == '*'))));
+}
+
+/* find the " which closes a C# @"..." string, a "" is a quote within it */
+static meUByte *
+mlsVerbClose(meUByte *ss)
+{
+    while((ss = meStrchr(ss,'"')) != NULL)
+    {
+        if(ss[1] != '"')
+            return ss;
+        ss += 2;
+    }
+    return NULL;
+}
+
+/* find the next C# @"..." string from ss, which must be in code. Returns the position of the open quote and sets close
+ * to its close quote, or NULL if it goes on to the next line */
+static meUByte *
+mlsFindVerb(meUByte *text, meUByte *ss, meUByte **close)
+{
+    meUByte cc, *es;
+
+    if(!(mlsTypes & HICSTRVERB) || (meStrchr(ss,'@') == NULL) || mlsIsComment(text))
+        return NULL;
+    for( ; (cc=*ss) != '\0' ; ss++)
+    {
+        if(cc == '/')
+        {
+            if(ss[1] == '/')
+                break;
+            if((ss[1] == '*') && ((ss = meStrstr(ss+2,"*/")) == NULL))
+                break;
+        }
+        else if(cc == '\'')
+        {
+            if((ss[1] == '\\') && (ss[2] != '\0') && ((es = meStrchr(ss+3,'\'')) != NULL))
+                ss = es;
+            else if((ss[1] != '\0') && (ss[2] == '\''))
+                ss += 2;
+        }
+        else if(cc == '"')
+        {
+            if((ss != text) && ((ss[-1] == '@') || ((ss[-1] == '$') && (ss-1 != text) && (ss[-2] == '@'))))
+            {
+                *close = mlsVerbClose(ss+1);
+                return ss;
+            }
+            if((mlsTypes & HICSTRTRIPLE) && (ss[1] == '"') && (ss[2] == '"'))
+            {
+                if((ss = meStrstr(ss+3,"\"\"\"")) == NULL)
+                    break;
+                ss += 2;
+            }
+            else
+            {
+                while(((cc=*++ss) != '\0') && (cc != '"'))
+                    if((cc == '\\') && (*++ss == '\0'))
+                        break;
+                if(*ss == '\0')
+                    break;
+            }
+        }
+    }
+    return NULL;
+}
+
+/* Does a C# @"..." string opened on line lp go over the end of the line? Returns -1 if not, 0 if it is closed before the
+ * start of line tlp, or 1 if tlp starts within it (or one opened after it) and sets olp and open to its open quote */
+static int
+mlsVerbOpen(meLine *lp, meLine *tlp, meLine **olp, meUByte **open)
+{
+    meUByte *ss=lp->text, *es;
+    int ret=-1;
+
+    for(;;)
+    {
+        while(((ss=mlsFindVerb(lp->text,ss,&es)) != NULL) && (es != NULL))
+            ss = es+1;
+        if(ss == NULL)
+            return ret;
+        *olp = lp;
+        *open = ss;
+        ret = 0;
+        do {
+            if((lp=meLineGetNext(lp)) == tlp)
+                return 1;
+        } while((ss=mlsVerbClose(lp->text)) == NULL);
+        ss++;
+    }
+}
+
+/* find the next """ which is not \""" or part of a C# @"..." string */
+static meUByte *
+mlsFindTriple(meUByte *text, meUByte *ss)
+{
+    meUByte *vs, *es;
+
+    if(!(mlsTypes & HICSTRTRIPLE))
+        return NULL;
+    while((ss = meStrstr(ss,"\"\"\"")) != NULL)
+    {
+        if((ss == text) || (ss[-1] != '\\'))
+        {
+            if(mlsIsComment(text))
+                return NULL;
+            vs = text;
+            while(((vs=mlsFindVerb(text,vs,&es)) != NULL) && (es != NULL) && (es < ss))
+                vs = es+1;
+            if((vs == NULL) || (vs > ss))
+                return ss;
+            if(es == NULL)
+                return NULL;
+            ss = es+1;
+        }
+        else
+            ss += 3;
+    }
+    return NULL;
+}
+
+/* find the next R"x(, sets close to )x" and returns the position of the quote */
+static meUByte *
+mlsFindRaw(meUByte *text, meUByte *ss, meUByte *close)
+{
+    if(!(mlsTypes & HICSTRRAW))
+        return NULL;
+    while((ss = meStrstr(ss,"R\"")) != NULL)
+    {
+        int ii=0;
+        ss++;
+        while((ii < mlsMAX_DELIM) && (ss[ii+1] > ' ') && (ss[ii+1] != '(') && (ss[ii+1] != ')') &&
+              (ss[ii+1] != '\\') && (ss[ii+1] != '"'))
+            ii++;
+        /* the prefix can only be u8, u, U or L */
+        if((ss[ii+1] == '(') && ((ss-1 == text) || !isWord(ss[-2]) || (ss[-2] == '8') ||
+                                 (ss[-2] == 'u') || (ss[-2] == 'U') || (ss[-2] == 'L')))
+        {
+            if(mlsIsComment(text))
+                break;
+            close[0] = ')';
+            memcpy(close+1,ss+1,ii);
+            close[ii+1] = '"';
+            close[ii+2] = '\0';
+            return ss;
+        }
+    }
+    return NULL;
+}
+
+/* Is the start of the given line within a multi-line string? If so returns the line it was opened on and sets close
+ * to the string which closes it, looking back at most max lines. Sets mlsSeen if there are any multi-line strings */
+static meLine *mlsGetOpen(meBuffer *bp, meLine *tlp, meUByte *close, int max);
+
+static meLine *
+mlsLookBack(meBuffer *bp, meLine *tlp, meUByte *close, int max)
+{
+    meLine *lp=tlp, *olp=NULL, *vlp;
+    meUByte *ss, *ts, *es, cc;
+    int ii, nn, odd=0;
+
+    mlsSeen = 0;
+    for(ii=0 ; (ii < max) && ((lp=meLineGetPrev(lp)) != bp->baseLine) ; ii++)
+    {
+        if(meStrchr(lp->text,'"') == NULL)
+            continue;
+        ss = lp->text;
+        while((ss=mlsFindRaw(lp->text,ss,close)) != NULL)
+        {
+            meLine *clp=lp;
+            mlsSeen = 1;
+            es = ss;
+            while(((es=meStrstr(es,close)) == NULL) && ((clp=meLineGetNext(clp)) != tlp))
+                es = clp->text;
+            if(es == NULL)
+                return lp;
+            if(clp != lp)
+                return NULL;
+            ss = es+1;
+        }
+        if(mlsFindVerb(lp->text,lp->text,&es) != NULL)
+        {
+            /* it is not an open if it is within another multi-line string */
+            nn = mlsVerbOpen(lp,tlp,&vlp,&es);
+            if((nn >= 0) && (mlsGetOpen(bp,lp,close,max-ii-1) != NULL))
+                nn = -1;
+            mlsSeen = 1;
+            if(nn >= 0)
+            {
+                close[0] = '"';
+                close[1] = '\0';
+                mlsVerbOff = (int) (es - vlp->text);
+                return (nn) ? vlp:NULL;
+            }
+        }
+        nn = 0;
+        ss = lp->text;
+        while((es=mlsFindTriple(lp->text,ss)) != NULL)
+        {
+            ts = es;
+            ss = es+3;
+            nn++;
+        }
+        if(nn == 0)
+            continue;
+        mlsSeen = 1;
+        if(olp == NULL)
+            olp = lp;
+        /* An open must be the last thing on the line, so if there is something after the last """ it is a close. If not
+         * then it is an open if there is an operator before it, otherwise it could be either so keep looking */
+        while((*ss == ' ') || (*ss == '\t'))
+            ss++;
+        if(*ss != '\0')
+            break;
+        while((ts != lp->text) && isSpace(ts[-1]))
+            ts--;
+        cc = (ts == lp->text) ? 0:ts[-1];
+        if(((cc != 0) && (meStrchr("=(,+?:>{[&|$@",cc) != NULL)) ||
+           ((ts-lp->text >= 6) && !meStrncmp(ts-6,"return",6)))
+        {
+            odd ^= 1;
+            break;
+        }
+        odd ^= (nn & 1);
+    }
+    if(!odd)
+        return NULL;
+    meStrcpy(close,"\"\"\"");
+    return olp;
+}
+
+static meLine *
+mlsGetOpen(meBuffer *bp, meLine *tlp, meUByte *close, int max)
+{
+    mlsLINE *kl=mlsLines + ((((size_t) tlp) >> 4) % mlsKEPT);
+
+    if(!mlsKeep || (kl->used != mlsCount) || (kl->lp != tlp))
+    {
+        meLine *olp=mlsLookBack(bp,tlp,close,max);
+        if(!mlsKeep)
+            return olp;
+        kl->used = mlsCount;
+        kl->lp = tlp;
+        kl->off = mlsVerbOff;
+        if((kl->olp=olp) != NULL)
+            meStrcpy(kl->close,close);
+        return olp;
+    }
+    mlsVerbOff = kl->off;
+    if(kl->olp != NULL)
+        meStrcpy(close,kl->close);
+    return kl->olp;
+}
+
+/* If the line starts within a multi-line string which it closes return the text after the close, else NULL */
+static meUByte *
+mlsGetLineClose(meBuffer *bp, meLine *lp)
+{
+    meUByte close[mlsMAX_DELIM+3], *ss=lp->text;
+
+    if(mlsNone || !mlsGetTypes(bp) || (meStrchr(ss,'"') == NULL) || (mlsGetOpen(bp,lp,close,mlsMAX_LINES) == NULL))
+        return NULL;
+    if(close[0] != '"')
+        ss = meStrstr(ss,close);
+    else if(close[1] == '\0')
+        ss = mlsVerbClose(ss);
+    else
+        ss = mlsFindTriple(lp->text,ss);
+    return (ss == NULL) ? NULL:(ss + strlen((char *) close));
+}
+
+/* The cursor is on a ", if it is the end (start if forwFlag) of a multi-line string move to the other end */
+static int
+mlsFindFence(meWindow *cwp, meUByte forwFlag)
+{
+    meUByte close[mlsMAX_DELIM+3], cl2[mlsMAX_DELIM+3], *text=cwp->dotLine->text, *ss=text+cwp->dotOffset, *es;
+    meLine *lp=cwp->dotLine, *vlp;
+    meUByte *vs;
+    int ii, raw=0, off=0;
+
+    if(forwFlag)
+    {
+        vs = text;
+        while(((vs=mlsFindVerb(text,vs,&es)) != NULL) && (vs < ss) && (es != NULL))
+            vs = es+1;
+        if(vs == ss)
+        {
+            for(ii=0 ; es == NULL ; es=mlsVerbClose(lp->text))
+                if((++ii > mlsMAX_LINES) || ((lp=meLineGetNext(lp)) == cwp->buffer->baseLine))
+                    return meFALSE;
+            off = (int) (es - lp->text);
+            goto found;
+        }
+        if((ss != text) && (ss[-1] == 'R') && (mlsFindRaw(text,ss-1,close) == ss))
+            raw = 1;
+        else if(mlsFindTriple(text,ss) != ss)
+            return meFALSE;
+        ss += (raw) ? 1:3;
+        for(ii=0 ; ii < mlsMAX_LINES ; ii++)
+        {
+            if((es=(raw) ? meStrstr(ss,close):mlsFindTriple(lp->text,ss)) != NULL)
+            {
+                off = (int) (es - lp->text) + ((raw) ? (int) strlen((char *) close):3) - 1;
+                goto found;
+            }
+            if((lp=meLineGetNext(lp)) == cwp->buffer->baseLine)
+                return meFALSE;
+            ss = lp->text;
+        }
+        return meFALSE;
+    }
+    vs = text;
+    if(((vlp=mlsGetOpen(cwp->buffer,lp,close,mlsMAX_LINES)) != NULL) && (close[0] == '"') && (close[1] == '\0'))
+    {
+        if((es=mlsVerbClose(text)) == NULL)
+            return meFALSE;
+        if(es == ss)
+        {
+            off = mlsVerbOff;
+            for(ii=0 ; lp != vlp ; ii++)
+                lp = meLineGetPrev(lp);
+            goto found;
+        }
+        vs = es+1;
+    }
+    while(((vs=mlsFindVerb(text,vs,&es)) != NULL) && (es != NULL) && (es < ss))
+        vs = es+1;
+    if((vs != NULL) && (es == ss))
+    {
+        ii = 0;
+        off = (int) (vs - text);
+        goto found;
+    }
+    off = 0;
+    if((cwp->dotOffset >= 2) && (mlsFindTriple(text,ss-2) == ss-2))
+        off = -1;
+    else
+    {
+        if(!(mlsTypes & HICSTRRAW))
+            return meFALSE;
+        for(es=ss ; (es != text) && (ss-es < mlsMAX_DELIM) && (es[-1] > ' ') && (es[-1] != ')') ; es--)
+            ;
+        if((es == text) || (es[-1] != ')'))
+            return meFALSE;
+        raw = 1;
+        es--;
+        memcpy(close,es,ss-es+1);
+        close[ss-es+1] = '\0';
+    }
+    for(ii=0 ; ii < mlsMAX_LINES ; ii++)
+    {
+        meUByte *ls=NULL, *ts=lp->text;
+        while((ts=(raw) ? mlsFindRaw(lp->text,ts,cl2):mlsFindTriple(lp->text,ts)) != NULL)
+        {
+            if((ii == 0) && (ts >= ss-2))
+                break;
+            if(!raw || !meStrcmp(close,cl2))
+                ls = ts;
+            ts += (raw) ? 1:3;
+        }
+        if(ls != NULL)
+        {
+            if(raw)
+            {
+                /* must be the first close after the open */
+                meLine *clp=lp;
+                ts = ls;
+                while(((ts=meStrstr(ts,close)) == NULL) && (clp != cwp->dotLine))
+                {
+                    clp = meLineGetNext(clp);
+                    ts = clp->text;
+                }
+                if((clp != cwp->dotLine) || (ts != es))
+                    return meFALSE;
+            }
+            off = (int) (ls - lp->text);
+            goto found;
+        }
+        if((lp=meLineGetPrev(lp)) == cwp->buffer->baseLine)
+            return meFALSE;
+    }
+    return meFALSE;
+
+found:
+    cwp->dotLineNo += (forwFlag) ? ii:-ii;
+    cwp->dotLine = lp;
+    cwp->dotOffset = (meUShort) off;
+    return meTRUE;
+}
+
+static int
+getLineIndentCol(meWindow *cwp, meLine *lp)
+{
+    cwp->dotLine = lp;
+    cwp->dotOffset = 0;
+    gotoFrstNonWhite();
+    return getwcol(cwp);
+}
+
+/* Leave the indent of a line in a multi-line string alone, but start a new line off in line with the last */
+static int
+mlsIndentLine(int why, int inText)
+{
+    meWindow *cwp=frameCur->windowCur;
+    meLine *lp=cwp->dotLine;
+    meUShort off=cwp->dotOffset;
+    int ind;
+
+    if(why == INDENT_NEW)
+    {
+        ind = getLineIndentCol(cwp,meLineGetPrev(lp));
+        cwp->dotLine = lp;
+        cwp->dotOffset = off;
+        return (ind > 0) ? meLineSetIndent(0,ind,1):meTRUE;
+    }
+    if((why == INDENT_TAB) && inText)
+        return INDENT_NONE;
+    return meTRUE;
+}
+
+/* A quick check for the last line with any text before lp not ending with a '\', only returns true if it is certain, i.e.
+ * there is no '\' and as there is no '/' the end can not be in a comment */
+static int
+noLineContinue(meBuffer *bp, meLine *lp)
+{
+    meUByte *ss;
+
+    while((lp=meLineGetPrev(lp)) != bp->baseLine)
+    {
+        for(ss=lp->text ; (*ss == ' ') || (*ss == '\t') ; ss++)
+            ;
+        if(*ss != '\0')
+            return ((meStrchr(ss,'\\') == NULL) && (meStrchr(ss,'/') == NULL));
+    }
+    return meTRUE;
+}
+
 static int
 moveToNonWhite(meUByte forwFlag, meUByte *flags, meInt depth)
 {
@@ -1902,7 +2532,7 @@ moveToNonWhite(meUByte forwFlag, meUByte *flags, meInt depth)
                 for(;;)
                 {
                     int comCont;
-                    meUByte *fss, lns;
+                    meUByte *fss, *ts, lns;
 newline_skip:
                     /* Go back lines until we find a line which
                      * 1) Doesn't start with a '#'
@@ -1943,13 +2573,30 @@ hash_skip:
                         }
                         inq = 0;
                         lc = ' ';
-                        do
+                        if((ts=mlsGetLineClose(cwp->buffer,lp)) != NULL)
+                        {
+                            /* start after the end of a multi-line string */
+                            ss = ts;
+                            lns = '"';
+                            ch = *ss++;
+                        }
+                        if(ch != '\0') do
                         {
                             if((ch != ' ') && (ch != '\t'))
                             {
                                 lns = ch;
                                 if((ch == '"') && (lc != '\\') && (comCont <= 0))
                                     inq ^= 1;
+                                else if((ch == '\'') && !inq && (comCont <= 0) && !isAlphaNum(lc))
+                                {
+                                    /* skip a '...' string as it could contain a "//". An apostrophe in a comment started on
+                                     * a previous line, or a digit separator (1'000), also gets here so must not be skipped */
+                                    meUByte *es=ss, cc;
+                                    while(((cc=*es) != '\0') && (cc != '\''))
+                                        es += ((cc == '\\') && (es[1] != '\0')) ? 2:1;
+                                    if(cc != '\0')
+                                        ss = es+1;
+                                }
                                 else if((ch == '*') && (lc == '/') && !inq)
                                 {
                                     /* change ch from '*' to another bogus char, this stops / * / / /
@@ -2003,7 +2650,7 @@ hash_skip:
                             goto hash_skip;
                         }
                     }
-                    if((*flags == (MTNW_NOTINHASH|MTNW_KNOWN)) && (comCont >= 0))
+                    if((*flags == (MTNW_NOTINHASH|MTNW_KNOWN)) && (comCont >= 0) && !noLineContinue(cwp->buffer,lp))
                     {
 
                         /* If not in a hash and the current line has no
@@ -2077,6 +2724,20 @@ hash_skip:
     }
 }
 
+/* returns true if the ' at the given offset is a digit separator, e.g. 1'000 or 0xff'ff, rather
+ * than the start or end of a character. Note L'a' and u8'a' are characters */
+static int
+isDigitSeparator(meLine *lp, meUShort off)
+{
+    meUByte cc;
+
+    if((off == 0) || !isXDigit(meLineGetChar(lp,off+1)))
+        return meFALSE;
+    while((off > 0) && ((cc = meLineGetChar(lp,off-1)),(isAlphaNum(cc) || (cc == '\''))))
+        off--;
+    return isDigit(meLineGetChar(lp,off));
+}
+
 static int
 findQuoteFence(meUByte qtype, meUByte flags, meUByte forwFlag)
 {
@@ -2087,6 +2748,8 @@ findQuoteFence(meUByte qtype, meUByte flags, meUByte forwFlag)
     meInt comlno;               /* and line-no */
     int comStt=0;               /* and status */
 
+    if((qtype == '"') && !mlsNone && !(flags & MTNW_SIMPLE) && mlsGetTypes(cwp->buffer) && (mlsFindFence(cwp,forwFlag) > 0))
+        return meTRUE;
     /* scan until we find it, or reach the end of file */
     for(;;)
     {
@@ -2199,7 +2862,7 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth)
 {
     meWindow *cwp;
     meUByte inCom, cc;
-    int inAps;
+    int inAps, useCbk;
 
     /* safe-guard ME crash caused by too many fences creating recursion nightmare */
     if(++depth > 255)
@@ -2280,6 +2943,9 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth)
         }
         return 1;
     }
+    useCbk = (cbkOn && !forwFlag && (ch != '*') && (ch != '/'));
+    if(useCbk && cbkGoto(cwp,CBK_PAIR,0,&cc))
+        return (cc == ch) ? 1:0;
     /* scan until we find it, or reach the end of file */
     /* check the previous char, if its a ' then we could be in a quote */
     if((cwp->dotOffset > 0) && (meLineGetChar(cwp->dotLine, cwp->dotOffset-1) == '\''))
@@ -2293,7 +2959,7 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth)
             cwp->dotOffset += (forwFlag) ? 1:-1;
     }
 #if MEOPT_HILIGHT
-    else if(cwp->buffer->indent && (meHilightGetFlags(indents[cwp->buffer->indent]) & HICMODE))
+    else if(cwp->buffer->indent && ((meHilightGetFlags(indents[cwp->buffer->indent]) & (HICMODE|HICPYTHON)) == HICMODE))
         inCom = 0;
 #endif
     else
@@ -2301,7 +2967,9 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth)
 
     for(;;)
     {
-        if((cc=moveToNonWhite(forwFlag,&inCom,depth)) == 0)
+        if(!useCbk || !cbkGoto(cwp,CBK_NEXT,inCom,&cc))
+            cc = moveToNonWhite(forwFlag,&inCom,depth);
+        if(cc == 0)
             break;
         if(cc == '/')
         {
@@ -2342,7 +3010,9 @@ findfence(meUByte ch, meUByte forwFlag, meInt depth)
             /* If we're looking for a bracket then check for a bracket,
              * i.e. a ",',(,),[,],{,}
              */
-            if((cc == '"') || (cc == '\''))
+            if((cc == '\'') && isDigitSeparator(cwp->dotLine,cwp->dotOffset))
+                ;
+            else if((cc == '"') || (cc == '\''))
             {
                 meLine *qlp;
                 meUShort qoff;
@@ -2519,24 +3189,87 @@ prevCToken(meWindow *cwp,meUByte *token, int size)
     return !meStrncmp(cwp->dotLine->text+offset,token,size);
 }
 
+/* Find the bracket matching the one at the cursor going backwards, returns as findfence. The brackets in a comment may
+ * not match, so when it fails check for being in a comment, leaving the cursor at its start */
+static int
+findCBracket(meUByte ch)
+{
+    meWindow *cwp=frameCur->windowCur;
+    meLine *lp=cwp->dotLine;
+    long lno=cwp->dotLineNo;
+    int ii, off=cwp->dotOffset;
+    meUByte *ss;
+    
+    if((ii=findfence(ch,0,0)) > 0)
+        return ii;
+    do {
+        ss = lp->text;
+        while(--off >= 0)
+        {
+            if((ss[off] == '*') && (ss[off+1] == '/') && ((off == 0) || (ss[off-1] != '/')))
+                return ii;
+            if((ss[off] == '/') && (ss[off+1] == '*'))
+            {
+                cwp->dotLine = lp;
+                cwp->dotLineNo = lno;
+                cwp->dotOffset = off;
+                return 2;
+            }
+        }
+        lp = meLineGetPrev(lp);
+        lno--;
+        off = meLineGetLength(lp);
+    } while(lp != cwp->buffer->baseLine);
+    return ii;
+}
+
+/* Get the offset of the ')' closing the arguments when only words such as "const" or
+ * "throws A, B" are between it and off, -1 if not found */
+static int
+getArgsClose(meLine *lp, int off)
+{
+    meUByte cc;
+    
+    while(((cc=meLineGetChar(lp,off)) == ' ') || (cc == '\t') || isAlphaNum(cc) ||
+          (cc == '_') || (cc == ',') || (cc == '.') || (cc == '&'))
+        if(--off < 0)
+            return -1;
+    return (cc == ')') ? off:-1;
+}
+
 static int
 getCoffset(meHilight *indentDef, int onBrace, int *inComment)
 {
     meWindow *cwp=frameCur->windowCur;
     meLine *oldlp;
     meLine *lp, *blp=NULL;
-    long lno;
-    int ii, normCont=1, brakCont=0, indent=0, gotsome=0;
-    meUShort off;
+    long lno, oldlno, slno=0, clno;
+    int ii, normCont=1, brakCont=0, indent=0, gotsome=0, braceEnd=0;
+    meUShort off, soff=0, coff, off2;
     meUByte cc, mtnwFlag=0;
+    meLine *slp=NULL, *clp;
 
     *inComment = 0;
     oldlp = cwp->dotLine;
+    oldlno = cwp->dotLineNo;
     cwp->dotOffset = 0;
     /* scan until we find it, or reach the end of file */
     while(!indent)
     {
-        switch((cc=moveToNonWhite(0,&mtnwFlag,0)))
+        /* once the last statement has been looked at only the brackets this is in matter. slp is where the scan back for
+         * the next started, it is not set when looking for the 'if' of an 'else' */
+        if((slp == NULL) || !cbkGoto(cwp,CBK_NEXT,mtnwFlag,&cc))
+            cc = moveToNonWhite(0,&mtnwFlag,0);
+        clp = cwp->dotLine;
+        clno = cwp->dotLineNo;
+        coff = cwp->dotOffset;
+        if((slp != NULL) && ((cc == '\0') || (cc == '{') || (cc == '(') || (cc == '[') ||
+                             ((cc == '#') && (mtnwFlag == MTNW_KNOWN) && (coff == 0))))
+        {
+            cbkAdd(CBK_NEXT,mtnwFlag,cc,slp,slno,soff,clp,clno,coff);
+            slp = NULL;
+        }
+        switch(cc)
         {
         case 0:
             if(!(meIndentGetFlags(indentDef)&HICINDTPLV))
@@ -2559,7 +3292,7 @@ getCoffset(meHilight *indentDef, int onBrace, int *inComment)
         case '}':
             cc = '{';
 find_bracket_fence:
-            if((ii=findfence(cc,0,0)) <= 0)
+            if((ii=findCBracket(cc)) <= 0)
                 return -1;
             if(ii == 2)
             {
@@ -2567,11 +3300,18 @@ find_bracket_fence:
                 *inComment = 1;
                 return getwcol(cwp);
             }
+            if(cbkOn && !gotsome && (ii == 1))
+                cbkAdd(CBK_PAIR,0,cc,clp,clno,coff,cwp->dotLine,cwp->dotLineNo,cwp->dotOffset);
             if(cc == '{')
             {
                 ii = getwcol(cwp);
                 if((ii == 0) || (ii < meIndentGetBraceIndent(indentDef,cwp->buffer)))
                 {
+                    if(slp != NULL)
+                    {
+                        cbkAdd(CBK_NEXT,mtnwFlag,'}',slp,slno,soff,clp,clno,coff);
+                        cbkAdd(CBK_PAIR,0,'{',clp,clno,coff,cwp->dotLine,cwp->dotLineNo,cwp->dotOffset);
+                    }
                     if(brakCont < 0)
                         return -brakCont;
                     return 0;
@@ -2586,10 +3326,15 @@ find_bracket_fence:
             off = cwp->dotOffset;
             if((cc=moveToNonWhite(0,&mtnwFlag,0)) != 0)
             {
+                if((cc != ')') && (cwp->dotLine == lp) && ((ii=getArgsClose(lp,cwp->dotOffset)) >= 0))
+                {
+                    cwp->dotOffset = ii;
+                    cc = ')';
+                }
                 if(cc == ')')
                 {
                     meLine *tlp=cwp->dotLine;
-                    if((ii=findfence('(',0,0)) <= 0)
+                    if((ii=findCBracket('(')) <= 0)
                         return -1;
                     if(ii == 2)
                     {
@@ -2689,6 +3434,11 @@ find_bracket_fence:
                         brakCont = 0;
                 }
                 blp = cwp->dotLine;
+                /* when the '{' ends the line, e.g. foo(x -> {, the body is indented from the start of the line, not the '(' */
+                off2 = coff;
+                while(((cc=meLineGetChar(clp,++off2)) == ' ') || (cc == '\t'))
+                    ;
+                braceEnd = ((cc == '\0') || ((cc == '/') && (((cc=meLineGetChar(clp,off2+1)) == '/') || (cc == '*'))));
             }
             else if((blp == lp) && (brakCont > 0))
                 brakCont += meIndentGetStatementIndent(indentDef,cwp->buffer);
@@ -2730,7 +3480,7 @@ find_bracket_fence:
                 brakCont = 0-brakCont;
                 cwp->dotOffset = off;
             }
-            else if((cwp->dotLine == blp) && (brakCont > 0))
+            else if((cwp->dotLine == blp) && (brakCont > 0) && !braceEnd)
             {
                 off = cwp->dotOffset;
                 while(((cc=meLineGetChar(cwp->dotLine,++(cwp->dotOffset))) == ' ') || (cc == '\t'))
@@ -2751,6 +3501,8 @@ find_bracket_fence:
                 normCont &= ~1;
             break;
         case '\'':
+            if(isDigitSeparator(cwp->dotLine,cwp->dotOffset))
+                break;
         case '"' :
             /* only return if findQuoteFence returns meFALSE, returns
              * -1 if we could be in a comment */
@@ -2801,6 +3553,12 @@ find_bracket_fence:
                 normCont &= ~1;
             gotsome = 1;
         }
+        if(cbkOn && (slp == NULL) && (onBrace <= 1))
+        {
+            slp = cwp->dotLine;
+            slno = cwp->dotLineNo;
+            soff = cwp->dotOffset;
+        }
     }
 
     if(brakCont < 0)
@@ -2808,12 +3566,19 @@ find_bracket_fence:
     if(normCont)
     {
         cwp->dotLine =	oldlp;
+        cwp->dotLineNo = oldlno;
         cwp->dotOffset = 0;
         if(moveToNonWhite(0,&mtnwFlag,0) == ')')
         {
             if(findfence('(',0,0) <= 0)
                 return -1;
             moveToNonWhite(0,&mtnwFlag,0);
+            if(prevCToken(cwp,(meUByte *)"constexpr",9))
+            {
+                /* C++ if constexpr(...) */
+                cwp->dotOffset -= 8;
+                moveToNonWhite(0,&mtnwFlag,0);
+            }
             if(prevCToken(cwp,(meUByte *)"if",2))
             {
                 lp = cwp->dotLine;
@@ -2866,20 +3631,703 @@ find_bracket_fence:
 }
 
 
-/* do C indent, returns -ve if failed (god knows how) the indent on success. */
-int
-doCindent(meHilight *indentDef, int *inComment)
+#define JSS_MAX  256
+
+/* word types */
+#define JSW_NONE  0
+#define JSW_NAME  1
+#define JSW_OPER  2             /* keyword which is followed by a value, e.g. return */
+#define JSW_COND  3             /* if, for, while - followed by (...) and a statement */
+#define JSW_SWTCH 4
+#define JSW_ELSE  5             /* else, do - followed by a statement */
+
+typedef struct {
+    meLine *lp;                 /* line whose indent this bracket's contents are relative to */
+    meLine *alp;                /* line the bracket is on */
+    meLine *wlp;                /* line of the last if, for, while, else or do */
+    meLine *plp;                /* lp of the last (...) closed */
+    meLine *pclp;               /* and the line it was closed on */
+    meUShort aoff;              /* offset of any text following the bracket, else 0 */
+    meUByte type;               /* bracket type: ({[ $=${ `=template <=JSX tag >=JSX content */
+    meUByte last;               /* last char, 'w'=word, 'v'=other value, 'H'=if (...) etc */
+    meUByte word;               /* last word type */
+    meUByte swtch;              /* brackets are the body of a switch */
+    meUByte decl;               /* in a let, const or var statement */
+    meUByte label;              /* in a case or default */
+} meJsState;
+
+static meUByte
+getJsWordType(meUByte *ss, int len, int first, meJsState *js)
+{
+    static char *words[]={"return","typeof","yield","await","delete","void","new","throw","in","of","instanceof","extends",
+                          "if","for","while","switch","else","do","case","default","let","const","var",NULL};
+    int ii;
+
+    if(js->last == '.')
+        return JSW_NAME;
+    for(ii=0 ; words[ii] != NULL ; ii++)
+        if(((int) strlen(words[ii]) == len) && !memcmp(words[ii],ss,len))
+            break;
+    if(ii < 12)
+        /* 'for await (' is still a for */
+        return ((ii == 3) && (js->word == JSW_COND)) ? JSW_COND:JSW_OPER;
+    if(ii < 15)
+        /* '} while(..)' is the end of a do */
+        return ((ii == 14) && (js->last == '}') && !first) ? JSW_NAME:JSW_COND;
+    if(ii == 15)
+        return JSW_SWTCH;
+    if(ii < 18)
+        return JSW_ELSE;
+    if(ii < 20)
+    {
+        js->label = js->swtch;
+        return JSW_OPER;
+    }
+    if(ii < 23)
+        js->decl = 1;
+    return JSW_NAME;
+}
+
+/* Get the indent of the current line for JavaScript & TypeScript. This works forward from the start of the buffer as
+ * the start of template strings, regular expressions & JSX can not be found reliably going backwards. Returns -ve if
+ * the line should be left alone, if in a comment sets inComment and returns the column of its start. */
+static int
+getJsOffset(meHilight *indentDef, int *inComment)
 {
     meWindow *cwp=frameCur->windowCur;
+    meBuffer *bp=cwp->buffer;
+    meJsState stk[JSS_MAX], *js=stk;
+    meLine *lp, *clp=NULL, *tlp=cwp->dotLine;
+    meUByte *ss, *ws, cc, nc;
+    meUShort coff=0;
+    int ii, val, jsx, stt;
+
+    *inComment = 0;
+    stt = meIndentGetStatementIndent(indentDef,bp);
+    jsx = (meIndentGetFlags(indentDef) & HICJSXTAG);
+    memset(js,0,sizeof(meJsState));
+
+    for(lp=meLineGetNext(bp->baseLine) ; lp != tlp ; lp=meLineGetNext(lp))
+    {
+        ss = lp->text;
+        if((ss[0] == '#') && (ss[1] == '!'))
+            continue;
+        while((cc=*ss) != '\0')
+        {
+            if(clp != NULL)
+            {
+                if((ss = meStrstr(ss,"*/")) == NULL)
+                    break;
+                ss += 2;
+                clp = NULL;
+                continue;
+            }
+            nc = ss[1];
+            if(js->type == '`')
+            {
+                if((cc == '\\') && (nc != '\0'))
+                    ss++;
+                else if(cc == '`')
+                    (--js)->last = 'v';
+                else if((cc == '$') && (nc == '{'))
+                {
+                    ss++;
+                    cc = '$';
+                    goto open_bracket;
+                }
+                ss++;
+                continue;
+            }
+            if(js->type == '>')
+            {
+                if((cc == '<') && (nc == '/'))
+                {
+                    while((*ss != '\0') && (*ss != '>'))
+                        ss++;
+                    (--js)->last = 'v';
+                    if(*ss == '\0')
+                        break;
+                }
+                else if((cc == '{') || (cc == '<'))
+                    goto open_bracket;
+                ss++;
+                continue;
+            }
+            if((cc == ' ') || (cc == '\t'))
+            {
+                ss++;
+                continue;
+            }
+            if((cc == '/') && (nc == '/'))
+                break;
+            if((cc == '/') && (nc == '*'))
+            {
+                clp = lp;
+                coff = (meUShort) (ss - lp->text);
+                ss += 2;
+                continue;
+            }
+            if((cc == '"') || (cc == '\''))
+            {
+                while(((nc=*++ss) != '\0') && (nc != cc))
+                    if((nc == '\\') && (ss[1] != '\0'))
+                        ss++;
+                if(nc != '\0')
+                    ss++;
+                js->last = 'v';
+                js->word = JSW_NONE;
+                continue;
+            }
+            if(js->type == '<')
+            {
+                if((cc == '/') && (nc == '>'))
+                {
+                    ss++;
+                    (--js)->last = 'v';
+                }
+                else if(cc == '>')
+                    js->type = '>';
+                else if(cc == '{')
+                    goto open_bracket;
+                ss++;
+                continue;
+            }
+            if(isWord(cc) || (cc == '$') || (cc == '#') || (cc >= 0x80))
+            {
+                ws = ss;
+                while((ws > lp->text) && isSpace(ws[-1]))
+                    ws--;
+                ii = (ws == lp->text);
+                ws = ss;
+                do
+                    cc = *++ss;
+                while(isWord(cc) || (cc == '$') || (cc >= 0x80));
+                js->word = getJsWordType(ws,(int) (ss-ws),ii,js);
+                js->last = 'w';
+                if((js->word == JSW_COND) || (js->word == JSW_ELSE))
+                    js->wlp = lp;
+                continue;
+            }
+            /* could a value start here? */
+            val = (js->last == 'w') ? ((js->word == JSW_OPER) || (js->word == JSW_ELSE)):
+                ((js->last != 'v') && (js->last != ')') && (js->last != ']') && (js->last != '}'));
+            if((cc == '/') && val)
+            {
+                ii = 0;
+                while(((nc=*++ss) != '\0') && ((nc != '/') || ii))
+                {
+                    if((nc == '\\') && (ss[1] != '\0'))
+                        ss++;
+                    else if(nc == '[')
+                        ii = 1;
+                    else if(nc == ']')
+                        ii = 0;
+                }
+                if(nc != '\0')
+                    ss++;
+                js->last = 'v';
+                js->word = JSW_NONE;
+                continue;
+            }
+            if((cc == '<') && val && jsx && (isAlpha(nc) || (nc == '>')))
+            {
+                /* check it's not a generic, i.e. <T,>(x) or <T extends X>(x) */
+                ws = ss+1;
+                while(isWord(*ws) || (*ws == '.') || (*ws == '-') || (*ws == ':'))
+                    ws++;
+                if((*ws == '\0') || (*ws == '>') || (*ws == '/') || (isSpace(*ws) && meStrncmp(ws+1,"extends ",8)))
+                    goto open_bracket;
+            }
+            if((cc == '(') || (cc == '[') || (cc == '{') || (cc == '`'))
+            {
+open_bracket:
+                if((js - stk) >= JSS_MAX-1)
+                    return -1;
+                js[1].swtch = ((cc == '{') && (js->last == ')') && (js->word == JSW_SWTCH));
+                /* for 'if(a &&\n b) {' use the line with the '(' */
+                js[1].lp = ((cc == '{') && (js->pclp == lp)) ? js->plp:lp;
+                js++;
+                js->alp = lp;
+                js->wlp = js->plp = js->pclp = NULL;
+                js->type = cc;
+                js->last = js->word = js->decl = js->label = 0;
+                ws = ++ss;
+                while((*ws == ' ') || (*ws == '\t'))
+                    ws++;
+                js->aoff = ((*ws == '\0') || ((*ws == '/') && ((ws[1] == '/') || (ws[1] == '*')))) ? 0:(meUShort) (ws - lp->text);
+                continue;
+            }
+            ss++;
+            if((cc == ')') || (cc == ']') || (cc == '}'))
+            {
+                if((js == stk) || (js->type != ((cc == ')') ? '(':((cc == ']') ? '[':'{'))))
+                {
+                    if((cc == '}') && (js->type == '$'))
+                        js--;
+                    /* else a mismatched bracket, ignore it */
+                    continue;
+                }
+                js--;
+                if(cc == ')')
+                {
+                    js->plp = js[1].lp;
+                    js->pclp = lp;
+                    if((js->last == 'w') && (js->word == JSW_COND))
+                    {
+                        js->last = 'H';
+                        continue;
+                    }
+                    if(js->word != JSW_SWTCH)
+                        js->word = JSW_NONE;
+                }
+                else
+                    js->word = JSW_NONE;
+                js->last = cc;
+                continue;
+            }
+            js->word = JSW_NONE;
+            if((cc == ';') || ((cc == ':') && js->label))
+            {
+                js->last = ';';
+                js->decl = js->label = 0;
+            }
+            else if(((cc == '+') || (cc == '-')) && (nc == cc))
+            {
+                ss++;
+                js->last = 'v';
+            }
+            else if((cc == '>') && ((ss - lp->text) > 1) && (ss[-2] != '=') && !isSpace(ss[-2]))
+                /* end of a type, e.g. Array<string> */
+                js->last = 'v';
+            else if((cc == '!') && !val && (nc != '='))
+                /* TypeScript a! */
+                js->last = 'v';
+            else
+                js->last = cc;
+        }
+    }
+    if(clp != NULL)
+    {
+        *inComment = 1;
+        cwp->dotLine = clp;
+        cwp->dotOffset = coff;
+        return getwcol(cwp);
+    }
+    if(js->type == '`')
+        return -1;
+
+    ss = tlp->text;
+    while((*ss == ' ') || (*ss == '\t'))
+        ss++;
+    cc = ss[0];
+    nc = (cc == '\0') ? '\0':ss[1];
+    if(js->type == '\0')
+        ii = 0;
+    else
+    {
+        ii = getLineIndentCol(cwp,js->lp);
+        if((js->type == '<') ? ((cc == '>') || ((cc == '/') && (nc == '>'))):
+           (js->type == '>') ? ((cc == '<') && (nc == '/')):
+           (cc == ((js->type == '(') ? ')':((js->type == '[') ? ']':'}'))))
+            return ii;
+        if(((js->type == '(') || (js->type == '[')) && js->aoff)
+        {
+            val = ii + meIndentGetContinueMax(indentDef,bp);
+            cwp->dotLine = js->alp;
+            cwp->dotOffset = js->aoff;
+            ii = getwcol(cwp);
+            if((meIndentGetContinueMax(indentDef,bp) > 0) && (ii > val))
+                ii = val;
+            /* already aligned so no need to indent a continued line */
+            return ii;
+        }
+        ii += stt;
+        if((js->type == '<') || (js->type == '>'))
+            return ii;
+        if(js->swtch)
+        {
+            ii += meIndentGetSwitchIndent(indentDef,bp);
+            if((!meStrncmp(ss,"case",4) && !isWord(ss[4])) || (!meStrncmp(ss,"default",7) && !isWord(ss[7])))
+            {
+                ii += meIndentGetCaseIndent(indentDef,bp);
+                return (ii < 0) ? 0:ii;
+            }
+        }
+    }
+    if((js->last == 'H') || ((js->last == 'w') && (js->word == JSW_ELSE)))
+    {
+        ii = getLineIndentCol(cwp,js->wlp);
+        return ii + ((cc == '{') ? meIndentGetBraceIndent(indentDef,bp):stt);
+    }
+    switch(js->last)
+    {
+    case '\0':
+    case ';':
+        return ii;
+    case ',':
+        val = js->decl;
+        break;
+    case 'w':
+    case 'v':
+    case ')':
+    case ']':
+    case '}':
+        /* As the ';' is optional this is only a continuation if this line starts with an operator */
+        if((cc == '+') || (cc == '-') || (cc == '&') || (cc == '|'))
+            val = ((cc == '&') || (cc == '|') || (nc != cc));
+        else if(cc == '.')
+            val = (nc != '.');
+        else if((cc == '*') || (cc == '/') || (cc == '<') || (cc == '>'))
+            val = ((nc == ' ') || (nc == '=') || (nc == cc && cc != '/'));
+        else
+            val = ((cc == '?') || (cc == ':') || (cc == '=') || (cc == '%') || (cc == '^'));
+        break;
+    default:
+        val = 1;
+    }
+    if(val)
+        ii += meIndentGetContinueIndent(indentDef,bp);
+    return ii;
+}
+
+#define PYS_MAX   100           /* max nested brackets & blocks */
+
+/* block types, used to find the line an else etc can go with */
+#define PYB_IF    0x01          /* if, elif */
+#define PYB_LOOP  0x02          /* for, while */
+#define PYB_TRY   0x04
+#define PYB_EXCPT 0x08
+#define PYB_TELSE 0x10          /* the else of a try */
+#define PYB_CASE  0x20
+
+typedef struct {
+    meLine *lp;                 /* line the bracket is on */
+    int col;                    /* indent of the last line within the bracket, -1 if none */
+    meUShort aoff;              /* offset of any text following the bracket, else 0 */
+    meUByte type;
+} mePyBracket;
+
+typedef struct {
+    mePyBracket brk[PYS_MAX];
+    int blkCol[PYS_MAX];        /* indent of each block up to the last statement */
+    meUByte blkType[PYS_MAX];
+    int brkNo, blkNo;
+    int width;                  /* indent width */
+    int next;                   /* indent for the next statement */
+    int cont;                   /* if continued by a '\' the indent for the next line, else -1 */
+    meUByte quote;              /* in a multi-line string */
+} mePyState;
+
+/* Get the block types a line can follow, 0 if any, and the type of the block it starts */
+static int
+getPyLineType(meUByte *ss, meUByte *type)
+{
+    static struct { char *word; meUByte follow, type; } words[]={
+        {"if",0,PYB_IF}, {"elif",PYB_IF,PYB_IF}, {"for",0,PYB_LOOP}, {"while",0,PYB_LOOP}, {"try",0,PYB_TRY},
+        {"except",PYB_TRY|PYB_EXCPT,PYB_EXCPT}, {"finally",PYB_TRY|PYB_EXCPT|PYB_TELSE,0},
+        {"else",PYB_IF|PYB_LOOP|PYB_EXCPT,0}, {"case",PYB_CASE,PYB_CASE}, {NULL,0,0} };
+    meUByte *es;
+    int ii, ll;
+
+    *type = 0;
+    if(!meStrncmp(ss,"async ",6))
+        for(ss+=6 ; *ss == ' ' ; ss++)
+            ;
+    for(es=ss ; isWord(*es) ; es++)
+        ;
+    ll = (int) (es - ss);
+    for(ii=0 ; words[ii].word != NULL ; ii++)
+        if(((int) strlen(words[ii].word) == ll) && !memcmp(words[ii].word,ss,ll))
+        {
+            if(words[ii].type == PYB_CASE)
+            {
+                /* case is not a reserved word, check it's not a variable */
+                while((*es == ' ') || (*es == '\t'))
+                    es++;
+                if((es == ss+ll) || (*es == '=') || (*es == '\0'))
+                    break;
+            }
+            *type = words[ii].type;
+            return words[ii].follow;
+        }
+    return 0;
+}
+
+/* Get the state of Python code at the start of the given line, must work forward from the start of the buffer to know
+ * whether the line is within a multi-line string or brackets */
+static void
+getPyState(meWindow *cwp, meHilight *indentDef, meLine *tlp, mePyState *ps)
+{
+    static char *ends[]={"return","raise","break","continue","pass",NULL};
+    meLine *lp;
+    mePyBracket *pb;
+    meUByte *ss, *ws, cc, last=0, type;
+    int col=0, end=0, ii, ll;
+
+    ps->brkNo = ps->blkNo = ps->next = 0;
+    ps->width = meIndentGetStatementIndent(indentDef,cwp->buffer);
+    ps->cont = -1;
+    ps->quote = 0;
+    for(lp=meLineGetNext(cwp->buffer->baseLine) ; lp != tlp ; lp=meLineGetNext(lp))
+    {
+        ss = lp->text;
+        if(!ps->quote)
+        {
+            while((*ss == ' ') || (*ss == '\t'))
+                ss++;
+            if(*ss == '\0')
+            {
+                ps->cont = -1;
+                continue;
+            }
+            ii = getLineIndentCol(cwp,lp);
+            if(ps->brkNo && (!meStrncmp(ss,"def ",4) || !meStrncmp(ss,"class ",6)))
+                /* must be a missing close bracket */
+                ps->brkNo = 0;
+            if(ps->brkNo)
+            {
+                if((*ss != ')') && (*ss != ']') && (*ss != '}'))
+                    ps->brk[ps->brkNo-1].col = ii;
+            }
+            else if(ps->cont >= 0)
+                ps->cont = ii;
+            else if(*ss == '#')
+            {
+                ps->next = ii;
+                continue;
+            }
+            else
+            {
+                /* the start of a statement, use the width the file is using */
+                if((last == ':') && (ii > col))
+                    ps->width = ii - col;
+                col = ii;
+                while(ps->blkNo && (ps->blkCol[ps->blkNo-1] > col))
+                    ps->blkNo--;
+                if(ps->blkNo && (ps->blkCol[ps->blkNo-1] == col))
+                    ps->blkNo--;
+                else if(ps->blkNo == PYS_MAX)
+                    ps->blkNo--;
+                ii = getPyLineType(ss,&type);
+                if((type == 0) && (ii & PYB_EXCPT) && !(ii & PYB_TRY) && (ps->blkType[ps->blkNo] == PYB_EXCPT))
+                    type = PYB_TELSE;
+                ps->blkCol[ps->blkNo] = col;
+                ps->blkType[ps->blkNo++] = type;
+                for(ws=ss ; isWord(*ws) ; ws++)
+                    ;
+                ll = (int) (ws - ss);
+                for(ii=0 ; ends[ii] != NULL ; ii++)
+                    if(((int) strlen(ends[ii]) == ll) && !memcmp(ends[ii],ss,ll))
+                        break;
+                end = (ends[ii] != NULL);
+            }
+        }
+        last = 0;
+        while((cc=*ss) != '\0')
+        {
+            if(ps->quote)
+            {
+                if((cc == '\\') && (ss[1] != '\0'))
+                    ss++;
+                else if((cc == ps->quote) && (ss[1] == cc) && (ss[2] == cc))
+                {
+                    ps->quote = 0;
+                    last = cc;
+                    ss += 2;
+                }
+                ss++;
+                continue;
+            }
+            if(cc == '#')
+                break;
+            ss++;
+            if((cc == ' ') || (cc == '\t'))
+                continue;
+            last = cc;
+            if((cc == '"') || (cc == '\''))
+            {
+                if((ss[0] == cc) && (ss[1] == cc))
+                {
+                    ps->quote = cc;
+                    ss += 2;
+                    continue;
+                }
+                while((*ss != '\0') && (*ss != cc))
+                    ss += ((*ss == '\\') && (ss[1] != '\0')) ? 2:1;
+                if(*ss != '\0')
+                    ss++;
+                else if(ss[-1] == '\\')
+                    last = '\\';
+            }
+            else if((cc == '(') || (cc == '[') || (cc == '{'))
+            {
+                if(ps->brkNo < PYS_MAX)
+                {
+                    pb = ps->brk + ps->brkNo++;
+                    pb->lp = lp;
+                    pb->col = -1;
+                    pb->type = (cc == '(') ? ')':(cc+2);
+                    while((*ss == ' ') || (*ss == '\t'))
+                        ss++;
+                    pb->aoff = ((*ss == '\0') || (*ss == '#')) ? 0:(meUShort) (ss - lp->text);
+                }
+            }
+            else if(ps->brkNo && (cc == ps->brk[ps->brkNo-1].type))
+                ps->brkNo--;
+        }
+        if(ps->quote || ps->brkNo)
+            continue;
+        if(last == '\\')
+        {
+            if(ps->cont < 0)
+                ps->cont = col + ps->width;
+            continue;
+        }
+        ps->cont = -1;
+        if(last == ':')
+            ps->next = col + ps->width;
+        else if(end && (ps->blkNo > 1))
+            ps->next = ps->blkCol[ps->blkNo-2];
+        else
+            ps->next = col;
+    }
+}
+
+/* Indent the current line for Python. As the indent is part of the code existing indents are not changed unless asked
+ * for, the action depends on the reason:
+ *   INDENT_TYPED - a close bracket or : was typed, line up the bracket or an else etc which is not in line with an if.
+ *   INDENT_NEW   - new line, set to the most likely indent.
+ *   INDENT_TAB   - tab pressed, step back to the previous block, returning to the most likely after the left hand edge.
+ * returns INDENT_NONE if the line is within a string */
+int
+doPyIndent(meHilight *indentDef, int why)
+{
+    meWindow *cwp=frameCur->windowCur;
+    meLine *lp=cwp->dotLine, *tlp=lp;
+    meUShort off=cwp->dotOffset, coff;
+    mePyState ps;
+    mePyBracket *pb;
+    meUByte *ss, type;
+    int ii, ind, cind, best, follow;
+
+    getPyState(cwp,indentDef,lp,&ps);
+    cind = getLineIndentCol(cwp,lp);
+    coff = cwp->dotOffset;
+    ss = lp->text + coff;
+    if(ps.quote)
+    {
+        cwp->dotLine = lp;
+        cwp->dotOffset = off;
+        if(why != INDENT_NEW)
+            return INDENT_NONE;
+        /* same as the last line with any text, there must be one with the open quotes */
+        do
+            lp = meLineGetPrev(lp);
+        while((getLineIndentCol(cwp,lp) >= 0) && (cwp->dotOffset == meLineGetLength(lp)));
+        ind = getwcol(cwp);
+        lp = tlp;
+    }
+    else if(ps.brkNo)
+    {
+        pb = ps.brk + ps.brkNo - 1;
+        if(*ss == pb->type)
+            ind = getLineIndentCol(cwp,pb->lp);
+        else if(pb->col >= 0)
+            ind = pb->col;
+        else if(pb->aoff)
+        {
+            cwp->dotLine = pb->lp;
+            cwp->dotOffset = pb->aoff;
+            ind = getwcol(cwp);
+        }
+        else
+            ind = getLineIndentCol(cwp,pb->lp) + ps.width;
+    }
+    else if(ps.cont >= 0)
+        ind = ps.cont;
+    else
+    {
+        ind = ps.next;
+        if((follow = getPyLineType(ss,&type)) != 0)
+        {
+            /* find the nearest block this can go with */
+            best = -1;
+            for(ii=0 ; ii<ps.blkNo ; ii++)
+                if((ps.blkType[ii] & follow) && ((why == INDENT_NEW) || (ps.blkCol[ii] <= cind)))
+                    best = ps.blkCol[ii];
+            if((why == INDENT_TAB) && (best == cind))
+            {
+                /* move out to the next one */
+                best = -1;
+                for(ii=0 ; ii<ps.blkNo ; ii++)
+                    if((ps.blkType[ii] & follow) && (ps.blkCol[ii] < cind))
+                        best = ps.blkCol[ii];
+            }
+            if((why == INDENT_TAB) && (best < 0))
+                for(ii=0 ; ii<ps.blkNo ; ii++)
+                    if(ps.blkType[ii] & follow)
+                        best = ps.blkCol[ii];
+            if(best >= 0)
+                ind = best;
+            else if(why == INDENT_TYPED)
+                ind = cind;
+        }
+        else if(why == INDENT_TYPED)
+            ind = cind;
+        else if((why == INDENT_TAB) && (cind > 0) && (cind <= ind))
+        {
+            for(ind=0,ii=0 ; (ii<ps.blkNo) && (ps.blkCol[ii] < cind) ; ii++)
+                ind = ps.blkCol[ii];
+        }
+    }
+    cwp->dotLine = lp;
+    cwp->dotOffset = (off < coff) ? coff:off;
+    if((ind == cind) || ((why == INDENT_TYPED) && ((ps.brkNo) ? (*ss != ps.brk[ps.brkNo-1].type):(ps.cont >= 0))))
+        return meTRUE;
+    return meLineSetIndent(coff,ind,1);
+}
+
+/* do C indent, returns -ve if failed (god knows how) the indent on success. */
+int
+doCindent(meHilight *indentDef, int why, int *inComment)
+{
+    meUByte close[mlsMAX_DELIM+3];
+    meWindow *cwp=frameCur->windowCur;
     meLine *oldlp;
-    int   ind=1, curOff, curInd, curPos, cc, ii;
+    int   ind=1, curOff, curInd, curPos, cc, ii, inText;
     int   addInd=0, comInd=3, onBrace=0;
     long  lineno;
 
+    if(mlsGetTypes(cwp->buffer))
+    {
+        mlsCount++;
+        mlsKeep = 1;
+        if(mlsGetOpen(cwp->buffer,cwp->dotLine,close,mlsMAX_LINES) != NULL)
+        {
+            mlsKeep = 0;
+            *inComment = 0;
+            return mlsIndentLine(why,(cwp->dotOffset > 0));
+        }
+        mlsNone = !mlsSeen;
+    }
     /* save the original cursor position */
     oldlp = cwp->dotLine;
     lineno = cwp->dotLineNo;
+    if((cbkBuff != cwp->buffer) || (cbkEdit != lineEditCount) || (cbkIndent != cwp->buffer->indent) ||
+       (cbkFlags != meIndentGetFlags(indentDef)) || (cbkTypes != mlsTypes))
+    {
+        cbkNo = 0;
+        cbkBuff = cwp->buffer;
+        cbkEdit = lineEditCount;
+        cbkIndent = cwp->buffer->indent;
+        cbkFlags = meIndentGetFlags(indentDef);
+        cbkTypes = mlsTypes;
+    }
+    else
+        cbkTrim(lineno);
+    cbkOn = 1;
     curPos = cwp->dotOffset;
+    inText = (curPos > 0);
     cwp->dotOffset = 0;
     cc = gotoFrstNonWhite();
     curOff = cwp->dotOffset;
@@ -2944,7 +4392,7 @@ doCindent(meHilight *indentDef, int *inComment)
             }
         }
     }
-    else if(cc == '#')
+    else if((cc == '#') && !(meIndentGetFlags(indentDef) & HICJSCRIPT))
     {
         *inComment = 0;
         ind = 0;
@@ -3022,6 +4470,15 @@ use_contcomm:
                 (meLineGetChar(cwp->dotLine,cwp->dotOffset+1) == ii))
             {
                 /* Matched our position with the current position, use this as the indent. */
+                if(meIndentGetFlags(indentDef) & HICJSCRIPT)
+                {
+                    cbkOn = 0;
+                    cwp->dotLine = oldlp;
+                    cwp->dotLineNo = lineno;
+                    cwp->dotOffset = curPos;
+                    return meTRUE;
+                }
+                cwp->dotLineNo = lineno-1;
                 if((ii = getCoffset(indentDef,onBrace,inComment)) < 0)
                     ii = 0;
                 addInd = curInd - ii;
@@ -3031,6 +4488,7 @@ use_contcomm:
             }
         }
         cwp->dotLine = oldlp;
+        cwp->dotLineNo = lineno;
         cwp->dotOffset = curOff;
     }
     else if(cc == '{')
@@ -3057,7 +4515,22 @@ use_contcomm:
          */
         addInd += meIndentGetContinueIndent(indentDef,cwp->buffer);
     }
-    if(ind)
+    if(meIndentGetFlags(indentDef) & HICJSCRIPT)
+    {
+        ind = getJsOffset(indentDef,inComment);
+        if(*inComment)
+            ind += comInd;
+        else if(ind < 0)
+        {
+            /* in a template string */
+            cbkOn = 0;
+            cwp->dotLine = oldlp;
+            cwp->dotLineNo = lineno;
+            cwp->dotOffset = curPos;
+            return mlsIndentLine(why,inText);
+        }
+    }
+    else if(ind)
     {
         ii = getCoffset(indentDef,onBrace,inComment);
         ind = (ii < 0) ? 0:ii;
@@ -3067,6 +4540,9 @@ use_contcomm:
             ind = 0;
     }
 
+    mlsNone = 0;
+    mlsKeep = 0;
+    cbkOn = 0;
     cwp->dotLine = oldlp;
     cwp->dotLineNo = lineno;
     cwp->dotOffset = curPos;
@@ -3081,7 +4557,11 @@ use_contcomm:
             return meTRUE;
     }
 #endif
-    return meLineSetIndent(curOff,ind,1);
+    ii = cbkIsValid();
+    ind = meLineSetIndent(curOff,ind,1);
+    if(ii)
+        cbkKeepAbove(lineno);
+    return ind;
 }
 
 #endif /* MEOPT_HILIGHT */

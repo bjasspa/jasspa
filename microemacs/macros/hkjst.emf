@@ -282,6 +282,13 @@ set-variable .fhook-jst.item-list-r4 "H4  \CCb\\1\CCA"
 
   0 define-macro jst-add-file-support
     set-variable #l0 @1
+    set-variable #l1 @1
+    !if &xse #l0 "cnfg-\\(.*\\)"
+      ; sub-type of a configuration file, the marker is just its name
+      set-variable #l1 @s1
+      !iif &not &exi "fhook-cnfg"  !force execute-file "hkcnfg"
+      !force cnfg-setup #l1
+    !endif
     ; Force the hilighting mode to load if not already loaded.
     !if &not &exi &cat ".hilight." #l0
       !force execute-file &cat "hk" #l0
@@ -289,13 +296,13 @@ set-variable .fhook-jst.item-list-r4 "H4  \CCb\\1\CCA"
     !endif
     ; If the hilighting mode is loaded then modify it.
     !if &and &sin "h" &ind &spr ".fhook-%s.setup" #l0 &band .hilight.flags 0x02
-      hilight .hilight.jst 0xa0 &spr ">%s>" #l0 &ind &cat ".hilight." #l0 .scheme.hide
+      hilight .hilight.jst 0xa0 &spr ">%s>" #l1 &ind &cat ".hilight." #l0 .scheme.hide
       hilight &ind &cat ".hilight." #l0 0x80 "^>end>" .hilight.jst .scheme.hide
     !else
-      hilight .hilight.jst 0x024 &spr ">%s> ." #l0 "^>end>" "" .scheme.quote
+      hilight .hilight.jst 0x024 &spr ">%s> ." #l1 "^>end>" "" .scheme.quote
     !endif
     ; handle single paragraph style
-    hilight .hilight.jst 0x024 &spr ">%s> ." #l0 "^\\s*$" ""    .scheme.quote
+    hilight .hilight.jst 0x024 &spr ">%s> ." #l1 "^\\s*$" ""    .scheme.quote
   !emacro
 
   ; Allow MicroEmacs Macro .emf inserts
@@ -322,7 +329,7 @@ set-variable .fhook-jst.item-list-r4 "H4  \CCb\\1\CCA"
   ; Allow Java inserts
   jst-add-file-support "java"
   ; Allow Windows INI file inserts
-  jst-add-file-support "ini"
+  jst-add-file-support "cnfg-ini"
   ; Allow PHP inserts
   jst-add-file-support "php"
   ; Allow make inserts

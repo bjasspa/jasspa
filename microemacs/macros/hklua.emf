@@ -19,18 +19,21 @@ define-macro fhook-lua
 set-variable .fhook-lua.setup &reg "/history/fhook/lua" "bdfghinopx"
 set-variable .fhook-lua.setup-mask "abdefghikmnoptux"
 set-variable .fhook-lua.tags "luatags"
-set-variable .fhook-lua.comment "|--|--|--| -- | -- |f|"
+set-variable .fhook-lua.file-cid "#!/usr/bin/env lua"
+set-variable .fhook-lua.comment "|--||-|-- | --|r|"
 set-variable .fhook-lua.exact -1
 
 ; setup item-list
-set-variable .fhook-lua.item-list-s1 "^[ \t]*function[ \t]+\\(\\w+\\)"
+set-variable .fhook-lua.item-list-s1 "^[ \t]*function[ \t]+\\([\\w.:]+\\)"
 set-variable .fhook-lua.item-list-r1 "Func \CCb\\1\CCA"
-set-variable .fhook-lua.item-list-s2 "^[ \t]*\\(\\w+\\)[ \t]*=[ \t]*function"
+set-variable .fhook-lua.item-list-s2 "^[ \t]*\\([\\w.]+\\)[ \t]*=[ \t]*function"
 set-variable .fhook-lua.item-list-r2 "Func \CCb\\1\CCA"
 set-variable .fhook-lua.item-list-s3 "^[ \t]*local[ \t]+\\(\\w+\\)[ \t]*=[ \t]*function"
 set-variable .fhook-lua.item-list-r3 "LFnc \CCb\\1\CCA"
+set-variable .fhook-lua.item-list-s4 "^[ \t]*local[ \t]+function[ \t]+\\(\\w+\\)"
+set-variable .fhook-lua.item-list-r4 "LFnc \CCb\\1\CCA"
 
-set-variable .fhook-lua.collapse-open   "^function\\|^[ \t]*\\(local[ \t]+\\)?\\w+[ \t]*=[ \t]*function"
+set-variable .fhook-lua.collapse-open   "^\\(local[ \t]+\\)?function\\|^[ \t]*\\(local[ \t]+\\)?[\\w.]+[ \t]*=[ \t]*function"
 set-variable .fhook-lua.collapse-close  "^end"
 set-variable .fhook-lua.collapse-mclose "1"
 set-variable .fhook-lua.collapse-mnext  "-1"
@@ -43,11 +46,14 @@ set-variable .fhook-lua.collapse-mnext  "-1"
   ; define our highlighting scheme
   0 hilight .hilight.lua 1                    $global-scheme
 
-  hilight .hilight.lua 2 "--"                     .scheme.comment
+  hilight .hilight.lua 18 "--"                    .scheme.comment
   hilight .hilight.lua 4 "--\\[\\[" "\\]\\]" ""   .scheme.comment
   hilight .hilight.lua 4 "--\\[=\\[" "\\]=\\]" "" .scheme.comment
+  hilight .hilight.lua 4 "--\\[==\\[" "\\]==\\]" "" .scheme.comment
 
   hilight .hilight.lua 4 "\\[\\[" "\\]\\]" ""     .scheme.string
+  hilight .hilight.lua 4 "\\[=\\[" "\\]=\\]" ""   .scheme.string
+  hilight .hilight.lua 4 "\\[==\\[" "\\]==\\]" "" .scheme.string
   hilight .hilight.lua 0x804 "\"" "\"" "\\"       .scheme.string
   hilight .hilight.lua 0x804 "'" "'" "\\"         .scheme.string
 
@@ -59,6 +65,11 @@ set-variable .fhook-lua.collapse-mnext  "-1"
   hilight .hilight.lua 2 "^#!/"         .scheme.header
   hilight .hilight.lua 2 "require "     .scheme.prepro
 
+  !if &band .hilight.flags 0x08
+    hilight .hilight.lua 1 "\\d\\w*" .scheme.constant
+    hilight .hilight.lua 1 "\\d\\w*\\.\\d\\w*" .scheme.constant
+    hilight .hilight.lua 1 "\\d[0-9._]*[eE][-+]?\\d\\w*" .scheme.constant
+  !endif
   hilight .hilight.lua 1 "break"              .scheme.keyword
   hilight .hilight.lua 1 "do"                 .scheme.keyword
   hilight .hilight.lua 1 "else"               .scheme.keyword
@@ -77,7 +88,7 @@ set-variable .fhook-lua.collapse-mnext  "-1"
   hilight .hilight.lua 1 "while"              .scheme.keyword
 
   !if &band .hilight.flags 0x04
-    hilight .hilight.lua 0 "^\\s*\\{function\\s+\\w+" .scheme.function
+    hilight .hilight.lua 0 "\\s\\{function\\s+[a-zA-Z0-9_.:]+\\}\\s*(" .scheme.function
     hilight .hilight.lua 1 "\\w+\\} *= *function" .scheme.function
   !endif
 

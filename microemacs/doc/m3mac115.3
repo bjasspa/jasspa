@@ -1,0 +1,102 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 2026 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.Id $Id: m3mac115.3,v 1.1 2026/12/28 12:00:00 steven Exp $
+.Im MicroEmacs command|html
+.so me.tni
+.TH html-format 3
+.XI html-format - "Reformat HTML, one block to a line"
+.XI html-minify - "Remove the comments and excess white space from HTML"
+.XI html-verify - "Check that the tags of HTML are closed"
+.SH NAME
+.Me "|html-format"
+html-format \- Reformat HTML, one block to a line
+.br
+.Me "|html-minify"
+html-minify \- Remove the comments and excess white space from HTML
+.br
+.Me "|html-verify"
+html-verify \- Check that the tags of HTML are closed
+.Me $a
+.SH SYNOPSIS
+.na
+\fIn\fR \fBhtml-format\fR [\|"\fIstring\fR" | "\fIregex\fR" "\fIreplace\fR"\|]
+.br
+\fIn\fR \fBhtml-minify\fR [\|"\fIstring\fR" | "\fIregex\fR" "\fIreplace\fR"\|]
+.br
+\fBhtml-verify\fR
+.ad
+.SH DESCRIPTION
+.B html-format
+puts each block, such as a \fC<div>\fR, \fC<p>\fR or \fC<li>\fR, on its own line, indents them and splits long lines. So
+that the page looks the same a line break is only added where there is white space already or next to a block, where
+white space is not shown.
+.PP
+.B html-minify
+removes the comments and reduces all other white space to a single space. Optional tags are not removed. A comment which
+is an instruction, i.e. one which starts \fC<!--[if\fR, \fC<!--#\fR or \fC<!--!\fR, is kept.
+.PP
+The content of \fC<pre>\fR, \fC<textarea>\fR, \fC<script>\fR and \fC<style>\fR, attribute values and server code, i.e.
+\fC<? ... ?>\fR and \fC<% ... %>\fR, are not changed by either command.
+.PP
+When no argument is given the current buffer is never changed. The HTML is taken from the first of the following which has
+some:
+.BP 1
+The selected region, it only has to be hilighted, not copied. A region left by a yank or a search is not used.
+.BP 2
+The kill buffer, into which the system clipboard is fetched first, when it looks like HTML.
+.BP 3
+The current buffer, if it is a HTML buffer or a plain text one which looks like HTML.
+.LP
+The result is shown in a new "\fC*html-format-#*\fR" or "\fC*html-minify-#*\fR" buffer and is also copied into the kill
+buffer, making it ready for pasting elsewhere. The message line gives where the HTML came from.
+.PP
+If the HTML is not valid it is not changed and the cursor is moved to the problem, in the current buffer when the HTML is
+from there or in the new buffer when it is from elsewhere, where it can be corrected and tested with
+.BR html-verify .
+.PP
+The numeric argument \fIn\fR changes the default behaviour of
+.B html-format
+and
+.B html-minify
+as follows:
+.IP \fB0\fR
+The HTML is the \fIstring\fR argument, which is prompted for when not given.
+.IP \fB0x01\fR
+The region, or the whole buffer when there is no region, is replaced by the result. The kill buffer is neither used nor
+changed. When a region is replaced the lines after its first are given the indent of its first line. A buffer that
+cannot be edited is not changed, the result is shown in a new buffer instead.
+.IP \fB0x02\fR
+Makes a regular expression replacement in the HTML first, using
+.Ht replace-string 2 ,
+the \fIregex\fR and \fIreplace\fR are prompted for when not given and an empty \fIregex\fR skips the step. This is
+useful for HTML held in a string of another language. The region or kill buffer is used whatever it looks like, and if
+the HTML is not valid it is shown in the new buffer as the positions may no longer match the source.
+.LP
+.B html-verify
+never changes the current buffer or uses the kill buffer. If there is a region then that is tested, otherwise the
+whole buffer is, which must be a HTML buffer. If a problem is found the cursor is moved to it and the reason is given on
+the message line.
+.PP
+Every tag must be closed in the right order, including those which HTML allows to be left open such as \fC<p>\fR and
+\fC<li>\fR. Only the tags which can not have an end tag, such as \fC<br>\fR, \fC<img>\fR and \fC<input>\fR, are not
+closed. Closing any other tag with \fC/>\fR is an error, as a browser ignores it, except within \fC<svg>\fR and
+\fC<math>\fR or in XHTML.
+.SH NOTES
+These are macros defined in \fChtmlfmt.emf\fR and \fCfmtutil.emf\fR. They can also be used in the ASP, CFML, JSP, LHTML
+and PHP major modes.
+.PP
+Style sheets are not looked at. If one changes a block to be shown inline then the line breaks added next to it are shown
+as a space, and if one keeps the white space of a tag other than \fC<pre>\fR then its text will look different.
+.PP
+HTML with a line longer than the 65520 character line limit can be verified but not formatted or minified.
+.SH "SEE ALSO"
+.na
+.Ht json-format 3 ,
+.Ht sql-format 3 ,
+.Ht html 9 .
+.ad
+.FH

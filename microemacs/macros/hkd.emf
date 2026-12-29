@@ -34,7 +34,7 @@ set-variable .fhook-d.comment-2    "|/**| */|*| * | * |f|"
 set-variable .fhook-d.comment-3    "|/*| */|*| * | * |f|"
 
 ; Set up collapse for D
-set-variable .fhook-d.collapse-open  "^\\w[^\n]+{"
+set-variable .fhook-d.collapse-open  "^\\w[^\n;=]*$"
 set-variable .fhook-d.collapse-close "^}"
 set-variable .fhook-d.collapse-mopen  "0"
 set-variable .fhook-d.collapse-mclose "1"
@@ -42,7 +42,7 @@ set-variable .fhook-d.collapse-mnext "-1"
 
 
 ; setup item-list
-set-variable .fhook-d.item-list-s1  "^\\w+[ \t]+\\(\\w+\\)("
+set-variable .fhook-d.item-list-s1  "^[ \t]*[a-zA-Z_@<][a-zA-Z0-9_@!*,.\\[\\] \t]*[ \t\\]]\\([a-hj-zA-Z_]\\w*\\|i[^f\n (]\\w*\\|if\\w+\\)([^\n;]*$"
 ;(\\w+[\\* \\t]+\\)?\\(\\w+\\)[ \t]*(
 set-variable .fhook-d.item-list-r1  "Func \CCb\\1\CCA"
 set-variable .fhook-d.item-list-s2  "^[ \t]*\\(abstract[ \t]+\\|final[ \t]+\\)?class[ \t]+\\(\\w+\\)"
@@ -71,10 +71,9 @@ set-variable .fhook-d.item-list-r10 "Dtor \CCb\\2\CCA"
     0 hilight .hilight.d 0                 $global-scheme
     ; Comments
     hilight .hilight.d 2 "///"             .scheme.comment
-    hilight .hilight.d 2 "^[ \t]*//"       .scheme.comment
-    hilight .hilight.d 2 "/\\*"            .scheme.comment
-    ; Ddoc block - /**
-    hilight .hilight.d 2 "/\\*\\*"         .scheme.doc
+    hilight .hilight.d 2 "//"              .scheme.comment
+    hilight .hilight.d 20 "/\\*" "*/" ""   .scheme.comment
+    hilight .hilight.d 20 "/+" "+/" ""     .scheme.comment
     ; Strings
     hilight .hilight.d 4 "\"" "\"" "\\"    .scheme.string
     ; Single quotes
@@ -82,7 +81,8 @@ set-variable .fhook-d.item-list-r10 "Dtor \CCb\\2\CCA"
     ; Backtick raw strings
 
 
-    ;hilight .hilight.d 4 "`" "`"          .scheme.string
+    hilight .hilight.d 4 "`" "`" ""        .scheme.string
+    hilight .hilight.d 4 "\\W\\{r\"" "\"" "" .scheme.string
     ; Preprocessor variables
     hilight .hilight.d 1 "__FILE__"        .scheme.prepro
     hilight .hilight.d 1 "__LINE__"        .scheme.prepro
@@ -183,7 +183,7 @@ set-variable .fhook-d.item-list-r10 "Dtor \CCb\\2\CCA"
     !endif
     ; Ddoc block
     !if &sin "l" .fhook-d.setup
-        hilight .hilight.d 1 "\\*\\*"     .scheme.doc
+        hilight .hilight.d 1 "\\*\\*"     .scheme.comment
     !endif
     ; Braces
     !if &sin "r" .fhook-d.setup

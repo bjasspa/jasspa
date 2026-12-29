@@ -1,0 +1,18 @@
+/* hktest_comment header
+ * hktest_comment_cont hktest_indent
+ */
+digraph hktest_item_graph {
+    hktest_code_a [label="// hktest_string_a"]; // hktest_comment one
+    hktest_code_b [label="hktest_string_b \" /*"]; /* hktest_comment two */
+    hktest_code_c [label="{hktest_string_c",
+                   shape=box];
+    subgraph hktest_item_one {
+        hktest_body_one;
+        a -> b;
+    }
+    subgraph hktest_item_two {
+        hktest_body_two;
+        b -> c;
+    }
+    hktest_code_a -> hktest_code_b; /* hktest_comment three */
+}

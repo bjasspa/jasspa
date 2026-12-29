@@ -129,9 +129,9 @@ meShell(int f, int n)
 #ifdef _WIN32
     ss = WinLaunchProgram(NULL,LAUNCH_SHELL,NULL,NULL,
 #if MEOPT_IPIPES
-                           NULL, 
+                          NULL, 
 #endif
-                           NULL);
+                          NULL);
 #endif /* _WIN32 */
 #ifdef _DOS
     TTclose();
@@ -690,8 +690,8 @@ ipipeRemove(meIPipe *ipipe)
         meIPipe *pp ;
 
         pp = ipipes ;
-            while(pp->next != ipipe)
-                pp = pp->next;
+        while(pp->next != ipipe)
+            pp = pp->next;
         pp->next = ipipe->next;
     }
     noIpipes-- ;
@@ -1893,6 +1893,7 @@ ipipeRead(meIPipe *ipipe)
     }
 #endif
 #endif
+    lineEditCount++;
     meAnchorGet(bp,'I');
     if(meModeTest(bp->mode,MDLOCK))
     {

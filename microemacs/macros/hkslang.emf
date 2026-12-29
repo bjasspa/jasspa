@@ -15,8 +15,8 @@ define-macro fhook-slang
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-slang.setup &reg "/history/fhook/slang" "bdfghnopx"
-set-variable .fhook-slang.setup-mask "abdefghikmnoptux"
+set-variable .fhook-slang.setup &reg "/history/fhook/slang" "dfghnopx"
+set-variable .fhook-slang.setup-mask "adefghikmnoptux"
 set-variable .fhook-slang.tags "ctags"
 set-variable .fhook-slang.comment "|%||%|% | %|r|"
 set-variable .fhook-slang.command-flag  "|th|th|t|t|t|t|t|t|"
@@ -25,6 +25,8 @@ set-variable .fhook-slang.command-nbind "|||||||1||"
 set-variable .fhook-slang.command-kbind "|||||||||"
 set-variable .fhook-slang.command-desc  "|Slashify region|Deslashify region||\HSet #define|\HUnset #define|Evaluate \H#'s|Evaluate #'s use \HNarrow|\HRemove # evaluation|"
 
+set-variable .fhook-slang.item-list-s1 "^\\(\\(static\\|private\\|public\\)[ \t]+\\)?define[ \t]+\\(\\w+\\)"
+set-variable .fhook-slang.item-list-r1 "Func \CCb\\3\CCA"
 set-variable .fhook-slang.collapse-open  "^{"
 set-variable .fhook-slang.collapse-close "^}"
 set-variable .fhook-slang.collapse-mopen "-1"

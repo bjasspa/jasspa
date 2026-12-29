@@ -21,7 +21,7 @@ set-variable .fhook-cs.tags "ctags"
 set-variable .fhook-cs.comment "|/*| */|*| * | * |fr|"
 set-variable .fhook-cs.comment-1 "|/**| */|*| * | * |f|"
 ; Set up the collapse of functions
-set-variable .fhook-cs.collapse-open   "^[a-zA-Z].*{$"
+set-variable .fhook-cs.collapse-open   "^[a-zA-Z][^\n;=]*$"
 set-variable .fhook-cs.collapse-close  "^}"
 set-variable .fhook-cs.collapse-mclose "1"
 set-variable .fhook-cs.collapse-mnext  "-1"
@@ -29,23 +29,51 @@ set-variable .fhook-cs.collapse-mnext  "-1"
 set-variable .fhook-cs.setup-flags   "|r|v|"
 set-variable .fhook-cs.setup-labels  "|Brace highlighting|Limit '(' continuation indent to 5 indent widths|"
 ; setup item-list
-set-variable .fhook-cs.item-list-s1 "^[ \t]*\\([a-zA-Z0-9_ \t]*[ \t]\\)?\\([a-zA-Z0-9_]+\\)[ \t]*([a-zA-Z0-9_,\\[\\] \t]*)[ \t]*{"
-set-variable .fhook-cs.item-list-r1 "Func \CCb\\2\CCA"
-set-variable .fhook-cs.item-list-s2 "^[ \t]*\\(public[ \t]+\\|private[ \t]+\\)?class[ \t]\\(\\w+\\)"
-set-variable .fhook-cs.item-list-r2 "Clss \CCb\\2\CCA"
-set-variable .fhook-cs.item-list-s3 "^enum[ \t]+\\(\\w+\\)"
-set-variable .fhook-cs.item-list-r3 "Enum \CCb\\1\CCA"
+set-variable .fhook-cs.item-list-s1 "^[ \t]*\\(\\(public\\|private\\|protected\\|internal\\|static\\|virtual\\|override\\|abstract\\|sealed\\|async\\|extern\\|partial\\|unsafe\\)[ \t]+\\([a-zA-Z0-9_<>,.?\\[\\] \t]*[ \t>\\]?]\\)?\\(([^\n()]*)\\??[ \t]+\\)?\\(\\w+\\)\\(<[^\n>(]*>\\)?[ \t]*(\\|[a-zA-Z_][a-zA-Z0-9_<>,.?\\[\\] \t]*[ \t>\\]?]\\([a-hj-zA-Z_]\\w*\\|i[^f\n (]\\w*\\|if\\w+\\)[ \t]*([^\n;{}()]*)[^\n;{}()]*{\\)"
+set-variable .fhook-cs.item-list-r1 "Func \CCb\\5\\7\CCA"
+; a tuple field, 'private readonly (int, int) x', is not a function
+set-variable .fhook-cs.item-list-x1 "[^(]*[ \t]\\(public\\|private\\|protected\\|internal\\|static\\|virtual\\|override\\|abstract\\|readonly\\|async\\)[ \t]*("
+set-variable .fhook-cs.item-list-s2 "^[ \t]*\\(\\(public\\|private\\|protected\\|internal\\|static\\|abstract\\|sealed\\|partial\\|readonly\\|unsafe\\)[ \t]+\\)*\\(class\\|record\\)[ \t]+\\(\\w+\\)"
+set-variable .fhook-cs.item-list-r2 "Clss \CCb\\4\CCA"
+set-variable .fhook-cs.item-list-s3 "^[ \t]*\\(\\(public\\|private\\|protected\\|internal\\|static\\|abstract\\|sealed\\|partial\\|readonly\\|unsafe\\)[ \t]+\\)*struct[ \t]+\\(\\w+\\)"
+set-variable .fhook-cs.item-list-r3 "Strc \CCb\\3\CCA"
+set-variable .fhook-cs.item-list-s4 "^[ \t]*\\(\\(public\\|private\\|protected\\|internal\\|static\\|abstract\\|sealed\\|partial\\|readonly\\|unsafe\\)[ \t]+\\)*interface[ \t]+\\(\\w+\\)"
+set-variable .fhook-cs.item-list-r4 "Intf \CCb\\3\CCA"
+set-variable .fhook-cs.item-list-s5 "^[ \t]*\\(\\(public\\|private\\|protected\\|internal\\|static\\|abstract\\|sealed\\|partial\\|readonly\\|unsafe\\)[ \t]+\\)*enum[ \t]+\\(\\w+\\)"
+set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
 
 !if &not &exist .hilight.cs
   ; hilighting uses 3 schemes (.cs, .csdoc & .pcsdoc), normal indent uses 1 scheme & alt indent uses 3 (.cs, .cs-comm & .csT) so reserve 3 hilighting/indent schemes upfront
   set-variable .hilight.cs &pinc .hilight.next 3
+  set-variable .hilight.csV &pinc .hilight.next 1
+  set-variable .hilight.csI &pinc .hilight.next 1
+  set-variable .hilight.csJ &pinc .hilight.next 1
 !endif
 !if &and &sin "h" .fhook-cs.setup &band .hilight.flags 0x02
   ; High-light C# Mode
   0 hilight .hilight.cs 2 50            $global-scheme
-  hilight .hilight.cs 2  "//"           .scheme.comment
+  hilight .hilight.cs 18 "//"           .scheme.comment
   hilight .hilight.cs 20 "/\\*" "*/" "" .scheme.comment
   hilight .hilight.cs 4 "\"" "\"" "\\"  .scheme.string
+  hilight .hilight.cs 4 "\"\"\"" "\"\"\"" "" .scheme.string
+  ; verbatim strings, a \ is not special and a "" is a quote
+  hilight .hilight.cs 0x80 "\\$?@\\$?\"" .hilight.csV .scheme.string
+  0 hilight .hilight.csV 2 50 .scheme.string
+  hilight .hilight.csV 0 "\"\""      .scheme.string
+  hilight .hilight.csV 0x80 "\"" .hilight.cs .scheme.string
+  ; interpolated strings, I is the string and J the code within a {..} which can have strings of its own
+  hilight .hilight.cs 4 "\\$\"\"\"" "\"\"\"" "" .scheme.string
+  hilight .hilight.cs 0x80 "\\$\"" .hilight.csI .scheme.string
+  0 hilight .hilight.csI 0 .scheme.string
+  hilight .hilight.csI 0 "\\\\." .scheme.string
+  hilight .hilight.csI 0 "{{" .scheme.string
+  hilight .hilight.csI 0x80 "{" .hilight.csJ .scheme.variable
+  hilight .hilight.csI 0x80 "\"" .hilight.cs .scheme.string
+  0 hilight .hilight.csJ 0 $global-scheme
+  hilight .hilight.csJ 4 "\"" "\"" "\\" .scheme.string
+  hilight .hilight.csJ 0 "'.'" .scheme.quote
+  hilight .hilight.csJ 0 "'\\\\.'" .scheme.quote
+  hilight .hilight.csJ 0x80 "}" .hilight.csI .scheme.variable
   hilight .hilight.cs 0 "'.'"           .scheme.quote
   hilight .hilight.cs 0 "'\\\\.'"       .scheme.quote
   hilight .hilight.cs 0 "'\\\\'"        .scheme.error
@@ -53,8 +81,15 @@ set-variable .fhook-cs.item-list-r3 "Enum \CCb\\1\CCA"
   ; Comment TODO's, i.e. /* TODO I need to do this */
   hilight .hilight.cs 20 "/\\*\\s+[Tt][Oo][Dd][Oo]" "*/" "" .scheme.error
   hilight .hilight.cs 18 "//\\s*[tT][oO][dD][oO]"           .scheme.error
+  !if &band .hilight.flags 0x08
+    hilight .hilight.cs 1 "\\d\\w*" .scheme.constant
+    hilight .hilight.cs 1 "\\d\\w*\\.\\d\\w*" .scheme.constant
+    hilight .hilight.cs 1 "\\d[0-9._]*[eE][-+]?\\d\\w*" .scheme.constant
+  !endif
   ; constants: A_CONSTANT_VARAIBLE
-  hilight .hilight.cs 1    "[A-Z_]+"          .scheme.constant
+  hilight .hilight.cs 1    "[A-Z_]+"    .scheme.constant
+  ; #if, #region etc
+  hilight .hilight.cs 0x32 "#"          .scheme.prepro
   ; C# keywords
   ; The following conventions are used:
   ; .scheme.type      primitive types
@@ -62,85 +97,175 @@ set-variable .fhook-cs.item-list-r3 "Enum \CCb\\1\CCA"
   ; .scheme.prepro    package declaration and imports
   ; .scheme.error     reserved keywords that have not been implemented
   ; .scheme.keyword   other cs keywords that are not covered above
-  hilight .hilight.cs 1    "abstract"     .scheme.keyword
-  hilight .hilight.cs 1    "as"           .scheme.keyword
-  hilight .hilight.cs 1    "assert"       .scheme.keyword
-  hilight .hilight.cs 1    "base"         .scheme.operator
-  hilight .hilight.cs 1    "bool"         .scheme.type
-  hilight .hilight.cs 1    "break"        .scheme.keyword
-  hilight .hilight.cs 1    "byte"         .scheme.type
-  hilight .hilight.cs 1    "case"         .scheme.keyword
-  hilight .hilight.cs 1    "catch"        .scheme.keyword
-  hilight .hilight.cs 1    "char"         .scheme.type
-  hilight .hilight.cs 1    "checked"      .scheme.operator
-  hilight .hilight.cs 1    "class"        .scheme.keyword
-  hilight .hilight.cs 1    "const"        .scheme.type
-  hilight .hilight.cs 1    "continue"     .scheme.keyword
-  hilight .hilight.cs 1    "decimal"      .scheme.type
-  hilight .hilight.cs 1    "default"      .scheme.keyword
-  hilight .hilight.cs 1    "delegate"     .scheme.type
-  hilight .hilight.cs 1    "do"           .scheme.keyword
-  hilight .hilight.cs 1    "double"       .scheme.type
-  hilight .hilight.cs 1    "else"         .scheme.keyword
-  hilight .hilight.cs 1    "enum"         .scheme.type
-  hilight .hilight.cs 1    "event"        .scheme.type
-  hilight .hilight.cs 1    "explicit"     .scheme.type
-  hilight .hilight.cs 1    "extern"       .scheme.type
-  hilight .hilight.cs 1    "false"        .scheme.constant
-  hilight .hilight.cs 1    "finally"      .scheme.keyword
-  hilight .hilight.cs 1    "fixed"        .scheme.operator
-  hilight .hilight.cs 1    "float"        .scheme.type
-  hilight .hilight.cs 1    "for"          .scheme.keyword
-  hilight .hilight.cs 1    "foreach"      .scheme.keyword
-  hilight .hilight.cs 1    "goto"         .scheme.keyword
-  hilight .hilight.cs 1    "if"           .scheme.keyword
-  hilight .hilight.cs 1    "implicit"     .scheme.type
-  hilight .hilight.cs 1    "in"           .scheme.keyword
-  hilight .hilight.cs 1    "int"          .scheme.type
-  hilight .hilight.cs 1    "interface"    .scheme.keyword
-  hilight .hilight.cs 1    "internal"     .scheme.operator
-  hilight .hilight.cs 1    "is"           .scheme.operator
-  hilight .hilight.cs 1    "lock"         .scheme.operator
-  hilight .hilight.cs 1    "long"         .scheme.type
-  hilight .hilight.cs 1    "namespace"    .scheme.type
-  hilight .hilight.cs 1    "new"          .scheme.keyword
-  hilight .hilight.cs 1    "null"         .scheme.constant
-  hilight .hilight.cs 1    "object"       .scheme.type
-  hilight .hilight.cs 1    "operator"     .scheme.keyword
-  hilight .hilight.cs 1    "out"          .scheme.operator
-  hilight .hilight.cs 1    "override"     .scheme.operator
-  hilight .hilight.cs 1    "params"       .scheme.keyword
-  hilight .hilight.cs 1    "partial"      .scheme.operator
-  hilight .hilight.cs 1    "private"      .scheme.operator
-  hilight .hilight.cs 1    "protected"    .scheme.operator
-  hilight .hilight.cs 1    "public"       .scheme.operator
-  hilight .hilight.cs 1    "ref"          .scheme.operator
-  hilight .hilight.cs 1    "readonly"     .scheme.operator
-  hilight .hilight.cs 1    "return"       .scheme.keyword
-  hilight .hilight.cs 1    "sbyte"        .scheme.type
-  hilight .hilight.cs 1    "sealed"       .scheme.operator
-  hilight .hilight.cs 1    "short"        .scheme.type
-  hilight .hilight.cs 1    "sizeof"       .scheme.keyword
-  hilight .hilight.cs 1    "stackalloc"   .scheme.keyword
-  hilight .hilight.cs 1    "static"       .scheme.operator
-  hilight .hilight.cs 1    "string"       .scheme.type
-  hilight .hilight.cs 1    "struct"       .scheme.keyword
-  hilight .hilight.cs 1    "switch"       .scheme.keyword
-  hilight .hilight.cs 1    "this"         .scheme.operator
-  hilight .hilight.cs 1    "throw"        .scheme.keyword
-  hilight .hilight.cs 1    "true"         .scheme.constant
-  hilight .hilight.cs 1    "try"          .scheme.keyword
-  hilight .hilight.cs 1    "typeof"       .scheme.keyword
-  hilight .hilight.cs 1    "uint"         .scheme.type
-  hilight .hilight.cs 1    "ulong"        .scheme.type
-  hilight .hilight.cs 1    "unchecked"    .scheme.operator
-  hilight .hilight.cs 1    "unsafe"       .scheme.operator
-  hilight .hilight.cs 1    "ushort"       .scheme.type
-  hilight .hilight.cs 0x12 "^\\s*using"   .scheme.prepro
-  hilight .hilight.cs 1    "virtual"      .scheme.operator
-  hilight .hilight.cs 1    "void"         .scheme.type
-  hilight .hilight.cs 1    "volatile"     .scheme.operator
-  hilight .hilight.cs 1    "while"        .scheme.keyword
+  hilight .hilight.cs 1    "abstract"   .scheme.keyword
+  hilight .hilight.cs 1    "as"         .scheme.keyword
+  hilight .hilight.cs 1    "assert"     .scheme.keyword
+  hilight .hilight.cs 1    "base"       .scheme.operator
+  hilight .hilight.cs 1    "bool"       .scheme.type
+  hilight .hilight.cs 1    "break"      .scheme.keyword
+  hilight .hilight.cs 1    "byte"       .scheme.type
+  hilight .hilight.cs 1    "case"       .scheme.keyword
+  hilight .hilight.cs 1    "catch"      .scheme.keyword
+  hilight .hilight.cs 1    "char"       .scheme.type
+  hilight .hilight.cs 1    "checked"    .scheme.operator
+  hilight .hilight.cs 1    "class"      .scheme.keyword
+  hilight .hilight.cs 1    "const"      .scheme.type
+  hilight .hilight.cs 1    "continue"   .scheme.keyword
+  hilight .hilight.cs 1    "decimal"    .scheme.type
+  hilight .hilight.cs 1    "default"    .scheme.keyword
+  hilight .hilight.cs 1    "delegate"   .scheme.type
+  hilight .hilight.cs 1    "do"         .scheme.keyword
+  hilight .hilight.cs 1    "double"     .scheme.type
+  hilight .hilight.cs 1    "else"       .scheme.keyword
+  hilight .hilight.cs 1    "enum"       .scheme.type
+  hilight .hilight.cs 1    "event"      .scheme.type
+  hilight .hilight.cs 1    "explicit"   .scheme.type
+  hilight .hilight.cs 1    "extern"     .scheme.type
+  hilight .hilight.cs 1    "false"      .scheme.constant
+  hilight .hilight.cs 1    "finally"    .scheme.keyword
+  hilight .hilight.cs 1    "fixed"      .scheme.operator
+  hilight .hilight.cs 1    "float"      .scheme.type
+  hilight .hilight.cs 1    "for"        .scheme.keyword
+  hilight .hilight.cs 1    "foreach"    .scheme.keyword
+  hilight .hilight.cs 1    "goto"       .scheme.keyword
+  hilight .hilight.cs 1    "if"         .scheme.keyword
+  hilight .hilight.cs 1    "implicit"   .scheme.type
+  hilight .hilight.cs 1    "in"         .scheme.keyword
+  hilight .hilight.cs 1    "int"        .scheme.type
+  hilight .hilight.cs 1    "IntPtr"     .scheme.type
+  hilight .hilight.cs 1    "interface"  .scheme.keyword
+  hilight .hilight.cs 1    "internal"   .scheme.operator
+  hilight .hilight.cs 1    "is"         .scheme.operator
+  hilight .hilight.cs 1    "lock"       .scheme.operator
+  hilight .hilight.cs 1    "long"       .scheme.type
+  hilight .hilight.cs 1    "namespace"  .scheme.type
+  hilight .hilight.cs 1    "new"        .scheme.keyword
+  hilight .hilight.cs 1    "null"       .scheme.constant
+  hilight .hilight.cs 1    "object"     .scheme.type
+  hilight .hilight.cs 1    "operator"   .scheme.keyword
+  hilight .hilight.cs 1    "out"        .scheme.operator
+  hilight .hilight.cs 1    "override"   .scheme.operator
+  hilight .hilight.cs 1    "params"     .scheme.keyword
+  hilight .hilight.cs 1    "partial"    .scheme.operator
+  hilight .hilight.cs 1    "private"    .scheme.operator
+  hilight .hilight.cs 1    "protected"  .scheme.operator
+  hilight .hilight.cs 1    "public"     .scheme.operator
+  hilight .hilight.cs 1    "ref"        .scheme.operator
+  hilight .hilight.cs 1    "readonly"   .scheme.operator
+  hilight .hilight.cs 1    "return"     .scheme.keyword
+  hilight .hilight.cs 1    "sbyte"      .scheme.type
+  hilight .hilight.cs 1    "sealed"     .scheme.operator
+  hilight .hilight.cs 1    "short"      .scheme.type
+  hilight .hilight.cs 1    "sizeof"     .scheme.keyword
+  hilight .hilight.cs 1    "stackalloc" .scheme.keyword
+  hilight .hilight.cs 1    "static"     .scheme.operator
+  hilight .hilight.cs 1    "string"     .scheme.type
+  hilight .hilight.cs 1    "struct"     .scheme.keyword
+  hilight .hilight.cs 1    "switch"     .scheme.keyword
+  hilight .hilight.cs 1    "this"       .scheme.operator
+  hilight .hilight.cs 1    "throw"      .scheme.keyword
+  hilight .hilight.cs 1    "true"       .scheme.constant
+  hilight .hilight.cs 1    "try"        .scheme.keyword
+  hilight .hilight.cs 1    "typeof"     .scheme.keyword
+  hilight .hilight.cs 1    "uint"       .scheme.type
+  hilight .hilight.cs 1    "ulong"      .scheme.type
+  hilight .hilight.cs 1    "unchecked"  .scheme.operator
+  hilight .hilight.cs 1    "unsafe"     .scheme.operator
+  hilight .hilight.cs 1    "ushort"     .scheme.type
+  ; only a directive is to the end of the line, a 'using (' or 'using var' statement can start a multi-line string
+  hilight .hilight.cs 1    "using"      .scheme.keyword
+  hilight .hilight.cs 0x20 "using\\s+[a-zA-Z0-9_.:]+\\s*;" .scheme.prepro
+  hilight .hilight.cs 0x32 "using\\s+static\\s" .scheme.prepro
+  hilight .hilight.cs 0x32 "using\\s+\\w+\\s*=" .scheme.prepro
+  hilight .hilight.cs 0x32 "global\\s+using\\s" .scheme.prepro
+  hilight .hilight.cs 1    "virtual"    .scheme.operator
+  hilight .hilight.cs 1    "void"       .scheme.type
+  hilight .hilight.cs 1    "volatile"   .scheme.operator
+  hilight .hilight.cs 1    "while"      .scheme.keyword
+  !if &band .hilight.flags 0x04
+    ; function names, only a definition has a type directly before the name so types change to .csfn to look for one, then
+    ; .csfs once past a space as the > of List<T> is directly after the type, unlike that of MAX > Size()
+    !if &not &exist .hilight.csfn
+      set-variable .hilight.csfn &pinc .hilight.next 1
+      set-variable .hilight.csfs &pinc .hilight.next 1
+      set-variable .hilight.csfm &pinc .hilight.next 1
+      set-variable .hilight.csfq &pinc .hilight.next 1
+      set-variable .hilight.csft &pinc .hilight.next 1
+    !endif
+    0 hilight .hilight.csfn 1 $global-scheme
+    0 hilight .hilight.csfs 1 $global-scheme
+    0 hilight .hilight.csfm 1 $global-scheme
+    0 hilight .hilight.csfq 1 $global-scheme
+    0 hilight .hilight.csft 1 $global-scheme
+    hilight .hilight.csfn 0x80 "[ \t]" .hilight.csfs $global-scheme
+    hilight .hilight.csfn 0x80 "\\}\\S" .hilight.cs $global-scheme
+    hilight .hilight.csfs 0x80 "\\}\\S" .hilight.cs $global-scheme
+    hilight .hilight.csfm 0x80 "\\}\\S" .hilight.cs $global-scheme
+    hilight .hilight.csfq 0x80 "\\}\\S" .hilight.cs $global-scheme
+    set-variable #l1 0
+    !while &len &set #l2 &lget "|bool|byte|char|decimal|double|float|int|IntPtr|long|object|sbyte|short|string|uint|ulong|ushort|void|" &inc #l1 1
+      hilight .hilight.cs 0x81 #l2 .hilight.csfn .scheme.type
+      hilight .hilight.cs 1 &cat #l2 "$" .scheme.type
+      hilight .hilight.csft 1 #l2 .scheme.type
+    !done
+    hilight .hilight.cs 0x81 "[A-Z_]+" .hilight.csfn .scheme.constant
+    hilight .hilight.cs 0x81 "[A-Z][A-Z0-9_]*[a-z]\\w*" .hilight.csfn $global-scheme
+    hilight .hilight.cs 0x81 "[A-Z][0-9]+" .hilight.csfn $global-scheme
+    hilight .hilight.cs 0x81 "dynamic" .hilight.csfn $global-scheme
+    ; the name must be on the same line, without these the 'if' after a '#if DEBUG' line is a function
+    hilight .hilight.cs 1 "[A-Z_]+$" .scheme.constant
+    hilight .hilight.cs 1 "[A-Z][A-Z0-9_]*[a-z]\\w*$" $global-scheme
+    hilight .hilight.cs 1 "[A-Z][0-9]+$" $global-scheme
+    hilight .hilight.cs 1 "dynamic$" $global-scheme
+    ; for a constructor, .csfm as the Foo of 'public Foo<T> Bar(' is not a function
+    set-variable #l1 0
+    !while &len &set #l2 &lget "|abstract|internal|override|private|protected|public|static|virtual|" &inc #l1 1
+      hilight .hilight.cs 0x81 #l2 .hilight.csfm &con &seq #l2 "abstract" .scheme.keyword .scheme.operator
+      hilight .hilight.cs 1 &cat #l2 "$" &con &seq #l2 "abstract" .scheme.keyword .scheme.operator
+    !done
+    hilight .hilight.csfm 0x80 "[ \t]\\{[A-Z_]\\w*\\}(" .hilight.cs .scheme.function
+    hilight .hilight.csfm 0x80 "[ \t]\\{[A-Z_]\\w*\\} (" .hilight.cs .scheme.function
+    ; void IFoo.Bar(
+    hilight .hilight.csfs 0x80 "[A-Z]\\w*\\}\\.[a-zA-Z_]" .hilight.csfq $global-scheme
+    hilight .hilight.csfn 0x80 "[ \t][A-Z]\\w*\\}\\.[a-zA-Z_]" .hilight.csfq $global-scheme
+    hilight .hilight.csfq 0 "\\.[a-zA-Z_]\\w*\\}\\." $global-scheme
+    hilight .hilight.csfq 0x80 "\\.I[A-Z]\\w*\\}<" .hilight.csft $global-scheme
+    ; .csft skips to the end of a (int, int) return type or the IFoo<T>. before a name
+    hilight .hilight.csfm 0x80 "[ \t]\\}(" .hilight.csft $global-scheme
+    hilight .hilight.csfs 0x80 "I[A-Z]\\w*\\}<" .hilight.csft $global-scheme
+    hilight .hilight.csfn 0x80 "[ \t]I[A-Z]\\w*\\}<" .hilight.csft $global-scheme
+    hilight .hilight.csft 0x80 "\\}[;={]" .hilight.cs $global-scheme
+    hilight .hilight.csft 1 "[A-Z_]+" .scheme.constant
+    hilight .hilight.csft 0x80 ">\\." .hilight.cs $global-scheme
+    ; what follows a \} must be a fixed length, so allow none or one space before the (
+    set-variable #l1 0
+    !while &len &set #l2 &lget "|(| (|<|" &inc #l1 1
+      hilight .hilight.csfq 0x80 &cat "\\.\\{[a-zA-Z_]\\w*\\}" #l2 .hilight.cs .scheme.function
+      hilight .hilight.csfs 0x80 &cat "[ \t]\\{[a-zA-Z_]\\w*\\}" #l2 .hilight.cs .scheme.function
+      hilight .hilight.csft 0x80 &cat ">\\.\\{[a-zA-Z_]\\w*\\}" #l2 .hilight.cs .scheme.function
+      hilight .hilight.csft 0x80 &cat ")[ \t]\\{[a-zA-Z_]\\w*\\}" #l2 .hilight.cs .scheme.function
+      hilight .hilight.csft 0x80 &cat ")\\?[ \t]\\{[a-zA-Z_]\\w*\\}" #l2 .hilight.cs .scheme.function
+      hilight .hilight.csft 0x80 &cat "\\][ \t]\\{[a-zA-Z_]\\w*\\}" #l2 .hilight.cs .scheme.function
+      set-variable #l3 0
+      !while &len &set #l4 &lget "|[ \t]|\\?[ \t]|>[ \t]|>\\?[ \t]|>>[ \t]|>>\\?[ \t]|>>>[ \t]|" &inc #l3 1
+        hilight .hilight.csfn 0x80 &cat &cat #l4 "\\{[a-zA-Z_]\\w*\\}" #l2 .hilight.cs .scheme.function
+        hilight .hilight.csfn 0x80 &cat #l4 "I[A-Z]\\w*\\}<" .hilight.csft $global-scheme
+        hilight .hilight.csfn 0x80 &cat #l4 "[A-Z]\\w*\\}\\.[a-zA-Z_]" .hilight.csfq $global-scheme
+      !done
+      set-variable #l3 0
+      !while &len &set #l4 &lget "|\\]|\\]\\?|>\\?|[])?]>|[])?]>\\?|[])?]>>|" &inc #l3 1
+        hilight .hilight.cs 0 &cat &cat #l4 "[ \t]\\{[a-zA-Z_]\\w*\\}" #l2 .scheme.function
+        hilight .hilight.cs 0x80 &cat #l4 "[ \t]I[A-Z]\\w*\\}<" .hilight.csft $global-scheme
+        hilight .hilight.cs 0x80 &cat #l4 "[ \t][A-Z]\\w*\\}\\.[a-zA-Z_]" .hilight.csfq $global-scheme
+      !done
+    !done
+    ; words which can be between a value and a (
+    set-variable #l1 0
+    !while &len &set #l2 &lget "|and|as|async|equals|in|is|or|orderby|select|static|when|where|" &inc #l1 1
+      hilight .hilight.cs 0 &spr "\\][ \t]\\{%s\\} (" #l2 &con &sin &spr "|%s|" #l2 "|as|in|" .scheme.keyword &con &sin &spr "|%s|" #l2 "|is|static|" .scheme.operator $global-scheme
+      hilight .hilight.csfn 0x80 &spr "[ \t]\\{%s\\} (" #l2 .hilight.cs &con &sin &spr "|%s|" #l2 "|as|in|" .scheme.keyword &con &sin &spr "|%s|" #l2 "|is|static|" .scheme.operator $global-scheme
+    !done
+  !endif
   ; Hilight curly braces
   !if &sin "r" .fhook-cs.setup
     hilight .hilight.cs 1 "{"        .scheme.keyword
@@ -151,6 +276,7 @@ set-variable .fhook-cs.item-list-r3 "Enum \CCb\\1\CCA"
   ; Use the 'C' indentation framework.
   0 indent .hilight.cs 12
   indent .hilight.cs "u" " * "
+  indent .hilight.cs "q" 3
   !if &sin "v" .fhook-cs.setup
     ; limit continuation indentation
     indent .hilight.cs "x" 5t

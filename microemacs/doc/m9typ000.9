@@ -30,14 +30,11 @@ C, C++ \- C and C++ programming language templates
 .B hkcpp.emf
 \- C++ programming language hook definition
 .sp 1
-.B c.etf
-\- C programming language template file
+.B default.etf
+\- Default template file, used for C and C++ source files
 .br
 .B h.etf
 \- C programming language header template file
-.br
-.B cpp.etf
-\- C++ programming language template file
 .br
 .B hpp.etf
 \- C++ programming language header template file
@@ -64,6 +61,11 @@ Recognized by GNU and MicroEmacs. Denotes a 'C' programming type file, may be us
 .IP "\fB-*- c++ -*-\fR"
 Recognized by GNU and MicroEmacs. Denotes a C++ programming type file, may be used in \fB.c\fR, \fB.def\fR and
 \fB.h\fR files.
+.LP
+A \fB.h\fR file without one of these is loaded as C++ if it contains C++ code, e.g. a class, namespace or template, and does not
+test whether \fC__cplusplus\fR is defined, otherwise it is loaded as C. A new \fB.h\fR file is C, use
+.Ht major-mode 2
+to change it to \fCcpp\fR before editing it and the template is replaced with the C++ one.
 .SH DESCRIPTION
 The \fBC\fR and \fBC++\fR file type templates offer the most sophisticated editing features within the \*(mS
 environment.
@@ -111,6 +113,10 @@ Note that folding does not operate on K&R style code.
 The \fBTools\fR -> \fBC Tools\fR menu allows \fC#define\fR's to be evaluated within the buffer. Where the state of a
 \fC#if\fR is established to be false (using the \fC#define\fR information) then the disabled region of code is grayed
 out indicating which regions of the code are active.
+.IP "\fBNavigation via Item List\fR"
+The functions, defines, typedefs, structures and classes of the file may be
+listed using
+.Ht item-list 3 .
 .IP "\fBWorking Environment\fR"
 .Ht compile 3
 may be invoked to rebuild the source, the user is prompted to save any files.
@@ -223,6 +229,7 @@ re-style.
 .Ht file-format 3 ,
 .Ht file-lint 3 ,
 .Ht find-tag 2 ,
+.Ht item-list 3 ,
 .Ht rcs-file 2 ,
 .Ht restyle-buffer 3 ,
 .Ht restyle-region 3 ,

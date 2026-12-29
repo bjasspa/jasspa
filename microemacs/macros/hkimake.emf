@@ -28,6 +28,7 @@ set-variable .fhook-imake.comment "|/*| */|*| * | * |fr|"
   hilight .hilight.imake 0  ":"               .scheme.variable
   hilight .hilight.imake 4  "\"" "\"" "\\"    .scheme.string
   hilight .hilight.imake 20 "/\\*" "*/" ""    .scheme.comment
+  hilight .hilight.imake 0x22 "XCOMM"         .scheme.comment
   hilight .hilight.imake 0  "/\\*\\."         $global-scheme
   hilight .hilight.imake 50 "#"               .scheme.prepro
   hilight .hilight.imake 4  "\\$(" ")" ""     .scheme.variable

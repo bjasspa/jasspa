@@ -52,6 +52,11 @@ indent \- Manage the auto-indentation methods
 .br
 .B indent
 "\|\fIind-no\fR\|"
+"\fBq\fR"
+"\|\fIstring-types\fR\|"
+.br
+.B indent
+"\|\fIind-no\fR\|"
 "\fBu\fR"
 "\|\fIcomment-cont\fR\|"
 .sp
@@ -118,6 +123,21 @@ fails.
 Indent top level code, i.e. code  outside  braces;  this is only valid when C mode is defined.  Code can only exist in
 functions for most  pre-compiled  languages  such as C, so a naked \fCif\fR  statement is misplaced and indented to 0,
 whereas other languages such as Javascript can have code anywhere in the file, set this flag for these languages.
+.IP \fC0x20\fR
+Indent as JavaScript or TypeScript, this is only valid when C mode is defined and \fC0x10\fR is not required. The same
+indent settings are used but the lines within brackets are indented from the start of the line with the open bracket,
+a line is only a continuation if it starts or the last line ends with an operator, as the '\fC;\fR' is optional, and
+template strings and regular expressions are supported. The lines of a template string are not changed.
+.IP \fC0x40\fR
+Indent JSX tags, this is only valid with \fC0x20\fR. It should not be set for TypeScript, where \fC<x>\fR can be a type
+cast, except for \fC.tsx\fR files.
+.IP \fC0x80\fR
+Indent as Python, this is only valid when C mode is defined, no other indent settings are used. As the indentation is part
+of the code only a new line is indented and
+.Ht tab 2
+moves the line to the next possible level, see
+.Ht python 9
+for more information.
 .LP
 .I look-back
 specifies the maximum number of lines, prior to the current line,  considered  when  calculating  the indentation of a
@@ -471,6 +491,22 @@ In summary:
 
     margin = 40                          margin = -1
 .CE 0
+.RE
+.TP
+\fBindent\fR "\|\fIind-no\fR\|" "\|\fCq\fR" "\|\fIstring-types\fR\|" ("\fC0\fR")
+.\"
+Sets the types of string which can go over more than one line. The lines within one of these strings are not re-indented,
+a new line is given the indent of the last, and the code after the string is indented from the line the string starts on.
+They are also supported by
+.Ht goto-matching-fence 2 .
+Only set the types the language has, as looking for them takes time. The value is a bit mask where:
+.RS
+.IP \fC0x01\fR
+Java and C# \fC"""..."""\fR strings.
+.IP \fC0x02\fR
+C# \fC@"..."\fR strings, within which \fC""\fR is a quote and \fC\\\fR is not special.
+.IP \fC0x04\fR
+C++ \fCR"x(...)x"\fR raw strings.
 .RE
 .TP
 \fBindent\fR "\|\fIind-no\fR\|" "\|\fCu\fR" "\|\fIcomcont\fR" ("\fC * \fR")
@@ -929,7 +965,8 @@ current cursor position.
 .ad
 .PP
 With an argument of \fC3\fR,  \fBindent\fR  sets the indent change  callback  macro for the given indent  scheme. This
-macro is called  whenever the \*(mS  indenter is about to change the  indentation  of a line. The macro is called with
+macro is called  whenever the \*(mS  indenter is about to change the  indentation  of a line, or when not using C mode for
+every line indented as the macro may need to change one the indenter would not. The macro is called with
 the current  cursor set to the line whose indent is to change with a numeric  argument of the new indent level. If the
 macro sets its
 .Hl "command variable" set-variable 2
@@ -937,6 +974,7 @@ macro sets its
 to a valid indent level and
 .Hl aborts !abort 4
 rather that return, the line will be indented to the value of \fB.indent\fR instead. 
+If \fB.indent\fR is set to a negative number the indent of the line is not changed.
 .SH EXAMPLE
 Examples  of  indentation  method  creations  can  be  found  in  macro  files
 \fChkemf.emf\fR,  \fChktcl.emf\fR and  \fChkvrml.emf\fR. The following example

@@ -19,7 +19,7 @@ define-macro fhook-mereg
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-mereg.setup &reg "/history/fhook/reg" "ghmop"
+set-variable .fhook-mereg.setup &reg "/history/fhook/mereg" "ghmop"
 set-variable .fhook-mereg.setup-mask "aeghkop"
 set-variable .fhook-mereg.command-flag  "|thbio|thbio|thbio|thbio|thbio|bio|thbio|bio|"
 set-variable .fhook-mereg.command-name  "|reg-toggle-hidden|reg-set-node|reg-copy-node|reg-move-node|reg-delete-node|reg-delete-node|reg-insert-node|reg-insert-node|"

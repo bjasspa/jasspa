@@ -102,6 +102,63 @@ define-macro get-next-indent-change
   !done
 !emacro
 
+; Used by indent change macros. If the last non-blank line is @2, the end of a multi-line string opened on line @1, sets #p0 to
+; the indent for the current line and aborts, as the engine would indent it from the line the string ends on. @3 is a regex
+; matching a line which starts by closing a block, so has one indent less.
+0 define-macro indent-after-string
+  set-variable #l0 $window-line
+  !repeat
+    !force backward-line
+  !until &or &not $status &not &xse @wl "\\s*"
+  set-variable #l1 $window-line
+  set-variable $window-line @1
+  set-variable #l2 &len &xrep &rep @wl "\t" &spr "%n" $buffer-tab-width " " "^\\( *\\).*" "\\1"
+  set-variable $window-line #l0
+  !iif &not &equ #l1 @2  !return
+  !iif &xse @wl @3  set-variable #l2 &sub #l2 $buffer-indent-width
+  set-variable #p0 &cond &les #l2 0 0 #l2
+  !abort
+!emacro
+
+; Used by indent change macros, aborts if the current line starts within a string which can go over several lines so must not be re-indented, blank lines are not checked.
+; @1 is a regex matching all the string delimiters, @2 is a regex matching the start of a line which is a comment, @3 is that
+; of indent-after-string. When aborted #p0 is set to the indent, -1 to leave it alone.
+0 define-macro indent-check-string
+  set-variable #l0 @1
+  set-variable #l1 @2
+  set-variable #l2 $window-line
+  set-variable #l3 ""
+  set-variable #l6 0
+  set-variable #p0 -1
+  !iif &xse @wl "\\s*"  !return
+  set-position "\x87"
+  beginning-of-buffer
+  !repeat
+    !force search-buffer "em" #l0
+    !iif &or &not $status &not &les $window-line #l2  !break
+    set-variable #l4 @s0
+    !if &seq #l3 ""
+      !if &not &xse @wl #l1
+        set-variable #l3 #l4
+        set-variable #l5 $window-line
+      !endif
+    !elif &seq #l3 #l4
+      set-variable #l3 ""
+      !iif &gre $window-line #l5  set-variable #l6 $window-line
+    !endif
+  !done
+  goto-position "\x87"
+  !iif &not &seq #l3 ""  !abort
+  !if #l6
+    set-variable #l0 -1
+    !force indent-after-string #l5 #l6 @3
+    !if &not $status
+      set-variable #p0 #l0
+      !abort
+    !endif
+  !endif
+!emacro
+
 define-macro check-line-length
   !repeat
     end-of-line

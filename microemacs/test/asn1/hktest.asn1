@@ -1,0 +1,14 @@
+-- hktest_comment header
+-- hktest_comment_cont
+Hktest DEFINITIONS ::= BEGIN
+
+hktest_code_a INTEGER ::= 1 -- hktest_comment one
+hktest_code_b INTEGER ::= 2 -- hktest_comment two -- hktest_code_c INTEGER ::= 3
+hktest_code_d IA5String ::= "-- hktest_string_a" -- hktest_comment three
+
+T ::= SEQUENCE {
+    hktest_code_e [0] INTEGER OPTIONAL, -- it's hktest_comment four
+    hktest_code_f [1] BOOLEAN DEFAULT TRUE
+}
+
+END

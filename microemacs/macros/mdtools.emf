@@ -86,7 +86,7 @@ define-macro md-process
       !elif &not &band #l0 4
         set-alpha-mark "\x81"
         !force search-buffer "me" "[^*]\\*[^*]\\|^ *$"
-        set-variable #l2 &and $status &len &trr @s0
+        !iif &set #l2 $status  set-variable #l2 &len &trr @s0
         goto-alpha-mark "\x81"
         !if #l2
           backward-delete-char
@@ -103,7 +103,7 @@ define-macro md-process
       !elif &not &band #l0 8
         set-alpha-mark "\x81"
         !force search-buffer "me" "[^*]\\*\\*[^*]\\|^ *$"
-        set-variable #l2 &and $status &len &trr @s0
+        !iif &set #l2 $status  set-variable #l2 &len &trr @s0
         goto-alpha-mark "\x81"
         !if #l2
           backward-delete-char
@@ -123,7 +123,7 @@ define-macro md-process
         !if &not #l2
           set-alpha-mark "\x81"
           !force search-buffer "me" "[^_\\s]_\\W\\|^ *$"
-          set-variable #l2 &and $status &len &trr @s0
+          !iif $status  set-variable #l2 &len &trr @s0
           goto-alpha-mark "\x81"
           !if #l2
             backward-delete-char
@@ -152,7 +152,7 @@ define-macro md-process
         !if &not #l2
           set-alpha-mark "\x81"
           !force search-buffer "me" "[^_\\s]__\\W\\|^ *$"
-          set-variable #l2 &and $status &len &trr @s0
+          !iif $status  set-variable #l2 &len &trr @s0
           goto-alpha-mark "\x81"
           !if #l2
             backward-delete-char
@@ -225,8 +225,8 @@ define-macro md-process
           set-alpha-mark "\x81"
           !repeat
             !force -1 search-buffer "me" "`+"
-            set-variable #l3 $status
-          !until &or &not #l3 &equ &len @s0 #l2
+            !iif &not &set #l3 $status  !break
+          !until &equ &len @s0 #l2
           !iif &not #l3  goto-alpha-mark "\x81"
         !else
           &len @s0 backward-char

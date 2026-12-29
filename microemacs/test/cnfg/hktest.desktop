@@ -1,0 +1,9 @@
+# hktest_comment header
+[hktest_item_one]
+Name[de]=hktest_body_one's "x
+; hktest_code_a
+
+[hktest_item_two]
+hktest_body_two=true # hktest_code_b
+# hktest_comment one
+hktest_code_c=1;2;

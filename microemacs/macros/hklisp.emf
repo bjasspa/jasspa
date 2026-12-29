@@ -23,6 +23,16 @@ set-variable .fhook-lisp.setup-mask "adeghikmoptux"
 set-variable .fhook-lisp.comment "|;||;|; | ;|r|"
 set-variable .fhook-lisp.indent-width 2
 
+; setup item-list
+set-variable .fhook-lisp.item-list-s1 "^[ \t]*(\\(cl-\\)?\\(defun\\|defsubst\\|defgeneric\\|defmethod\\)\\*?[ \t]+\\([^ \t\n()]+\\)"
+set-variable .fhook-lisp.item-list-r1 "Func \CCb\\3\CCA"
+set-variable .fhook-lisp.item-list-s2 "^[ \t]*(\\(cl-\\)?defmacro\\*?[ \t]+\\([^ \t\n()]+\\)"
+set-variable .fhook-lisp.item-list-r2 "Macr \CCb\\2\CCA"
+set-variable .fhook-lisp.item-list-s3 "^[ \t]*(\\(defvar\\|defvar-local\\|defparameter\\|defcustom\\)[ \t]+\\([^ \t\n()]+\\)"
+set-variable .fhook-lisp.item-list-r3 "Var  \CCb\\2\CCA"
+set-variable .fhook-lisp.item-list-s4 "^[ \t]*(\\(defconst\\|defconstant\\)[ \t]+\\([^ \t\n()]+\\)"
+set-variable .fhook-lisp.item-list-r4 "Cons \CCb\\2\CCA"
+
 !if &not &exist .hilight.lisp
   set-variable .hilight.lisp &pinc .hilight.next 1
 !endif
@@ -30,6 +40,8 @@ set-variable .fhook-lisp.indent-width 2
 !if &and &sin "h" .fhook-lisp.setup &band .hilight.flags 0x02
   0 hilight .hilight.lisp 2 50                     $global-scheme
   hilight .hilight.lisp 0x804  "\"" "\"" "\\"      .scheme.string
+  hilight .hilight.lisp 0 "\\?\\\\."                 .scheme.quote
+  hilight .hilight.lisp 0 "\\?[\"();]"               .scheme.quote
   hilight .hilight.lisp 20 "#|" "|#" ""            .scheme.comment
   hilight .hilight.lisp 2  ";"                     .scheme.comment
   hilight .hilight.lisp 1  "^\\s*(\\{defvar"       .scheme.variable
@@ -43,6 +55,7 @@ set-variable .fhook-lisp.indent-width 2
   indent .hilight.lisp o ")" -t
   indent .hilight.lisp i ";"
   indent .hilight.lisp e "\"" "\"" "\\"
+  indent .hilight.lisp e "\\?\\\\" "." ""
   indent .hilight.lisp e "#|" "|#" ""
   indent .hilight.lisp i ";"
 !endif

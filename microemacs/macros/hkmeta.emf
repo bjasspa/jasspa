@@ -25,7 +25,7 @@ set-variable .fhook-meta.comment "|%||%|% | %||"
   !endif
   0 hilight .hilight.meta 0                     $global-scheme
   hilight   .hilight.meta 2 "%"                 .scheme.comment
-  hilight   .hilight.meta 4 "\"" "\"" "\\"      .scheme.string
+  hilight   .hilight.meta 0x1004 "\"" "\"" ""    .scheme.string
   hilight   .hilight.meta 0 "'.'"               .scheme.quote
   hilight   .hilight.meta 0 "'\\\\.'"           .scheme.quote
   ; Variables & Constants

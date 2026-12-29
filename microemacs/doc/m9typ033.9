@@ -46,8 +46,8 @@ python, py, \fBpy-doc\fR \- Python Language File.
 the  executable.  The  Python  files  may  be  extension-less  and  are  still
 recognized.
 .SH DESCRIPTION
-The  \fBpython\fR  file type  template  provides  simple  hilighting of Python
-files, the template provides minimal hilighting.
+The  \fBpython\fR  file type  template  provides  hilighting, auto indent, folding,
+item list and abbreviations for Python files.
 .PP
 File recognition is performed using the standard file extension  \fB.py\fR, or
 by the magic string.
@@ -61,6 +61,32 @@ strings using the
 command and visual inserting abbreviations using the mouse by the
 .Ht abbrev-list 3
 macro. 
+.IP "\fBAuto Layout\fR"
+.Ht indent 2
+is by default enabled. The indentation of Python code is part of the program, so existing lines are not changed:
+.IP
+A new line gets the indent of the line above, one level more after a line ending with a \fC:\fR and one level less after a
+\fCreturn\fR, \fCbreak\fR, \fCcontinue\fR, \fCpass\fR or \fCraise\fR.
+.IP
+Within brackets a new line is lined up with the first item, or is indented one level when the open bracket ends the line.
+.IP
+An \fCelse\fR, \fCelif\fR, \fCexcept\fR, \fCfinally\fR or \fCcase\fR, and a close bracket, are moved to the line they
+belong to when the \fC:\fR or bracket is typed.
+.IP
+The \fBtab\fR key moves the line to the next possible level, starting again from the deepest after the left-hand margin.
+.IP
+The lines of a multi-line string are not changed, the \fBtab\fR key inserts a tab or spaces as normal.
+.IP
+The indent width is taken from the file, tabs are used if the file is indented with tabs.
+.IP
+A block of lines can be moved left or right by a level using
+.Ht indent-decrease 3
+and
+.Ht indent-increase 3 .
+.Ht restyle-region 3
+and
+.Ht restyle-buffer 3
+are not available, as it is not possible to know what the indent should be.
 .IP "\fBFolding and Information Hiding\fR"
 Generic  folding is enabled  within the Python files. The folds occur about
 the \fBdef\fR or \fBclass\fR keywords located
@@ -93,7 +119,9 @@ The short cut keys used within the buffer are:
 .br
 \fB\*cc \*ce\fR \- Comment to the end of the line with stars (*).
 .br
-\fB\*a\*ci\fR \- Restyle the current region.
+\fB\*cs-left\fR \- Decrease the indent of the current region.
+.br
+\fB\*cs-right\fR \- Increase the indent of the current region.
 .br
 \fBf2\fR \- (un)fold the current region
 .br
@@ -131,9 +159,6 @@ to help browse the content generated.
 .SH NOTES
 The hilightings or the item-list  matches are typically  extended using a file
 \fBmypython.emf\fR.
-.SH BUGS
-There would  appear to be too much applied  hilighting  in this file, it could
-probably do with rationalizing.
 .SH "SEE ALSO"
 .na
 .Ht abbrev-list 3 ,

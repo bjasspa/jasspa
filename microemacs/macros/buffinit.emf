@@ -127,11 +127,23 @@ define-macro-file hktlsosd major-mode-tools-setup
   !elif &exi &set #l1 &spr ".%s.fill-mode" $buffer-fhook
     !iif &len &set #l1 &trr &ind #l1  set-variable $buffer-fill-mode &trr #l1
   !endif
+  !if &not &exi :template-size
+  !elif &not &band @# 1
+  !elif &and &and &not &bmod "edit" &equ :template-size $window-eline &seq "X" &stat "t" $buffer-fname
+    ; the major-mode of a new file has been changed before it has been edited or saved, replace the template
+    beginning-of-buffer
+    set-mark
+    end-of-buffer
+    -1 kill-region
+    -1 buffer-mode "edit"
+    set-variable @# &sub @# 1
+  !endif
   !if &band @# 1
   !elif &sin "n" #l0
     !force set-variable #l1 @1
     !iif &not $status  set-variable #l1 #l8
     !force 0 insert-template #l1
+    !iif $status  set-variable :template-size $window-eline
   !endif
   buffer-init-modes
   set-variable #l7 0

@@ -159,15 +159,19 @@ set-variable .fhook-f.lint1   "\b%v[com]\b\b\b\b%\"%v[com]%\" -Wall -fmax-errors
   indent .hilight.f    O "end function"   -t
   indent .hilight.f    N "subroutine"      t
   indent .hilight.f    O "end subroutine" -t
-  indent .hilight.f    N "type"            t
+  indent .hilight.f    N "type[ \t]*::"    t
+  indent .hilight.f    N "type[ \t]*,"     t
+  indent .hilight.f    N "type[ \t]+\\w"   t
   indent .hilight.f    O "end type"       -t
   indent .hilight.f    N "do"              t
   indent .hilight.f    O "enddo"          -t
   indent .hilight.f    O "end do"         -t
-  indent .hilight.f    N "if"              t
+  indent .hilight.f    N "then"            t
+  indent .hilight.f    N "interface"       t
+  indent .hilight.f    O "end interface"  -t
   indent .hilight.f    S "else"           -t
-  indent .hilight.f    S "else if"        -t
-  indent .hilight.f    S "elseif "        -t
+  indent .hilight.f    O "else if"        -t
+  indent .hilight.f    O "elseif"         -t
   indent .hilight.f    O "end if"         -t
   indent .hilight.f    O "endif"          -t
   indent .hilight.f    N "select case"     t
@@ -175,6 +179,8 @@ set-variable .fhook-f.lint1   "\b%v[com]\b\b\b\b%\"%v[com]%\" -Wall -fmax-errors
   indent .hilight.f    S "case default"   -t
   indent .hilight.f    O "end select"     -t
   indent .hilight.f    i "!"
+  indent .hilight.f    e "\"" "\"" ""
+  indent .hilight.f    e "'" "'" ""
 !endif
 
 buffer-init-fhook "f"

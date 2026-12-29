@@ -1,0 +1,8 @@
+# hktest_comment header
+# hktest_comment_cont
+
+<syntax> ::= hktest_code_a | <rule> hktest_code_b
+// hktest_comment one
+<rule>   ::= "hktest_string_a" hktest_code_c [ <opt> ] { <rep> } !! hktest_comment two
+<opt>    ::= '<' hktest_code_d '# hktest_string_b' hktest_code_e
+<hash>   ::= "#" hktest_code_f

@@ -17,8 +17,8 @@ define-macro fhook-hask
 
 ; buffer-init variables
 set-variable .fhook-hask.setup &reg "/history/fhook/hask" "bfghinopx"
-set-variable .fhook-hask.setup-mask "abdefghikmnoptux"
-set-variable .fhook-hask.comment "|--|--|--| -- | -- |f|"
+set-variable .fhook-hask.setup-mask "abefghikmnoptux"
+set-variable .fhook-hask.comment "|--||-|-- | --|r|"
 set-variable .fhook-hask.exact -1
 
 ; setup item-list
@@ -42,7 +42,10 @@ set-variable .fhook-hask.collapse-mnext  "-1"
   hilight .hilight.hask 4 "{-" "-}" "" .scheme.comment
   
   hilight .hilight.hask 0x804 "\"" "\"" "\\"  .scheme.string
-  hilight .hilight.hask 0x804 "'" "'" "\\"    .scheme.string
+  ; not a bracket as a ' is valid in a name
+  hilight .hilight.hask 0 "'.'"               .scheme.string
+  hilight .hilight.hask 0 "'\\\\[^'\n]+'"     .scheme.string
+  hilight .hilight.hask 0 "'\\\\''"           .scheme.string
   
   hilight .hilight.hask 2 "^import"     .scheme.prepro
   hilight .hilight.hask 2 "^module"     .scheme.prepro  

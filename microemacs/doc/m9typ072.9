@@ -23,12 +23,16 @@ ts \- Typescript programming language
 .B ts.eaf
 \- Typescript programming language abbreviation file
 .br
-.B ts.etf
+.B default.etf
 \- Typescript programming language template file
 .ad
 .SH EXTENSIONS
 .na
 \fB.ts\fR \- Typescript
+.br
+\fB.mts\fR, \fB.cts\fR \- Typescript module
+.br
+\fB.tsx\fR \- Typescript with JSX
 .ad
 .SH DESCRIPTION
 .IP "\fBGeneral Editing\fR"
@@ -40,25 +44,26 @@ the header.
 The  hilighting  features allow  commands,  functions, classes variables,  logical, comments,   
 strings  and  characters  of  the  language  to  be
 differentiated and rendered in different colors.
+Template strings, including the code within a \fC${..}\fR, regular expressions and numbers are also hilighted.
 .IP "\fBAuto Layout\fR"
 The command
 .Ht indent 2
-performs automatic layout of the text.
+performs automatic layout of the text. Template strings are left as they are.
 .IP
 Comments  may be formatted  using  \fC\*eo\fR,  which  reformats  the  comments
 according  to  the  current  fill  paragraph.  If  a  comment  commences  with
 \fC/***...\fR then the comment is automatically formatted to a box.
 .IP "\fBFolding and Information Hiding\fR"
 Generic  folding  is  enabled  within  the Typescript file. The folds  occur  about
-function, class, enums, interface and type definitions and are continued
-until the next line with an closing curly brace.
+function, class, enum, interface, type and namespace definitions and top level variables set
+to a function or object, and are continued until the next closing curly brace at the start of a line.
 .Ht collapse-all 3
 (un)folds all regions in the file,
 .Ht collapse-current 3
 (un)folds the current region.
 .IP "\fBNavigation via Item List\fR"
 The Typescript mode offers beside folding as well support for displaying an outline of the
-functions, classes, methods, enums, types and interfaces.
+functions, arrow functions, classes, methods, enums, types, interfaces and namespaces.
 The functions can be explored with easy navigation using the 
 .Ht item-list 3
 .IP "\fBAbbreviations\fR"
@@ -70,6 +75,13 @@ command.  The  list  of  abbreviations  can be used  interactively  in the GUI
 version of \*(mS using the 
 .Ht abbrev-list 3
 command.
+.IP "\fBTools\fR"
+.Ht file-exec 3
+runs the current file, using \fBtsx\fR, \fBbun\fR or \fBnode\fR.
+.Ht file-format 3
+uses \fBprettier\fR and
+.Ht file-lint 3
+uses \fBtsc\fR. The programs must be installed and in the search path.
 .IP "\fBWorking Environment\fR"
 .Ht compile 3
 may be invoked to rebuild the source, the user is prompted to save any files.
@@ -104,6 +116,9 @@ extended  using  a  file   \fBmyts.emf\fR.
 .Ht collapse-current 3 ,
 .Ht compile 3 ,
 .Ht expand-abbrev-handle 3 ,
+.Ht file-exec 3 ,
+.Ht file-format 3 ,
+.Ht file-lint 3 ,
 .Ht item-list 3 ,
 .Ht time 2m .
 .sp 1

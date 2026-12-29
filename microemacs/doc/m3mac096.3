@@ -8,31 +8,90 @@
 .Im MicroEmacs command|sql
 .so me.tni
 .TH sql-format 3
-.XI sql-format - "SQL language, format SQL query"
+.XI sql-format - "Reformat an SQL query"
+.XI sql-minify - "Remove the comments and formatting from an SQL query"
+.XI sql-verify - "Check the quotes and brackets of an SQL query"
 .SH NAME
-sql-format \- SQL language, format SQL query
+.Me "|sql-format"
+sql-format \- Reformat an SQL query
+.br
+.Me "|sql-minify"
+sql-minify \- Remove the comments and formatting from an SQL query
+.br
+.Me "|sql-verify"
+sql-verify \- Check the quotes and brackets of an SQL query
 .Me $a
 .SH SYNOPSIS
 .na
-.I n
-.B sql-format
-[ "\fIsql-query\fR" ]
+\fIn\fR \fBsql-format\fR [\|"\fIstring\fR" | "\fIregex\fR" "\fIreplace\fR"\|]
+.br
+\fIn\fR \fBsql-minify\fR [\|"\fIstring\fR" | "\fIregex\fR" "\fIreplace\fR"\|]
+.br
+\fBsql-verify\fR
 .ad
 .SH DESCRIPTION
 .B sql-format
-creates a new  "\fC*sql-format-#*\fR"  temporary  buffer and inserts a formatted  form of the current kill buffer. The
-formatting  process  attempts to make the SQL query more readable and manageable. The formatted  string is also copied
-into the kill buffer, making it ready for pasting elsewhere. 
+attempts to make an SQL query more readable and manageable, splitting statements and long lines. Strings, quoted names
+and comments are not changed.
 .PP
-The numeric argument \fBn\fR can be used to change the default behaviour of the command, where the bits are defined as
-follows:
+.B sql-minify
+removes the comments and all excess white space, reducing the query down to a single line. A comment which is an
+instruction to the server, i.e. \fC/*+ ... */\fR or \fC/*! ... */\fR, is kept. A line of just \fCGO\fR or \fC/\fR is
+kept on its own line by both commands.
+.PP
+When no argument is given the current buffer is never changed. The SQL is taken from the first of the following which has
+some:
+.BP 1
+The selected region, it only has to be hilighted, not copied. A region left by a yank or a search is not used.
+.BP 2
+The kill buffer, into which the system clipboard is fetched first, when it looks like SQL.
+.BP 3
+The current buffer, if it is a SQL buffer or a plain text one which looks like SQL.
+.LP
+The result is shown in a new "\fC*sql-format-#*\fR" or "\fC*sql-minify-#*\fR" buffer and is also copied into the kill
+buffer, making it ready for pasting elsewhere. The message line gives where the SQL came from.
+.PP
+If the SQL is not valid it is not changed and the cursor is moved to the problem, in the current buffer when the SQL is
+from there or in the new buffer when it is from elsewhere, where it can be corrected and tested with
+.BR sql-verify .
+.PP
+The numeric argument \fIn\fR changes the default behaviour of
+.B sql-format
+and
+.B sql-minify
+as follows:
+.IP \fB0\fR
+The SQL is the \fIstring\fR argument, which is prompted for when not given.
 .IP \fB0x01\fR
-If this bit is not set the \fIsql-query\fR string is prompted for rather than using the kill buffer.
+The region, or the whole buffer when there is no region, is replaced by the result. The kill buffer is neither used nor
+changed. When a region is replaced the lines after its first are given the indent of its first line. A buffer that
+cannot be edited is not changed, the result is shown in a new buffer instead.
 .IP \fB0x02\fR
-If this bit is set then the reformatting takes the form of removing all excess  white-spaces,  reducing the query down
-to a single line.
+Makes a regular expression replacement in the SQL first, using
+.Ht replace-string 2 ,
+the \fIregex\fR and \fIreplace\fR are prompted for when not given and an empty \fIregex\fR skips the step. This is
+useful for SQL held in a string of another language. The region or kill buffer is used whatever it looks like, and if
+the SQL is not valid it is shown in the new buffer as the positions may no longer match the source.
+.LP
+.B sql-verify
+never changes the current buffer or uses the kill buffer. If there is a region then that is tested, otherwise the
+whole buffer is, which must be a SQL buffer. If a problem is found the cursor is moved to it and the reason is given on
+the message line.
+.PP
+As every database has its own version of SQL the only tests made are that every string, quoted name, comment and bracket
+is closed.
+.SH NOTES
+These are macros defined in \fChksql.emf\fR and \fCfmtutil.emf\fR.
+.PP
+A backslash is not taken as escaping a quote in a string, use \fC''\fR. Commands which need a line of their own, other
+than \fCGO\fR and \fC/\fR, are not known, e.g. the \fCSET\fR of SQL*Plus.
+.PP
+SQL with a line longer than the 65520 character line limit can be verified but not formatted or minified. For the same
+reason the result of minifying a large script has a few line breaks.
 .SH "SEE ALSO"
 .na
+.Ht html-format 3 ,
+.Ht json-format 3 ,
 .Ht sql 9 .
 .ad
 .FH

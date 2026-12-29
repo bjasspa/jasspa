@@ -15,10 +15,14 @@ define-macro fhook-bat
 !emacro
 
 ; buffer-init variables
-set-variable .fhook-bat.setup &reg "/history/fhook/dos" "ghiopx"
+set-variable .fhook-bat.setup &reg "/history/fhook/bat" "ghiopx"
 set-variable .fhook-bat.setup-mask "aeghikmoptux"
 set-variable .fhook-bat.comment "|rem |||rem ||r|"
 set-variable .fhook-bat.exact -1
+
+; setup item-list
+set-variable .fhook-bat.item-list-s1 "^[ \t]*:\\(\\w[^ \t\n]*\\)"
+set-variable .fhook-bat.item-list-r1 "Labl \CCb\\1\CCA"
 
 !if &and &sin "h" .fhook-bat.setup &band .hilight.flags 0x02
   !if &not &exist .hilight.bat "ERROR"
@@ -30,6 +34,7 @@ set-variable .fhook-bat.exact -1
   hilight .hilight.bat 35  "rem"          .scheme.comment
   hilight .hilight.bat 35  "@rem"         .scheme.comment
   hilight .hilight.bat 34  ":"            .scheme.prepro
+  hilight .hilight.bat 34  "::"           .scheme.comment
   hilight .hilight.bat 0   "\\^"          .scheme.prepro
   hilight .hilight.bat 128 "%" .hilight.batvar .scheme.variable
   hilight .hilight.bat 1   "path"         .scheme.keyword

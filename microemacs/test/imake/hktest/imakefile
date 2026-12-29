@@ -1,0 +1,11 @@
+/* hktest_comment header
+ * hktest_comment_cont */
+#include <hktest_code.tmpl>
+#define hktest_code_a 1 /* hktest_comment one */
+SRCS = hktest_code_b.c hktest_code_c.c
+XCOMM hktest_comment two
+OBJS = "/* hktest_string_a" hktest_code_d
+#if hktest_code_e
+hktest_code_f: $(OBJS) hktest_code_g
+#endif /* hktest_comment three */
+ComplexProgramTarget(hktest_code_h)

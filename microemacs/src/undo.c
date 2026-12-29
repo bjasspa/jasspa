@@ -587,6 +587,19 @@ meUndoRemove(meBuffer *bp)
     }
 }
 
+#if MEOPT_NARROW
+/* An anchor on the base line is moved to a line added there if its offset is 0. Bottom narrows always use 1 */
+static void
+meUndoNarrowEndOffset(meBuffer *bp, meUShort offs)
+{
+    meAnchor *aa;
+    for(aa=bp->anchorList ; aa!=NULL ; aa=aa->next)
+        if((aa->line == bp->baseLine) && (meAnchorGetType(aa) == meANCHOR_NARROW) &&
+           ((aa->name & meNARROW_TYPE_MASK) != meNARROW_TYPE_TO_BOTTOM))
+            aa->offs = offs;
+}
+#endif
+
 int
 meUndo(int f, int n)
 {
@@ -779,11 +792,20 @@ meUndo(int f, int n)
             if(cun->type & meUNDO_INSERT)
             {
                 meWindowBackwardBytes(cwp,count);
-                if((count == 1) || (cun->type & meUNDO_SINGLE))
-                    meUndoAddDelChar(count);
+#if MEOPT_NARROW
+                if((cwp->dotOffset == 0) && (cwp->dotLine->flag & meLINE_ANCHOR_NARROW) &&
+                   (count > meLineGetLength(cwp->dotLine)))
+                    /* the older undos use the names of the narrows so must keep them */
+                    ldeleteNarrow(count,6,NULL,1);
                 else
-                    meUndoAddDelChars(count);
-                mldelete(count,NULL);
+#endif
+                {
+                    if((count == 1) || (cun->type & meUNDO_SINGLE))
+                        meUndoAddDelChar(count);
+                    else
+                        meUndoAddDelChars(count);
+                    mldelete(count,NULL);
+                }
             }
             if(cun->type & meUNDO_DELETE)
             {
@@ -796,6 +818,12 @@ meUndo(int f, int n)
                  * Jon - 99/12/12.
                  */
                 meUByte *ss, cc;
+#if MEOPT_NARROW
+                int nrrwEnd;
+                /* the text goes before any lines narrowed out at the end of the buffer */
+                if((nrrwEnd = ((cwp->dotLine == cbp->baseLine) && (cbp->baseLine->flag & meLINE_ANCHOR_NARROW))) != 0)
+                    meUndoNarrowEndOffset(cbp,1);
+#endif
                 ss = cun->str;
                 /* Deal with a single character undo */
                 if(cun->type & meUNDO_SINGLE)
@@ -818,6 +846,10 @@ meUndo(int f, int n)
                     if(count > 0)
                         meUndoAddInsChars(count) ;
                 }
+#if MEOPT_NARROW
+                if(nrrwEnd)
+                    meUndoNarrowEndOffset(cbp,0);
+#endif
             }
             if((cun->type & meUNDO_SINGLE) && (ccount > 0))
             {

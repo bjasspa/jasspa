@@ -21,8 +21,8 @@ set-variable .fhook-typst.comment "|/*| */|*| * | * ||"
 ; setup item-list
 set-variable .fhook-typst.item-list-s1 "^= \\(\.+\\)"
 set-variable .fhook-typst.item-list-r1 "H1 \CCb\\1\CCA"
-set-variable .fhook-typst.item-list-s3 "^== \\(\[^<\]\.+\\)"
-set-variable .fhook-typst.item-list-r3 "H2 \CCb\\1\CCA"
+set-variable .fhook-typst.item-list-s2 "^== \\(\[^<\]\.+\\)"
+set-variable .fhook-typst.item-list-r2 "H2 \CCb\\1\CCA"
 
 !if &sin "f" .fhook-typst.setup
   ; setup emf collapsing
@@ -44,7 +44,8 @@ set-variable .fhook-typst.item-list-r3 "H2 \CCb\\1\CCA"
   hilight .hilight.typst 2 "^== "           .scheme.header
   hilight .hilight.typst 2 "^=== "          .scheme.bold
   hilight .hilight.typst 2 "^```"           .scheme.string
-  hilight .hilight.typst 4 "\"" "\"" ""     .scheme.string
+  hilight .hilight.typst 4 "\"" "\"" "\\"   .scheme.string
+  hilight .hilight.typst 0 "https?://[^ \t\n)\\]]*" .scheme.link
   hilight .hilight.typst 4 "\\$" "\\$" "\\" .scheme.string
   hilight .hilight.typst 4 "\\*\\w" "\\*" "" .scheme.bold
   hilight .hilight.typst 1 "_[^_]+_"       .scheme.italic
@@ -113,7 +114,9 @@ set-variable .fhook-typst.item-list-r3 "H2 \CCb\\1\CCA"
     indent .hilight.typst o ")" -t
     indent .hilight.typst n "\\["  t
     indent .hilight.typst o "]" -t
-    indent .hilight.typst e "\"" "\"" ""
+    indent .hilight.typst e "\"" "\"" "\\"
+    indent .hilight.typst i "//"
+    indent .hilight.typst b "/\\}\\*" "\\*/"
 !endif
 buffer-init-fhook "typst"
 

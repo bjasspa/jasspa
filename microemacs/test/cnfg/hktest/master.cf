@@ -1,0 +1,5 @@
+# hktest_comment header
+hktest_code_key_a inet n - y - - smtpd
+  -o hktest_code_b=it's
+# hktest_comment one
+hktest_code_key_c unix - n n - - pipe argv=${hktest_code_d}

@@ -18,19 +18,20 @@ define-macro fhook-ruby
 set-variable .fhook-ruby.setup &reg "/history/fhook/ruby" "bdfghinopx"
 set-variable .fhook-ruby.setup-mask "abdefghikmnoptux"
 set-variable .fhook-ruby.comment "|#||#|# | #|r|"
+set-variable .fhook-ruby.indent-width 2
 
 ; Setup collapse
-set-variable .fhook-ruby.collapse-open  "^\\(module\\|class\\)"
+set-variable .fhook-ruby.collapse-open  "^\\(module\\|class\\|def\\)\\>"
 set-variable .fhook-ruby.collapse-close "^end"
 set-variable .fhook-ruby.collapse-mclose "1"
 set-variable .fhook-ruby.collapse-mnext "-1"
 
 ; setup item-list
-set-variable .fhook-ruby.item-list-s1 "^[\t ]*module[\t ]+\\(\\w[1-9A-Za-z_]*\\)"
+set-variable .fhook-ruby.item-list-s1 "^[\t ]*module[\t ]+\\(\\w[0-9A-Za-z_]*\\)"
 set-variable .fhook-ruby.item-list-r1 "Mod \CCb\\1\CCA"
-set-variable .fhook-ruby.item-list-s2 "^[\t ]*class[\t ]+\\(\\w[1-9A-Za-z_]*\\)[\t ]*<?<?[\t ]*[A-Za-z0-9_]*"
+set-variable .fhook-ruby.item-list-s2 "^[\t ]*class[\t ]+\\(\\w[0-9A-Za-z_]*\\)[\t ]*<?<?[\t ]*[A-Za-z0-9_]*"
 set-variable .fhook-ruby.item-list-r2 "Cls \CCb\\1\CCA"
-set-variable .fhook-ruby.item-list-s3 "^[\t ]*def[\t ]+\\(\\w[1-9A-Za-z_.]*\\)[\t ]*.*$"
+set-variable .fhook-ruby.item-list-s3 "^[\t ]*def[\t ]+\\(\\w[0-9A-Za-z_.]*\\)[\t ]*.*$"
 set-variable .fhook-ruby.item-list-r3 "Def \CCb\\1\CCA"
 
 !if &not &exist .hilight.ruby
@@ -43,11 +44,15 @@ set-variable .fhook-ruby.item-list-r3 "Def \CCb\\1\CCA"
   ; Comments
   hilight .hilight.ruby 2 "^#!/"                 .scheme.header
   hilight .hilight.ruby 2 "#"                    .scheme.comment
+  hilight .hilight.ruby 4 "^=begin" "=end" ""    .scheme.comment
   ;
   hilight .hilight.ruby   18 "#\\s*[tT][oO][dD][oO]" .scheme.error
   ; String literals
   hilight .hilight.ruby    4 "\"" "\"" "\\"      .scheme.string
   hilight .hilight.ruby    4 "'" "'" "\\"        .scheme.string
+  ; regex
+  hilight .hilight.ruby    4 "~\\{[ \t]*/" "/" "\\" .scheme.string
+  hilight .hilight.ruby    4 "(\\{/" "/" "\\"    .scheme.string
   hilight .hilight.ruby    1 "\\?#"              .scheme.constant
   ; String literals & special forms
   hilight .hilight.ruby    0 "%[qQ](\\{[^)]*\\})"           .scheme.string
@@ -117,6 +122,15 @@ set-variable .fhook-ruby.item-list-r3 "Def \CCb\\1\CCA"
   hilight .hilight.ruby    1 "in"         .scheme.operator
   hilight .hilight.ruby    1 "defined\\?" .scheme.operator
 
+  ; the name in a definition
+  !if &band .hilight.flags 0x04
+    !iif &not &exist .hilight.rubyfn  set-variable .hilight.rubyfn &pinc .hilight.next 1
+    0 hilight .hilight.rubyfn 0 $global-scheme
+    hilight .hilight.ruby 0x80 "\\W\\{def\\}[ \t]+[a-zA-Z_]" .hilight.rubyfn .scheme.keyword
+    hilight .hilight.rubyfn 1 "self" .scheme.prepro
+    hilight .hilight.rubyfn 0 "\\w+\\}\\." $global-scheme
+    hilight .hilight.rubyfn 0x80 "\\w+[?!=]?" .hilight.ruby .scheme.function
+  !endif
   ; Global variables
   hilight .hilight.ruby    4 "\\$" "\\}\\W" "" .scheme.variable
   ; Instance Variables
@@ -205,6 +219,7 @@ set-variable .fhook-ruby.item-list-r3 "Def \CCb\\1\CCA"
   indent .hilight.ruby c "[-+=*/<>][ \t]+$" t
   ; Ignore comments.
   indent .hilight.ruby i "#"
+  indent .hilight.ruby e "^=begin" "=end" ""
 !endif
 
 buffer-init-fhook "ruby"

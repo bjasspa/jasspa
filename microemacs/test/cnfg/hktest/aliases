@@ -1,0 +1,5 @@
+# hktest_comment header
+hktest_code_key_a: root
+hktest_code_b: "|/bin/hktest_string_a #"
+# hktest_comment one
+hktest_code_key_c:	it's, #hktest_code_d

@@ -35,10 +35,10 @@ execute-file "htmlcore" "lhtml"
   !if &exist .hilight.luascript
     hilight .hilight.lhtml     0x80 "<\\?lua" .hilight.luascript .scheme.prepro
     hilight .hilight.lhtmltag  0x80 "<\\?lua" .hilight.luascript .scheme.prepro
-    hilight .hilight.luascript 0x80 "\\?>" 0 .scheme.prepro
+    hilight .hilight.luascript 0x90 "\\?>" 0 .scheme.prepro
     hilight .hilight.lhtml     0x80 "<%" .hilight.luascript .scheme.prepro
     hilight .hilight.lhtmltag  0x80 "<%" .hilight.luascript .scheme.prepro
-    hilight .hilight.luascript 0x80 "%>" 0 .scheme.prepro
+    hilight .hilight.luascript 0x90 "%>" 0 .scheme.prepro
   !endif
 !endif
 !if &sin "d" .fhook-lhtml.setup
@@ -51,7 +51,9 @@ execute-file "htmlcore" "lhtml"
     indent .hilight.lhtml x "<\\?lua" t .indent.luascript
     indent .hilight.lhtml x "<%" t .indent.luascript
     indent .indent.luascript w "\\?>" -t 0
+    indent .indent.luascript w "--[^?]*\\?>" -t 0
     indent .indent.luascript w "%>" -t 0
+    indent .indent.luascript w "--[^%]*%>" -t 0
   !endif
 !endif
 
