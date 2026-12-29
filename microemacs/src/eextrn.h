@@ -631,6 +631,10 @@ extern	int	hilight(int f, int n);
 extern  void    hilightCurLineOffsetEval(meWindow *wp);
 extern  int     indentLine(int why, int *inComment);
 extern  meUShort hilightLine(meVideoLine *vp1, meUByte mode);
+#define meHilstkCopy(d,s)  memcpy(d,s,meHILSTK_SIZE)
+#define meHilstkClear(d)   memset(d,0,meHILSTK_SIZE)
+#define meHilstkDiff(a,b)  memcmp(a,b,meHILSTK_SIZE)
+extern  int     hilightFindMode(int pass);
 extern  void    hilightLookBack(meWindow *);
 extern	int	meIndentGetIndent(meUByte indent, meUShort bIndentWidth);
 extern	int	indent(int f, int n);

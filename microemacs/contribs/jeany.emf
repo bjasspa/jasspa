@@ -172,7 +172,7 @@ $a
 ## EXAMPLE
 
 
-```{.emf}
+```{emf}
   jeany-bindings
   jeany-osd
 ```

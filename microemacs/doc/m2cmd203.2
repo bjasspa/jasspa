@@ -126,6 +126,22 @@ variable and either
 if the file cannot be located or return the full path to the file in \fB$result\fR. Care must be taken to avoid a 
 loop, for instance if to attempt to locate a file the macro triggers an similar request to locate the same file \*(mS 
 will spin. 
+.IP \fBfind-mode\fR
+This pseudo key is generated when a hilight token branches to scheme 255, see
+.Ht hilight 2 ,
+which is used to embed the hilighting of another file type when it is first needed, e.g. the language of a Markdown code
+block. It is generated in the buffer being drawn, which may not be the current one, so should be bound with
+.Ht buffer-bind-key 2 .
+The command it is bound to is executed after the display has been updated, or straight away when printing, with the number
+of the hilight scheme as the numeric argument and the matched text in
+.Ht $result 5 .
+.IP
+The command must add a token for the text to the given scheme which takes precedence over the one branching to 255, even if
+the file type is not known, otherwise the next update would find it again. The display is then updated again, which must get
+further through the buffer than the last time. If it does not, as no token was added or one added earlier has been lost, e.g.
+by executing a file hook again, or if the command fails, the key is unbound. The macro \fBme-find-mode\fR can be used to get the mode for a file type name and load its file hook, setting
+\fC#l9\fR to the mode name or to an empty string if there is none. See macro \fBmd-find-mode\fR in \fChkmd.emf\fR for an
+example.
 .IP "\fBidle-pick\fR, \fBidle-drop\fR, \fBidle-time\fR"
 The commands bound to these keys are executed when the system becomes idle for a period of time. See help on
 .Ht $idle-time 5

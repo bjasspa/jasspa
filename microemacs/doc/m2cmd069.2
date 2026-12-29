@@ -147,6 +147,12 @@ of the  following,  only the first  would  begin  hi-lighted  which is correct
     ........*/         .........           .........    window
 .CE
 .RE
+.IP \fB0x100\fR
+This is a parent scheme, one which embeds the schemes of other file types, e.g.
+html embeds  javascript. When a token of this scheme  branches to another (flag
+\fC0x080\fR of \fBHilight  Scheme Token  Creation\fR) this scheme is added to a
+stack and a branch to "\fC0\fR" returns to it, whichever scheme that branch is
+in.
 The optional  argument  "\fIbuffer-scheme\fR"  specifies the default scheme to
 use if there is no specific hi-light, when omitted the value of
 .Ht $global-scheme 5
@@ -345,11 +351,22 @@ string) is colored using the given color  \fIschemeNum\fR and then the current
 hilighting scheme is changed to "\fIb-hil-no\fR" (which \s-1MUST\s0 be defined
 by the time it is first used, the change is ignored if it is not). The  "\fIb-hil-no\fR"  hi-light  scheme  should
 also contain a branch token which branches back to "\fIhil-no\fR" or "\fC0\fR"
-(which branches to
+(which  branches  to the last parent  scheme,  see flag  \fC0x100\fR  of
+\fBHilight Scheme Creation\fR, or if there are none to
 .Ht $buffer-hilight 5 ).
 A branch does not have to branch back to  "\fIhil-no\fR", it may branch to any
-other  hi-light  scheme. The branches are not stacked and there is no limit on
-the nesting.
+other  hi-light  scheme. Only parent schemes are stacked, if more than 8 are
+nested the oldest is lost.
+.IP
+A scheme which is not a parent can also return to the last parent by using its
+number,  e.g. the end of an xml tag.  A parent  scheme must use "\fC0\fR" to
+return to another  parent as a branch to its number is taken to be embedding it
+again.
+.IP
+No scheme can have the number 255, a branch to it stays in the current  scheme
+and generates a \fBfind-mode\fR pseudo key, see
+.Ht keyNames 2 .
+This is used to embed the hilighting of another file type when it is first used.
 .IP \fB0x100\fR
 The token must be at the start of the line.
 .IP \fB0x200\fR

@@ -74,7 +74,7 @@ define-macro md-process
   beginning-of-buffer
   set-variable #l0 0
   !repeat
-    !force search-buffer "me" "^.*|.*\n *|? *:?-+:? *|\\|\\\\[]\\\\`*_{}[<>()#+\\x2d.!|]\\|<!--\\|\\*+\\|_+\\|^ *```+ *\\(\\w+\\)?\\|^ *#+ +\\|^ *=+ *\n\\|`\\|!\\[[^]]*](\\|\\[[^]]+](\\|^-+ *$\\|\\(file\\|https?\\|ftps?\\|mailto\\|news\\):[-@~_a-zA-Z#%=\\.:\\/0-9]+"
+    !force search-buffer "me" "^.*|.*\n *|? *:?-+:? *|\\|\\\\[]\\\\`*_{}[<>()#+\\x2d.!|]\\|<!--\\|\\*+\\|_+\\|^ *```+ *{?\\.?\\([-+#.a-zA-Z0-9_]+\\)?\\|^ *#+ +\\|^ *=+ *\n\\|`\\|!\\[[^]]*](\\|\\[[^]]+](\\|^-+ *$\\|\\(file\\|https?\\|ftps?\\|mailto\\|news\\):[-@~_a-zA-Z#%=\\.:\\/0-9]+"
     !iif &not $status  !break
     !if &and &sin "\n" &set #l1 @s0 &sin "|" #l1
       md-table-convert
@@ -287,9 +287,10 @@ define-macro md-process
       beginning-of-line
       -1 kill-region
       !if &set #l9 &len &set #l2 &slo @s1
-        set-variable #l1 &lef #l1 &sub 0 #l9
-        !iif &set #l3 &lfi "|markdown|bash|" #l2  set-variable #l2 &lget "|md|shell|" #l3
+        set-variable #l1 &xrep #l1 "\\( *```+\\).*" "\\1"
         !force meth-add-format #l2
+        ; for the code blocks in a block of md
+        !iif &exi md-find-mode  buffer-bind-key md-find-mode "find-mode"
       !endif
       !if #l9
         insert-string &cat "\CD" &itoa &add 65 #l9

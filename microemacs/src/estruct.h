@@ -993,10 +993,13 @@ typedef struct meKill {
 #define HFLOOKBLN  0x02
 #define HFTOKEWS   0x04   /* treat a token end as a white space */
 #define HFLOOKBSCH 0x08
+/* second byte of flags, 0x100 and up, used by both hilights and indents - see meHilightGetFlags2 */
+#define HF2PARENT  0x01   /* a branch to 0 from a scheme this branches to comes back to this */
 /* hilight init internal flags */
 #define HFRPLCDIFF 0x80
 
 #define meHilightGetFlags(root)           ((root)->ignore)
+#define meHilightGetFlags2(root)          ((root)->token[0])
 #define meHilightGetTruncScheme(root)     ((root)->type)
 #define meHilightGetLookBackLines(root)   ((int) ((size_t) ((root)->close)))
 #define meHilightSetLookBackLines(root,v) ((root)->close = (meUByte *) (v))
@@ -1040,7 +1043,7 @@ typedef struct meKill {
 #define HICPYTHON  0x80   /* C-mode uses the Python line indent       */
 #define HIGOTCONT  0x80   /* INTERNAL ONLY: not used by C-Mode        */
 
-#define meHICMODE_SIZE 10
+#define meHICMODE_SIZE 10     /* no. of values, kept in token[1] onwards */
 
 /* C-mode multi-line string types, set by indent "q" */
 #define HICSTRTRIPLE 0x01  /* Java & C# """ ... """                    */
@@ -1059,16 +1062,16 @@ typedef struct meKill {
 #define meIndentGetLookBackLines(ind)        meHilightGetLookBackLines(ind)
 #define meIndentSetLookBackLines(ind,v)      meHilightSetLookBackLines(ind,v)
 #define meIndentGetLookBackScheme(ind)       meHilightGetLookBackScheme(ind)
-#define meIndentGetStatementIndent(ind,bp)   meIndentGetIndent(ind->token[0],(bp)->indentWidth)
-#define meIndentGetBraceIndent(ind,bp)       meIndentGetIndent(ind->token[1],(bp)->indentWidth)
-#define meIndentGetBraceStatementIndent(ind,bp) meIndentGetIndent(ind->token[2],(bp)->indentWidth)
-#define meIndentGetContinueIndent(ind,bp)    meIndentGetIndent(ind->token[3],(bp)->indentWidth)
-#define meIndentGetContinueMax(ind,bp)       meIndentGetIndent(ind->token[4],(bp)->indentWidth)
-#define meIndentGetSwitchIndent(ind,bp)      meIndentGetIndent(ind->token[5],(bp)->indentWidth)
-#define meIndentGetCaseIndent(ind,bp)        meIndentGetIndent(ind->token[6],(bp)->indentWidth)
-#define meIndentGetLabelIndent(ind,bp)       meIndentGetIndent(ind->token[7],(bp)->indentWidth)
-#define meIndentGetCommentMargin(ind,bp)     meIndentGetIndent(ind->token[8],(bp)->indentWidth)
-#define meIndentGetStringTypes(ind)          (ind->token[9])
+#define meIndentGetStatementIndent(ind,bp)   meIndentGetIndent(ind->token[1],(bp)->indentWidth)
+#define meIndentGetBraceIndent(ind,bp)       meIndentGetIndent(ind->token[2],(bp)->indentWidth)
+#define meIndentGetBraceStatementIndent(ind,bp) meIndentGetIndent(ind->token[3],(bp)->indentWidth)
+#define meIndentGetContinueIndent(ind,bp)    meIndentGetIndent(ind->token[4],(bp)->indentWidth)
+#define meIndentGetContinueMax(ind,bp)       meIndentGetIndent(ind->token[5],(bp)->indentWidth)
+#define meIndentGetSwitchIndent(ind,bp)      meIndentGetIndent(ind->token[6],(bp)->indentWidth)
+#define meIndentGetCaseIndent(ind,bp)        meIndentGetIndent(ind->token[7],(bp)->indentWidth)
+#define meIndentGetLabelIndent(ind,bp)       meIndentGetIndent(ind->token[8],(bp)->indentWidth)
+#define meIndentGetCommentMargin(ind,bp)     meIndentGetIndent(ind->token[9],(bp)->indentWidth)
+#define meIndentGetStringTypes(ind)          (ind->token[10])
 #define meIndentGetCommentContinue(ind)      ((ind)->rtoken)
 #define meIndentGetChangeFunc(ind)           ((ind)->type)
 #define meIndentSetChangeFunc(ind,v)         ((ind)->type = (meUShort) (v))
@@ -1161,6 +1164,8 @@ typedef struct meSelection {
 #define VFSHMSK 0x0700                          /* Mask of the flags  */
 #define VFTPMSK 0x003f                          /* Mask of the line type */
 
+#define meHILSTK_SIZE 8                         /* Max depth of parent hilight schemes */
+
 typedef struct  meVideoLine
 {
     meWindow          *wind;
@@ -1170,6 +1175,7 @@ typedef struct  meVideoLine
     meScheme           eolScheme;               /* the EOL scheme */
 #if MEOPT_HILIGHT
     meUByte            hilno;                   /* hilight-no */
+    meUByte            hilstk[meHILSTK_SIZE];   /* parent hilight-nos, top first, 0 if none */
     meHilight         *bracket;
 #endif
 } meVideoLine;

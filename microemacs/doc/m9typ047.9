@@ -149,24 +149,12 @@ it does not affect the filling of the following paragraph.
 .PP
 Paragraphs  may be  associated  with a literal  block of text from a different
 programming  language. These are introduced with a '\fC>type>\fR'  tag and end
-with a '\fC>end>\fR' tag. The tag types that are currently supported include:
-.IP
-.nf
-.na
-\fCemf   \fR - JASSPA MicroEmacs Macro file.
-\fCpseudo\fR - Pseudo code block.
-\fCbnf   \fR - BNF block.
-\fCc     \fR - ANSI C code block.
-\fCcpp   \fR - C++ code block.
-\fCperl  \fR - Perl code block.
-\fCtcl   \fR - TCL code block.
-\fCshell \fR - UNIX shell block.
-\fCjava  \fR - Java code block.
-\fCini   \fR - MS-DOS/Windows .ini code block
-\fCphp   \fR - PHP code block.
-\fCmake  \fR - Makefile fragment.
-.ad
-.fi
+with a '\fC>end>\fR' tag. The type can be the name of any file type which has a
+file hook, e.g. \fCemf\fR, \fCbnf\fR, \fCpseudo\fR or \fCpython\fR, or a
+common name for one such as \fCpy\fR, \fCshell\fR, \fCc++\fR or \fCini\fR. The
+file hook is loaded the first time that the type is used. Other names can be
+added in \fCmyjst.emf\fR using \fBjst-add-file-support\fR with the name of the
+file hook and the new name, e.g. \fCjst-add-file-support "sh" "console"\fR.
 .PP
 The   aforementioned   blocks  support  syntax   language   highlighting   and
 indentation. As an example:

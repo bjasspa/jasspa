@@ -148,7 +148,8 @@ set-variable #l2 &ind &spr ".hilight.%stag" #l0
   indent #l1 n "%>" -1/2t
 !endif
 !if &and &sin "h" &ind &cat #l9 ".setup" &band .hilight.flags 0x02
-  0 hilight #l1 11 20 #l2                  $global-scheme
+  ; php is not a parent as it is embedded by starting in its script, which goes back to it by name
+  0 hilight #l1 &cond &seq @1 "php" 0x0b 0x10b 20 #l2                  $global-scheme
   hilight #l1 0x80 "<\\w*" #l2             .scheme.keyword
   hilight #l1 4 "</" ">" ""                .scheme.keyword
   hilight #l1 4 "<!--" "-->" ""            .scheme.comment

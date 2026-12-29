@@ -56,6 +56,9 @@ Strings holding the start of a comment, followed by more code, are also worth ha
 - A new file gets a template, with every variable replaced. Once saved it loads in the same major-mode, and any
   `-!- mode -!-` line in it selects that major-mode with an unknown extension. The header must be hilighted as a comment
   and have no trailing spaces.
+- `test/hooks/run.sh find-mode` tests ME's use of the `find-mode` key, which a hook uses to embed another file type, as
+  does running them all. It must be used again only while the hilighting gets further through the buffer. When two
+  macros undo each other's tokens it must be unbound, not used for ever. This is tested by printing, not on the screen.
 
 A feature the file uses but the hook lacks is a failure, as is the reverse. File types with no test file are
 listed but are not failures, only creating a new file is tested for them.

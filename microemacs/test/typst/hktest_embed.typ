@@ -35,3 +35,36 @@ ml-write "hktest_string_emf ; x" ; hktest_comment emf
 ```
 
 after emf hktest_code_xl
+
+```py
+hktest_code_ya = "hktest_string_py # x" # hktest_comment py
+```
+
+after py hktest_code_yb
+
+```c++
+int hktest_code_yc = 1; char *a = "hktest_string_cpp /* x"; // hktest_comment cpp
+```
+
+after c++ hktest_code_yd
+
+```{js, echo=true}
+var hktest_code_ye = "hktest_string_js"; // hktest_comment js
+```
+
+after js hktest_code_yf
+
+```html
+<!-- hktest_comment html -->
+<script>
+var a = "hktest_string_js"; hktest_code_yg(); // hktest_comment js
+</script>
+<p>hktest_code_yh</p>
+```
+
+```php
+<?php $a = hktest_code_yj; // hktest_comment php
+?>
+```
+
+after html hktest_code_yi and ```rust let hktest_string_rust``` in a line hktest_code_yk

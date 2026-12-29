@@ -616,10 +616,8 @@ define-macro ai-chat-keys
 ; the chat's hilighting: markdown in which only code fences carry over from one line to the next, as
 ; pasted code often leaves md's emphasis, link, string or comment open, which would spoil every line
 ; below. It looks back to the top of the chat, so code and prose do not swap colours as it scrolls.
-; Code is drawn in one colour, apart from a block whose language is named, see ai-code-lang
+; Code is drawn in one colour, apart from a block whose language is named, see ai-find-mode
 0 define-macro ai-chat-hilight
-  set-variable .ai-chat.code-seen "|"
-  set-variable .ai-chat.code-hil "|"
   set-variable .hilight.aichat &pinc .hilight.next 1
   set-variable .hilight.aichatE &pinc .hilight.next 1
   set-variable .hilight.aichatB &pinc .hilight.next 1
@@ -676,6 +674,13 @@ define-macro ai-chat-keys
   hilight .hilight.aichat 0xa0 "````[^`]*$" .hilight.aichatC4 .scheme.hide
   hilight .hilight.aichat 0xa0 "```[^`]*$" .hilight.aichatC3 .scheme.hide
   hilight .hilight.aichat 0xa0 "~~~.*" .hilight.aichatT .scheme.hide
+  ; the first use of a language branches to 255, which executes ai-find-mode to add the tokens for it
+  set-variable #l0 ""
+  !repeat
+    hilight .hilight.aichat 0x180 &spr "%s```[-+#.A-Za-z0-9_]+[ \t]*$" #l0 255 .scheme.hide
+    hilight .hilight.aichat 0x180 &spr "%s```[-+#.A-Za-z0-9_]+[ \t]+[^`]*$" #l0 255 .scheme.hide
+    set-variable #l0 &cat #l0 " "
+  !until &gre &len #l0 3
   0 hilight .hilight.aichatC3 0 .scheme.code
   hilight .hilight.aichatC3 0xa0 "```+[ \t]*$" .hilight.aichat .scheme.hide
   0 hilight .hilight.aichatC4 0 .scheme.code
@@ -721,83 +726,55 @@ define-macro ai-chat-keys
   hilight .hilight.aichatU 0x1080 ")" .hilight.aichat .scheme.hide
 !emacro
 
-; set #p9 to the hilighting of language @1, a code block's info string in lower case, from its
-; mode's hook file, 0 when it has none or is markdown's or the chat's, which have their own fences
-0 define-macro ai-code-scheme
-  set-variable #p9 0
-  set-variable #l0 @1
-  !iif &set #l1 &lfind .ai-chat.lang-from #l0  set-variable #l0 &lget .ai-chat.lang-to #l1
-  !iif &lfind .ai-chat.lang-skip #l0  !return
-  !if &seq "cnfg-" &lef #l0 5
-    ; a sub-type of the configuration file hook
-    !iif &not &exi "fhook-cnfg"  !force execute-file "hkcnfg"
-    !force cnfg-setup &rig #l0 5
-    !iif &not &exi &cat ".hilight." #l0  !return
-  !elif &not &exi &cat ".hilight." #l0
-    ; a hook file read without giving a scheme has its hilighting turned off. Its fhook is known
-    ; before then, from major-mode
-    !iif &exi &spr ".fhook-%s.setup" #l0  !return
-    !iif &seq &find &cat "hk" #l0 ".emf" "ERROR"  !return
-    !force execute-file &cat "hk" #l0
-    !iif &not &exi &cat ".hilight." #l0  !return
+; bound to the find-mode key, @# is the hilight scheme and $result the start of a code block, e.g.
+; "```c", see md-find-mode. "```name" enters the scheme of the language, which gives way at a line
+; starting with backticks by branching to 0, or that of plain code if it has none or is markdown,
+; which has fences of its own. A block indented by more than 3 spaces, of 4 or more backticks or of
+; tildes stays in one colour. A string or comment the code leaves open hides its closing fence, so
+; a reply cut short in such a block, and code ai-paste finds leaving one open, get 4 backticks
+0 define-macro ai-find-mode
+  set-variable #l0 $result
+  !if &not &and &equ @# .hilight.aichat &xse #l0 " *```\\([-+#.A-Za-z0-9_]+\\).*"
+    @# md-find-mode
+    !return
   !endif
-  set-variable #l1 &ind &cat ".hilight." #l0
-  !iif &not &gre #l1 0  !return
-  !iif &equ #l1 .hilight.aichat  !return
-  !iif &and &exi .hilight.md &equ #l1 .hilight.md  !return
-  set-variable #p9 #l1
-!emacro
-
-; give the code blocks of language @1, the info string after their fence as written, the colours of
-; the language: "```name" enters its scheme, which gives way at a line starting with backticks by
-; branching to 0, the scheme of the buffer it is in, the chat's or markdown's. A block indented by
-; more than 3 spaces, of 4 or more backticks or of tildes stays in one colour. A string or comment
-; the code leaves open hides its closing fence, so a reply cut short in such a block, and code
-; ai-paste finds leaving one open, get 4 backticks
-0 define-macro ai-code-lang
-  set-variable #l0 @1
-  !iif &not &xse #l0 "[-+#.A-Za-z0-9_]+"  !return
-  !iif &lfind .ai-chat.code-seen #l0  !return
-  set-variable .ai-chat.code-seen &lins .ai-chat.code-seen -1 #l0
-  !iif &not &exi .hilight.aichat  !return
-  ai-code-scheme &slo #l0
-  !iif &not #l9  !return
-  set-variable #l1 #l9
-  set-variable .ai-chat.code-hil &lins .ai-chat.code-hil -1 #l0
+  set-variable #l0 @s1
+  ai-code-mode #l0
+  set-variable #l1 .hilight.aichatC3
+  !iif &not &sin &spr "|%s|" #l9 "||md|"  set-variable #l1 &ind &cat ".hilight." #l9
   set-variable #l2 &rep &rep #l0 "." "\\." "+" "\\+"
   ; plain tokens flagged to be at the start of the line, as a "^" token is only tried after the
   ; plain ones, the language's own such as a backtick quote, and the chat's fence of any block
   set-variable #l3 ""
   !repeat
-    hilight #l1 0x180 &cat #l3 "```" 0 .scheme.hide
+    !iif &not &equ #l1 .hilight.aichatC3  hilight #l1 0x180 &cat #l3 "```" 0 .scheme.hide
+    ; the block can end after a ?>
+    !iif &seq #l9 "phps"  hilight .hilight.php 0x180 &cat #l3 "```" 0 .scheme.hide
     hilight .hilight.aichat 0x180 &spr "%s```%s[ \t]*$" #l3 #l2 #l1 .scheme.hide
     hilight .hilight.aichat 0x180 &spr "%s```%s[ \t]+[^`]*$" #l3 #l2 #l1 .scheme.hide
     set-variable #l3 &cat #l3 " "
   !until &gre &len #l3 3
-  ; the lines already drawn are drawn again
-  !iif &equ $buffer-hilight .hilight.aichat  set-variable $buffer-hilight .hilight.aichat
 !emacro
 
-; give colours to the languages of the code blocks opened on lines @1 to @2 of the current chat,
-; not including line @2. The point is moved
-0 define-macro ai-code-scan
-  set-variable #l1 @1
-  set-variable #l2 @2
-  !while &les #l1 #l2
-    set-variable $window-line #l1
-    !if &xse @wl .ai-chat.code-fence
-      !iif &not &lfind .ai-chat.code-seen @s2  ai-code-lang @s2
-    !endif
-    set-variable #l1 &add #l1 1
-  !done
+; set #p9 to the mode whose hilighting is used for code of language @1, "" for none. The names
+; added in mymd.emf with md-add-file-support are used as well
+0 define-macro ai-code-mode
+  set-variable #l0 &slo @1
+  set-variable #l9 ""
+  !if &exi .md-find-mode.from
+    !iif &set #l1 &lfind .md-find-mode.from #l0  set-variable #l0 &lget .md-find-mode.to #l1
+  !endif
+  !force me-find-mode #l0
+  set-variable #p9 #l9
 !emacro
 
 ; set #p9 to 1 when the code in the current buffer, of language @1, looks like it leaves a string, a
-; block comment or a triple quoted string open at its end, see ai-code-lang. The point is moved
+; block comment or a triple quoted string open at its end, see ai-find-mode. The point is moved
 0 define-macro ai-code-open
   set-variable #p9 0
-  set-variable #l0 &slo @1
-  !iif &set #l1 &lfind .ai-chat.lang-from #l0  set-variable #l0 &lget .ai-chat.lang-to #l1
+  ai-code-mode @1
+  set-variable #l0 #l9
+  !iif &sin &spr "|%s|" #l0 "||md|"  !return
   !if &lfind .ai-chat.lang-cblock #l0
     set-variable #l1 "/*"
     set-variable #l2 "*/"
@@ -857,18 +834,6 @@ define-macro ai-chat-keys
   set-variable $result #l1
 !emacro
 
-0 define-macro ai-code-scan-all
-  0xc0 set-position "\xb4"
-  beginning-of-buffer
-  !repeat
-    !force search-buffer "me" &spr "^%s$" .ai-chat.code-fence
-    !iif &not $status  !break
-    !iif &not &lfind .ai-chat.code-seen @s2  ai-code-lang @s2
-    end-of-line
-  !done
-  0xc0 goto-position "\xb4"
-!emacro
-
 0 define-macro ai-chat-setup
   !if &not &exi :ai-chat
     ; markdown fills an empty buffer with its file template
@@ -877,7 +842,7 @@ define-macro ai-chat-keys
     !if &and &exi .hilight.md &equ $buffer-hilight .hilight.md
       !iif &not &exi .hilight.aichat  ai-chat-hilight
       set-variable $buffer-hilight .hilight.aichat
-      ai-code-scan-all
+      buffer-bind-key ai-find-mode "find-mode"
     !endif
     set-variable :ai-chat 1
     ai-keys-bind ai-chat-key-table
@@ -1160,7 +1125,6 @@ define-macro ai-chat-keys
   set-variable #l4 ""
   set-variable #l5 0
   set-variable #l7 0
-  set-variable #l8 "|"
   beginning-of-buffer
   !repeat
     !force search-buffer "me" .ai-chat.map-regex
@@ -1181,10 +1145,6 @@ define-macro ai-chat-keys
       ai-fence-line #l6 ""
       set-variable #l3 .ai-chat.fence
       set-variable #l5 $window-line
-      ; the languages named for the first time get their colours once the chat is mapped
-      !if &xse #l6 .ai-chat.code-fence
-        !iif &not &lfind .ai-chat.code-seen @s2  set-variable #l8 &lins #l8 -1 @s2
-      !endif
     !endif
     end-of-line
   !done
@@ -1195,10 +1155,6 @@ define-macro ai-chat-keys
   set-variable .ai-chat.map-last #l7
   set-variable .ai-chat.map-open &con &len #l3 #l5 0
   set-variable .ai-chat.map-fence #l3
-  set-variable #l1 0
-  !while &not &seq "" &set #l2 &lget #l8 &inc #l1 1
-    ai-code-lang #l2
-  !done
 !emacro
 
 ; close the code block left open at the end of the current chat, as mapped by ai-chat-map, so a
@@ -1219,11 +1175,9 @@ define-macro ai-chat-keys
     set-variable #l2 .ai-chat.map-fence
     set-variable $window-line .ai-chat.map-open
     !if &and &seq #l2 "```" &xse @wl .ai-chat.code-fence
-      !if &lfind .ai-chat.code-hil @s2
-        set-variable $window-col &len @s1
-        insert-string "`"
-        set-variable #l2 "````"
-      !endif
+      set-variable $window-col &len @s1
+      insert-string "`"
+      set-variable #l2 "````"
     !endif
     set-variable $window-line #l1
     beginning-of-line
@@ -2950,11 +2904,6 @@ define-macro ai-chat
       ai-json-joins #l6
     !else
       ai-json-unescape #l6 #l7
-    !endif
-    ; a code block the reply opens is in its language's colours as it comes
-    !if &exi :ai-chat
-      goto-alpha-mark "\xa4"
-      ai-code-scan #l6 $window-line
     !endif
     !if &seq @1 .ai-send.target
       !iif &equ .ai-send.think 1  ai-think-fence 0
@@ -4776,6 +4725,7 @@ define-macro ai-preview
   !if &and &exi .hilight.md &equ $buffer-hilight .hilight.md
     !iif &not &exi .hilight.aichat  ai-chat-hilight
     set-variable $buffer-hilight .hilight.aichat
+    buffer-bind-key ai-find-mode "find-mode"
   !endif
   -1 buffer-mode "edit"
   1 buffer-mode "view"
@@ -8268,7 +8218,6 @@ define-macro ai-paste
   set-variable #l4 $window-line
   ai-edit-append-at #l4 "*ai-paste*"
   !force 0 delete-buffer "*ai-paste*"
-  !iif &len #l2  ai-code-lang #l2
   !if #l6
     ml-write &spr "[AI: pasted as a %s code block, in one colour as it leaves a comment or string open]" #l2
   !elif &len #l2
@@ -9206,16 +9155,8 @@ set-variable .ai-chat.fence-regex "^[ \t]*\\(```\\|~~~\\)"
 ; for &xse, the opening fence of a code block whose language is named, as @s2, indented by up
 ; to 3 spaces. 4 or more backticks do not match
 set-variable .ai-chat.code-fence "\\( \\{,3\\}\\)```\\([-+#.A-Za-z0-9_]+\\)\\([ \t].*\\)?"
-; the names of languages in code blocks that are not their major mode's, and the modes they are
-; drawn as. A name the editor's modes do not know is drawn in one colour, as are the skipped
-; modes, which are prose or have fences of their own
-set-variable .ai-chat.lang-from "|bash|shell|zsh|ksh|csh|javascript|jsx|mjs|node|typescript|tsx|golang|c++|cxx|cc|hpp|hxx|hh|h|csharp|c#|py|python3|py3|rb|rs|kt|kts|yml|makefile|mk|mak|elisp|emacs-lisp|el|pl|pm|htm|xhtml|svg|xsl|tex|cmd|batch|pwsh|powershell|jl|hs|haskell|erl|fortran|f90|f77|pas|delphi|scm|patch|toml|ini|reg|properties|env|dotenv|gitconfig|systemd|desktop|keyfile|apache|apacheconf|htaccess|samba|smb|dovecot|nginx|bind|named|fvwm|conf|cfg|matlab|vba|gradle|jsonc|json5|"
-set-variable .ai-chat.lang-to "|sh|sh|sh|sh|sh|js|js|js|js|ts|ts|go|cpp|cpp|cpp|cpp|cpp|cpp|c|cs|cs|python|python|python|ruby|rust|kotlin|kotlin|yaml|make|make|make|lisp|lisp|lisp|perl|perl|html|html|xml|xml|latex|bat|bat|ps1|ps1|julia|hask|hask|erlang|f|f|f|pascal|pascal|scheme|diff|cnfg-toml|cnfg-ini|cnfg-reg|cnfg-prop|cnfg-env|cnfg-env|cnfg-git|cnfg-unit|cnfg-keyfile|cnfg-keyfile|cnfg-apache|cnfg-apache|cnfg-apache|cnfg-samba|cnfg-samba|cnfg-dovecot|cnfg-hiqnv|cnfg-named|cnfg-named|cnfg-hq|cnfg-hie|cnfg-hie|octave|vb|groovy|json|json|"
-set-variable .ai-chat.lang-skip "|md|markdown|rmd|qd|typst|mdview|wiki|txt|text|doc|ehf|man|info|binary|rbin|blist|dirlst|dirtre|ipipe|lists|mereg|"
 ; the modes whose block comments are /* */, for ai-code-open
-set-variable .ai-chat.lang-cblock "|c|cpp|cs|java|js|ts|go|rust|css|kotlin|swift|scala|dart|groovy|php|sql|jsp|haxe|zig|vala|idl|"
-!iif &not &exi .ai-chat.code-seen  set-variable .ai-chat.code-seen "|"
-!iif &not &exi .ai-chat.code-hil  set-variable .ai-chat.code-hil "|"
+set-variable .ai-chat.lang-cblock "|c|cpp|cs|java|js|ts|go|rust|css|kotlin|swift|scala|dart|groovy|phps|sql|jsp|haxe|zig|vala|idl|"
 ; the variables of a request's state, held for each chat, and their values for a new one
 set-variable .ai-send.ctx-vars "|busy|target|got|cancel|failed|empty|stopped|finish-reason|usage-got|usage-in|usage-out|usage-cached|usage-reasoning|think|tc-n|attempt|retry-at|req-key|req-keycmd|req-path|req-url|req-timeout|req-note|req-resp|model|effort|reply-info|t0|t-data|sline|cont|fence0|key-retried|key-refresh|tool-round|review-next|insert-next|insert-src|"
 set-variable .ai-send.ctx-defaults "|0||0|0|0|0|||0|0|0|0|0|0|0|0|0|||||600||0||||0|0|1|0||0|0|0|0|0||"

@@ -13,6 +13,8 @@ set-char-mask "2" "-$&#!%:@."
 define-macro fhook-emf
   set-variable $buffer-mask "luh12"
   @# buffer-init
+  ; for the code blocks in the help
+  !iif &exi md-find-mode  buffer-bind-key md-find-mode "find-mode"
   buffer-init-hooks
 !emacro
 
@@ -44,7 +46,7 @@ set-variable .fhook-emf.item-list-r2 "Help \CCb\\1\CCA"
   set-variable .hilight.emfh &pinc .hilight.next 1
 !endif
 !if &and &sin "h" .fhook-emf.setup &band .hilight.flags 0x02
-  0 hilight .hilight.emf 2 150  $global-scheme
+  0 hilight .hilight.emf 0x102 150  $global-scheme
   !if &band .hilight.flags 0x04
     hilight .hilight.emf 0x80 "define-help\\s+\\w.*" .hilight.emfh .scheme.function
     hilight .hilight.emf 0x80 "define-help\\s+\"\\w.*" .hilight.emfh .scheme.function
@@ -79,7 +81,7 @@ set-variable .fhook-emf.item-list-r2 "Help \CCb\\1\CCA"
   !iif &not &exi ".hilight.md"  !force execute-file "hkmd"
   hilight .hilight.emfh 0x180 "<!---? ?md[^-]*-->" .hilight.md .scheme.comment
   hilight .hilight.emfh 0x180 "#+ \\w.*" .hilight.md .scheme.header
-  hilight .hilight.md 0x80 "!ehel?p?"   .hilight.emf .scheme.function
+  hilight .hilight.md 0x80 "!ehel?p?"   0 .scheme.function
 !endif
 !if &sin "d" .fhook-emf.setup
   0 indent  .hilight.emf 0 10

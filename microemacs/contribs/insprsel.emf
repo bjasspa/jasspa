@@ -78,7 +78,7 @@ that file into your user-path  folder - usually `~/.config/jasspa` and make the 
 available by placing the following line into your `~/.config/jasspa/USERNAME.emf` file. 
 
 
-```{.emf}
+```{emf}
      define-macro-file insprsel insert-primary-selection
 ```
 

@@ -46,38 +46,38 @@ set-variable .fhook-xml.exact -1
   set-variable .hilight.xmlT  &pinc .hilight.next 1
 !endif
 !if &and &sin "h" .fhook-xml.setup &band .hilight.flags 0x02
-  0 hilight .hilight.xml 3 200                        $global-scheme
+  0 hilight .hilight.xml 0x103 200                 $global-scheme
   hilight .hilight.xml 0x80 "<[\t ]*[-/.:a-zA-Z0-9_]+" .hilight.xmlT .scheme.keyword
   hilight .hilight.xml 0x80 "<\\?[\t ]*[-/.:a-zA-Z0-9_]+" .hilight.xmlT .scheme.keyword
   hilight .hilight.xml 0x80 "<![\t ]*[^-][-/.:a-zA-Z0-9_]+" .hilight.xmlT .scheme.keyword
-  hilight .hilight.xml 4 "<!\\[CDATA\\[" "]]>" ""     .scheme.variable
-  hilight .hilight.xml 4 "<!--" "-->" ""              .scheme.comment
-  hilight .hilight.xml 0 "&\\w\\w;"                   .scheme.operator
-  hilight .hilight.xml 0 "&\\w\\w\\w;"                .scheme.operator
-  hilight .hilight.xml 0 "&\\w\\w\\w\\w;"             .scheme.operator
-  hilight .hilight.xml 0x804 "\"" "\"" ""             .scheme.string
+  hilight .hilight.xml 4 "<!\\[CDATA\\[" "]]>" ""  .scheme.variable
+  hilight .hilight.xml 4 "<!--" "-->" ""           .scheme.comment
+  hilight .hilight.xml 0 "&\\w\\w;"                .scheme.operator
+  hilight .hilight.xml 0 "&\\w\\w\\w;"             .scheme.operator
+  hilight .hilight.xml 0 "&\\w\\w\\w\\w;"          .scheme.operator
+  hilight .hilight.xml 0x804 "\"" "\"" ""          .scheme.string
 
-  0 hilight .hilight.xmlT 0                           $global-scheme
-  hilight .hilight.xmlT 4  "\"" "\"" ""               .scheme.string
-  hilight .hilight.xmlT 0x80 ">" .hilight.xml         .scheme.keyword
-  hilight .hilight.xmlT 0x80 "/>" .hilight.xml        .scheme.keyword
-  hilight .hilight.xmlT 0x80 "\\?>" .hilight.xml      .scheme.keyword
+  0 hilight .hilight.xmlT 0                        $global-scheme
+  hilight .hilight.xmlT 4  "\"" "\"" ""            .scheme.string
+  hilight .hilight.xmlT 0x80 ">" .hilight.xml      .scheme.keyword
+  hilight .hilight.xmlT 0x80 "/>" .hilight.xml     .scheme.keyword
+  hilight .hilight.xmlT 0x80 "\\?>" .hilight.xml   .scheme.keyword
 
   !if &exist .hilight.javascript
     hilight .hilight.xml 0x80 "<script\\s+type=\"text/javascript[^>]*>" .hilight.javascript .scheme.prepro
-    hilight .hilight.javascript 0x90 "</script>" 0  .scheme.prepro
+    hilight .hilight.javascript 0x90 "</script>" 0 .scheme.prepro
     hilight .hilight.jsT 0x90 "</script>" 0  .scheme.prepro
   !endif
   !if &exist .hilight.vbscript
     hilight .hilight.xml 0x80 "<script\\s+type=\"text/vbscript[^>]*>" .hilight.vbscript .scheme.prepro
-    hilight .hilight.vbscript 0x90 "</script>" 0    .scheme.prepro
+    hilight .hilight.vbscript 0x90 "</script>" 0   .scheme.prepro
   !endif
   !if &exist .hilight.cssstyle
     hilight .hilight.xml 0x80 "<style>" .hilight.cssstyle .scheme.prepro
     hilight .hilight.xml 0x80 "<style\\s[^>]*>" .hilight.cssstyle .scheme.prepro
-    hilight .hilight.cssstyle 0x90 "</style>" 0     .scheme.prepro
-    hilight .hilight.cssv 0x90 "</style>" 0         .scheme.prepro
-    hilight .hilight.cssc 0x90 "</style>" 0         .scheme.prepro
+    hilight .hilight.cssstyle 0x90 "</style>" 0    .scheme.prepro
+    hilight .hilight.cssv 0x90 "</style>" 0        .scheme.prepro
+    hilight .hilight.cssc 0x90 "</style>" 0        .scheme.prepro
   !endif
 !endif
 
