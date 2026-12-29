@@ -122,9 +122,13 @@ set-variable .fhook-phps.comment-12 "|//||/|// | //||"
   hilight .hilight.phps 2    "^include_once"     .scheme.prepro
   hilight .hilight.phps 2    "^package"          .scheme.prepro
   hilight .hilight.phps 1    "define"            .scheme.prepro
-  ; Function names
+  ; the name in a definition, not that of a use function
   !if &band .hilight.flags 0x04
-    hilight .hilight.phps 0 "^\\s*\\{sub\\s+\\w[0-9A-Za-z_']*" .scheme.function
+    !iif &not &exist .hilight.phpsfn  set-variable .hilight.phpsfn &pinc .hilight.next 1
+    0 hilight .hilight.phpsfn 0 $global-scheme
+    hilight .hilight.phps 0x80 "\\W\\{function\\}[ \t]+&?[a-zA-Z_]" .hilight.phpsfn .scheme.keyword
+    hilight .hilight.phpsfn 0x80 "\\}\\w+" .hilight.phps $global-scheme
+    hilight .hilight.phpsfn 0x80 "\\w+\\}[ \t]*(" .hilight.phps .scheme.function
   !endif
   ; Labels
 

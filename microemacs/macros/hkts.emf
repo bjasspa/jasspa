@@ -355,7 +355,23 @@ set-variable .fhook-ts.item-list-r9 "Modl \CCb\\4\CCA"
   
   !if &band .hilight.flags 0x04
     ; function definitions
-    hilight .hilight.ts 0 "\\s\\{function\\s+\\w+\\s?\\}(" .scheme.function
+    hilight .hilight.ts 0 "\\s\\{function[ \t*]+[a-zA-Z0-9_$]+\\s?\\}[(<]" .scheme.function
+    ; methods, as a call can not be followed by a {
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~([^()\n]*)\\s*{~([^()\n]*)\\s*:\\s*[a-zA-Z_[][^;={}()\n]*{~([^()\n]*([^()\n]*)[^()\n]*)\\s*{~([^()\n]*([^()\n]*)[^()\n]*)\\s*:\\s*[a-zA-Z_[][^;={}()\n]*{~<[^(>\n]*>([^()\n]*)\\s*{~<[^(>\n]*>([^()\n]*)\\s*:\\s*[a-zA-Z_[][^;={}()\n]*{~<[^(>\n]*>([^()\n]*([^()\n]*)[^()\n]*)\\s*{~<[^(>\n]*>([^()\n]*([^()\n]*)[^()\n]*)\\s*:\\s*[a-zA-Z_[][^;={}()\n]*{~" &inc #l0 1
+      hilight .hilight.ts 0 &spr "\\s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}%s" #l1 .scheme.function
+    !done
+    ; name = (..) => and name = function
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~([^()\n]*)\\s*=>~([^()\n]*)\\s*:[^=;(){}\n]*=>~([^()\n]*([^()\n]*)[^()\n]*)\\s*=>~([^()\n]*([^()\n]*)[^()\n]*)\\s*:[^=;(){}\n]*=>~<[^(>\n]*>([^()\n]*)\\s*=>~<[^(>\n]*>([^()\n]*)\\s*:[^=;(){}\n]*=>~<[^(>\n]*>([^()\n]*([^()\n]*)[^()\n]*)\\s*=>~<[^(>\n]*>([^()\n]*([^()\n]*)[^()\n]*)\\s*:[^=;(){}\n]*=>~[a-zA-Z0-9_$]+\\s*=>~function[ \t*(]~" &inc #l0 1
+      set-variable #l2 0
+      !while &len &set #l3 &lget "~\\s~\\.~" &inc #l2 1
+        hilight .hilight.ts 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*=\\s*%s" #l3 #l1 .scheme.function
+        hilight .hilight.ts 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*=\\s*async\\s*%s" #l3 #l1 .scheme.function
+        hilight .hilight.ts 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*:[^=;\n]*\\s*=\\s*%s" #l3 #l1 .scheme.function
+        hilight .hilight.ts 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*:[^=;\n]*\\s*=\\s*async\\s*%s" #l3 #l1 .scheme.function
+      !done
+    !done
   !endif
 !endif
 !if &sin "d" .fhook-ts.setup

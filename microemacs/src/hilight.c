@@ -123,6 +123,7 @@ freeToken(meHilight *root)
     meNullFree(root->table) ;
     meNullFree(root->list) ;
     meNullFree(root->close) ;
+    meNullFree(root->tknEnd) ;
     meNullFree(root->rtoken) ;
     meNullFree(root->rclose) ;
     free(root) ;
@@ -262,6 +263,11 @@ addTokenNode(meHilight *root, meUByte *token, int flags)
                 {
                     meFree(node->rclose) ;
                     node->rclose = NULL ;
+                }
+                if(node->tknEnd != NULL)
+                {
+                    meFree(node->tknEnd) ;
+                    node->tknEnd = NULL ;
                 }
                 tokenSetType(node,(flags & ADDTOKEN_REMOVE) ? HLVALID:0) ;
                 return node ;
@@ -696,9 +702,9 @@ static meUByte *
 meHiltStringCompile(meUByte *dest, meUByte *token, meUByte changeCase,
                     int *retValues)
 {
-    meUByte cc, *dd, *lastDest ;
+    meUByte cc, *dd, *lastDest, *base=dest ;
     meUByte nextGroupNo=0, group=0 ;
-    int startOffset=0, endOffset=-1, len=0 ;
+    int startOffset=0, endOffset=-1, endPos=0, endVary=0, len=0 ;
 
     while((cc=*token) != '\0')
     {
@@ -732,7 +738,10 @@ meHiltStringCompile(meUByte *dest, meUByte *token, meUByte changeCase,
                 break ;
             case '}':
                 if(endOffset < 0)
+                {
                     endOffset = len ;
+                    endPos = (int) (dest - base) ;
+                }
                 token += 2 ;
                 break ;
             }
@@ -777,6 +786,8 @@ meHiltStringCompile(meUByte *dest, meUByte *token, meUByte changeCase,
         if(((cc=token[0]) == '?') || (cc == '*') || (cc == '+'))
         {
             token++ ;
+            if(endOffset >= 0)
+                endVary = 1 ;
             if(dd <= dest+2)
             {
                 /* closures can only be done on tests (a [a-z]* or .+ etc). If not then
@@ -809,6 +820,7 @@ meHiltStringCompile(meUByte *dest, meUByte *token, meUByte changeCase,
     retValues[1] = startOffset ;
     retValues[2] = endOffset ;
     retValues[3] = nextGroupNo ;
+    retValues[4] = (endVary) ? endPos:-1 ;
 
     return lastDest ;
 }
@@ -816,8 +828,8 @@ meHiltStringCompile(meUByte *dest, meUByte *token, meUByte changeCase,
 static meHilight *
 meHiltTokenAddSearchString(meHilight *root, meHilight *node, meUByte *token, int flags)
 {
-    meUByte buff[meBUF_SIZE_MAX], cc, *dd, *ss, *lastItem ;
-    int retValues[4], l1, l2, len ;
+    meUByte buff[meBUF_SIZE_MAX], cc, *dd, *ss, *lastItem, *tknEnd=NULL ;
+    int retValues[5], l1, l2, len ;
 
     dd = buff ;
     ss = token ;
@@ -904,6 +916,16 @@ meHiltTokenAddSearchString(meHilight *root, meHilight *node, meUByte *token, int
             flags |= HLASOL|HLASTTLINE ;
         else if(flags & HLSTTLINE)
             flags |= HLASTTLINE ;
+        if(retValues[4] >= 0)
+        {
+            meUByte *ee=buff+retValues[4] ;
+            cc = *ee ;
+            *ee = '\0' ;
+            tknEnd = meStrdup(ss) ;
+            *ee = cc ;
+            if(tknEnd == NULL)
+                return NULL ;
+        }
         /* must add all sections of the token as dummy nodes */
         dd = ss ;
         while(dd <= lastItem)
@@ -912,7 +934,10 @@ meHiltTokenAddSearchString(meHilight *root, meHilight *node, meUByte *token, int
             {
                 dd[-2] = '\0' ;
                 if(addTokenNode(root,ss,flags|ADDTOKEN_DUMMY) == NULL)
+                {
+                    meNullFree(tknEnd) ;
                     return NULL ;
+                }
                 dd[-2] = meCHAR_LEADER ;
                 dd++ ;
             }
@@ -920,7 +945,11 @@ meHiltTokenAddSearchString(meHilight *root, meHilight *node, meUByte *token, int
                 len += (cc < 0x20) ? 1:3;
         }
         if(((node = addTokenNode(root,ss,flags)) == NULL) || (flags & ADDTOKEN_REMOVE))
+        {
+            meNullFree(tknEnd) ;
             return NULL ;
+        }
+        node->tknEnd = tknEnd ;
 
         if(flags & (HLBRANCH|HLBRACKET))
             flags &= ~HLCONTIN ;
@@ -1503,7 +1532,7 @@ findToken(meHilight *root, meUByte *text, meUByte mode,
                 {
                     if(!nn->tknEndOff)
                         s1-- ;
-                    dd = (nn->tknEndTst == meHIL_TEST_INVALID) ? *s2:0 ;
+                    dd = *s2 ;
                     cc = '\0' ;
                 }
                 if(dd == '\0')
@@ -1535,6 +1564,26 @@ findToken(meHilight *root, meUByte *text, meUByte mode,
         }
     }
     return NULL ;
+}
+
+/* return the length of a found token up to its \}, the closures do not back track so this must match the same text again */
+static int
+findTokenEnd(meHilight *node, meUByte *text)
+{
+    meUByte cc, dd, lstc, *s1=text, *s2=node->tknEnd ;
+
+    while((dd=*s2++) != '\0')
+    {
+        if((dd != meCHAR_LEADER) || (*s2 == meCHAR_TRAIL_LEADER))
+            s1++ ;
+        else
+        {
+            dd = *s2++ ;
+            s2++ ;
+            findTokenCharTest(cc,lstc,s1,dd,s2) ;
+        }
+    }
+    return (int) (s1-text) ;
 }
 
 #define __hilCopyAscii(dstPos,cc,tw)                                         \
@@ -1983,7 +2032,9 @@ hilightLine(meVideoLine *vp1, meUByte mode)
         if((node = findToken(hd.root,srcText+hd.srcPos,mode,cc,&len)) != NULL)
         {
 column_token:
-            if(node->tknEndOff)
+            if(node->tknEnd != NULL)
+                len = (meUShort) findTokenEnd(node,srcText+hd.srcPos);
+            else if(node->tknEndOff)
                 len -= node->tknEndOff;
             if(len == 0)
             {
@@ -2159,12 +2210,18 @@ BracketJump:
             {
                 if(node->type & HLBRANCH)
                 {
-                    if((hilno = node->ignore) == 0)
-                        hilno = vp1->wind->buffer->hilight ;
-                    meHilightBranchType = node->type ;
-                    hd.root = hilights[hilno] ;
-                    hd.cnode = hd.root;
-                    mode = (mode & ~(meHIL_MODETOEOL|HFCASE|HFTOKEWS)) | (meHilightGetFlags(hd.root) & (HFCASE|HFTOKEWS)) ;
+                    meUByte hno ;
+                    if((hno = node->ignore) == 0)
+                        hno = vp1->wind->buffer->hilight ;
+                    /* stay in this scheme if the other is not defined, e.g. an error in a hook */
+                    if((hno < noHilights) && (hilights[hno] != NULL))
+                    {
+                        hilno = hno ;
+                        meHilightBranchType = node->type ;
+                        hd.root = hilights[hilno] ;
+                        hd.cnode = hd.root;
+                        mode = (mode & ~(meHIL_MODETOEOL|HFCASE|HFTOKEWS)) | (meHilightGetFlags(hd.root) & (HFCASE|HFTOKEWS)) ;
+                    }
                 }
                 if(hd.blkp->column == dstPos)
                 {
@@ -2407,7 +2464,9 @@ hilightCurLineOffsetEval(meWindow *wp)
         if((node = findToken(root,srcText+srcPos,mode,cc,&len)) != NULL)
         {
 column_token:
-            if(node->tknEndOff)
+            if(node->tknEnd != NULL)
+                len = (meUShort) findTokenEnd(node,srcText+srcPos) ;
+            else if(node->tknEndOff)
                 len -= node->tknEndOff ;
             if(len == 0)
             {
@@ -2569,10 +2628,15 @@ column_token:
             {
                 if(node->type & HLBRANCH)
                 {
-                    if((hilno = node->ignore) == 0)
-                        hilno = wp->buffer->hilight ;
-                    root = hilights[hilno] ;
-                    mode = (mode & ~(meHIL_MODETOEOL|HFCASE|HFTOKEWS)) | (meHilightGetFlags(root) & (HFCASE|HFTOKEWS)) ;
+                    meUByte hno ;
+                    if((hno = node->ignore) == 0)
+                        hno = wp->buffer->hilight ;
+                    if((hno < noHilights) && (hilights[hno] != NULL))
+                    {
+                        hilno = hno ;
+                        root = hilights[hilno] ;
+                        mode = (mode & ~(meHIL_MODETOEOL|HFCASE|HFTOKEWS)) | (meHilightGetFlags(root) & (HFCASE|HFTOKEWS)) ;
+                    }
                 }
             }
             if(dstPos)

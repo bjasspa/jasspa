@@ -65,14 +65,14 @@ int hktest_item_class::method(int a) const
 }
 
 template <typename T>
-T hktest_func_template(T a)
+T hktest_func_hil_template(T a)
 {
     T hktest_body_template = a;
     return hktest_body_template;
 }
 
 static std::vector<int>
-hktest_func_vector(const std::string &a)
+hktest_func_hil_vector(const std::string &a)
 {
     std::vector<int> hktest_body_vector;
     for(char c : a)
@@ -92,10 +92,10 @@ hktest_func_vector(const std::string &a)
 int main(int argc, char *argv[])
 {
     hktest_item_class a(argc);
-    return a.method(hktest_func_template(1)) + (int) hktest_func_vector("a").size();
+    return a.method(hktest_code_call_template(1)) + (int) hktest_code_call_vector("a").size();
 }
 
-int hktest_func_digit(int a)
+int hktest_func_hil_digit(int a)
 {
     int hktest_body_digit = 1'000;
     if(a > 0xff'ff)
@@ -118,7 +118,7 @@ const char *hktest_code_raw2 = R"(hktest_string_f /*
 # hktest_string_h
 )"; int hktest_code_l;
 
-[[nodiscard]] constexpr int hktest_func_attr(int a) noexcept
+[[nodiscard]] constexpr int hktest_func_hil_attr(int a) noexcept
 {
     int hktest_body_attr = a;
     if constexpr (sizeof(a) > 2)
@@ -141,3 +141,23 @@ class hktest_item_split
         });
     }
 };
+
+int hktest_func_proto(int a);
+class hktest_item_inline
+{
+    int hktest_code_key_get() const { return hktest_code_call_b(1); }
+    explicit hktest_code_key_ctor(int a) : b(a), c(1) {
+        int hktest_code_x = hktest_code_call_c(a)
+              + hktest_code_call_d(a);
+        if (a &&
+            hktest_code_call_e(a)) {
+            HKTEST_FOREACH(a) {
+            }
+        }
+    }
+};
+std::string hktest_func_hil_qualified(int a, std::string b)
+{
+    std::string hktest_body_qualified = hktest_code_call_f(a);
+    return hktest_body_qualified;
+}

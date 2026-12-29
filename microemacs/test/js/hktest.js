@@ -15,7 +15,7 @@ const hktest_code_l2 = a.split(/[\]`/]/); const hktest_code_l3 = /[\]/`]/g; // h
 const hktest_code_l4 = a.match(/[^\d\]/'"]/g) || /\[/; const hktest_code_l5 = /[\w/`]+/; const hktest_code_l6 = /ab[/]c/; const hktest_code_l7 = /[\w\d\]/`]/;
 const hktest_code_l = hktest_code_c / 2; // hktest_comment eight /
 
-function hktest_func_one(a) {
+function hktest_func_hil_one(a) {
     var hktest_body_one = 'http://hktest_string_c';
     if (a > 1) {
         hktest_body_one += '"'; // hktest_comment (
@@ -24,17 +24,17 @@ function hktest_func_one(a) {
     return hktest_body_one;
 }
 
-function hktest_func_two() {
+function hktest_func_hil_two() {
     var hktest_body_two = hktest_code_a;
     console.log(hktest_code_d, hktest_code_f, hktest_body_two);
 }
 
-export async function hktest_func_three(a) {
+export async function hktest_func_hil_three(a) {
     const hktest_body_three = await a;
     return hktest_body_three;
 }
 
-export const hktest_func_four = async (a) => {
+export const hktest_func_hil_four = async (a) => {
     const hktest_body_four = await a;
     return hktest_body_four;
 };
@@ -79,5 +79,20 @@ const hktest_code_v = (
     </div>
 );
 
-hktest_func_two();
-hktest_func_one(hktest_code_b);
+hktest_code_call_two();
+hktest_code_call_one(hktest_code_b);
+
+class Methods {
+    hktest_func_hil_method(a, b = c(1)) {
+        const hktest_code_method = a;
+        if(hktest_code_call_a(a)) {
+            return hktest_code_call_b(a);
+        }
+    }
+    static hktest_func_hil_static(a) {
+        const hktest_code_static = (a + b) * 2;
+        return hktest_code_static;
+    }
+}
+const hktest_code_num_a = 12;
+const hktest_code_call_c = (1 + 2) * 3;

@@ -60,6 +60,18 @@ set-variable .fhook-rust.item-list-r6 "modl \CCb\\1\CCA"
 
   ; constants: A_CONSTANT_VARAIBLE
   hilight .hilight.rust 1    "[A-Z_]+"        .scheme.constant
+  !if &band .hilight.flags 0x08
+    hilight .hilight.rust 1 "\\d\\w*" .scheme.constant
+    hilight .hilight.rust 1 "\\d\\w*\\.\\d\\w*" .scheme.constant
+    hilight .hilight.rust 1 "\\d[0-9._]*[eE][-+]?\\d\\w*" .scheme.constant
+  !endif
+  ; the name in a definition
+  !if &band .hilight.flags 0x04
+    !iif &not &exist .hilight.rustfn  set-variable .hilight.rustfn &pinc .hilight.next 1
+    0 hilight .hilight.rustfn 0 $global-scheme
+    hilight .hilight.rust 0x80 "\\W\\{fn\\}[ \t]+[a-zA-Z_]" .hilight.rustfn .scheme.keyword
+    hilight .hilight.rustfn 0x80 "\\w+" .hilight.rust .scheme.function
+  !endif
   ; package keywords
   hilight .hilight.rust 0x12 "^\\s*mod"    .scheme.prepro
   hilight .hilight.rust 0x12 "^\\s*use"    .scheme.prepro

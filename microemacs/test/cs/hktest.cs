@@ -131,6 +131,8 @@ class hktest_item_functions_more
           hktest_string_v7 "))
         {
             int hktest_code_v8;
+            decimal hktest_code_num_a = 1.5m;
+            var hktest_code_num_b = 0xffUL;
         }
         return hktest_code_call_k(static (x) => x);
     }

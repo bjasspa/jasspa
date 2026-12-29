@@ -27,7 +27,7 @@ interface hktest_item_interface {
   hktest_body_interface: number;
 }
 
-function hktest_func_one(a: number): number {
+function hktest_func_hil_one(a: number): number {
   let hktest_body_one = a;
   if (a > 1) {
     hktest_body_one++;
@@ -35,7 +35,7 @@ function hktest_func_one(a: number): number {
   return hktest_body_one;
 }
 
-function hktest_func_two(): void {
+function hktest_func_hil_two(): void {
   let hktest_body_two = hktest_code_a + hktest_code_b + hktest_code_c;
   console.log(hktest_code_e, hktest_code_g, hktest_body_two);
 }
@@ -49,12 +49,12 @@ type hktest_item_union =
   | 'a'
   | 'b';
 
-export async function hktest_func_three<T>(a: Promise<T>): Promise<T> {
+export async function hktest_func_hil_three<T>(a: Promise<T>): Promise<T> {
   const hktest_body_three = await a;
   return hktest_body_three;
 }
 
-export const hktest_func_four = async (a: number): Promise<void> => {
+export const hktest_func_hil_four = async (a: number): Promise<void> => {
   const hktest_body_four = <number>a;
 };
 
@@ -93,5 +93,19 @@ hktest_code_m.then((a) => {
   }
 });
 
-hktest_func_two();
-hktest_func_one(hktest_code_d + hktest_code_f + hktest_code_h);
+hktest_code_call_two();
+hktest_code_call_one(hktest_code_d + hktest_code_f + hktest_code_h);
+
+class hktest_item_methods {
+  private hktest_func_hil_method(a: number, b = c(1)): number {
+    const hktest_code_method = a;
+    if(hktest_code_call_a(a)) {
+      return hktest_code_call_b(a);
+    }
+  }
+  static hktest_func_hil_static<T>(a: T) {
+    const hktest_code_static = a ? hktest_code_call_d(a) : { b: 1 };
+    return hktest_code_static;
+  }
+}
+const hktest_code_call_c = (1 + 2) * 3;

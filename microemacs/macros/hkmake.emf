@@ -19,10 +19,18 @@ set-variable .fhook-make.setup &reg "/history/fhook/make" "ghinopTx"
 set-variable .fhook-make.setup-mask "aeghikmnoptux"
 set-variable .fhook-make.comment "|#||#|# | #|r|"
 
+; targets, not a := or a target specific variable, and the special ones like .PHONY are skipped as are the directives
+set-variable .fhook-make.item-list-s1 "^\\([^ \t\n#:=!]\\([^\n#:=(]\\|([^)\n]*)\\)*\\)::?\\([^=:\n(]\\|([^)\n]*)\\)*$"
+set-variable .fhook-make.item-list-x1 "\\(\\.[A-Z][A-Z_]+[ \t]*:\\|\\(else\\|ifn?eq\\|ifn?def\\|[-s]?include\\|export\\|unexport\\|override\\|define\\|vpath\\)[ \t]\\|\\$(\\(info\\|warning\\|error\\|eval\\|call\\|foreach\\|if\\|shell\\)[ \t]\\).*"
+set-variable .fhook-make.item-list-r1 "Targ \CCb\\1\CCA"
+set-variable .fhook-make.item-list-s2 "^[ ]*\\(override[ \t]+\\)?define[ \t]+\\([^ \t\n=]+\\)"
+set-variable .fhook-make.item-list-r2 "Defn \CCb\\2\CCA"
+
 !if &and &sin "h" .fhook-make.setup &band .hilight.flags 0x02
   ; Make file highlighting
   !if &not &exist .hilight.make
     set-variable .hilight.make &pinc .hilight.next 1
+    set-variable .hilight.maket &pinc .hilight.next 1
   !endif
   0 hilight  .hilight.make 0                 $global-scheme
   hilight .hilight.make 0  ":"               .scheme.variable
@@ -36,6 +44,7 @@ set-variable .fhook-make.comment "|#||#|# | #|r|"
   hilight .hilight.make 4  "\\$(info" ")" "" .scheme.type
   hilight .hilight.make 4  "\\$(warning" ")" "" .scheme.type
   hilight .hilight.make 4  "\\$(error" ")" "" .scheme.error
+  hilight .hilight.make 4  "\\${" "}" ""     .scheme.variable
   hilight .hilight.make 1  "\\$O"            .scheme.variable
   hilight .hilight.make 1  "\\$T"            .scheme.variable
   hilight .hilight.make 0  "\\.SUFFIXES"     .scheme.keyword
@@ -47,6 +56,24 @@ set-variable .fhook-make.comment "|#||#|# | #|r|"
   hilight .hilight.make 1  "\\$\\*"          .scheme.keyword
   hilight .hilight.make 1  "\\$^"            .scheme.keyword
   hilight .hilight.make 1  "\\$<"            .scheme.keyword
+  set-variable #l0 0
+  !while &len &set #l1 &lget "|PHONY|SECONDARY|INTERMEDIATE|DELETE_ON_ERROR|NOTPARALLEL|ONESHELL|SILENT|POSIX|EXPORT_ALL_VARIABLES|SECONDEXPANSION|" &inc #l0 1
+    hilight .hilight.make 1  &cat "\\." #l1    .scheme.keyword
+  !done
+  ; Targets, .maket is used from the start of the line up to the :
+  !if &band .hilight.flags 0x04
+    0 hilight .hilight.maket 0 .scheme.function
+    set-variable #l0 0
+    ; a $( must be given as it would be found before the first, a target can be all variables, or in an nmake file start with a $O
+    !while &len &set #l1 &lget "~[^ \t#:=!]~\\$([^)\n]*)~\\${[^}\n]*}~\\$O~\\$T~" &inc #l0 1
+      hilight .hilight.make 0x80 &spr "^\\}%s[^#:=(\n]*:[^=:]" #l1 .hilight.maket $global-scheme
+      hilight .hilight.make 0x80 &spr "^\\}%s[^#:=(\n]*::[^=]" #l1 .hilight.maket $global-scheme
+      hilight .hilight.make 0x80 &spr "^\\}%s[^#:=(\n]*([^)\n]*)[^#:=(\n]*:[^=]" #l1 .hilight.maket $global-scheme
+    !done
+    hilight .hilight.maket 4 "\\$(" ")" ""     .scheme.variable
+    hilight .hilight.maket 4 "\\${" "}" ""     .scheme.variable
+    hilight .hilight.maket 0x80 ":" .hilight.make .scheme.variable
+  !endif
   ; Comment TODO's
   hilight .hilight.make 18 "#\\s+[Tt][Oo][Dd][Oo]" .scheme.error
   ; nmake IFs
@@ -60,6 +87,14 @@ set-variable .fhook-make.comment "|#||#|# | #|r|"
   hilight .hilight.make 0x23 "ifneq"         .scheme.prepro
   hilight .hilight.make 0x23 "else"          .scheme.prepro
   hilight .hilight.make 0x23 "endif"         .scheme.prepro
+  set-variable #l0 0
+  !while &len &set #l1 &lget "|ifdef|ifndef|include|-include|sinclude|define|endef|" &inc #l0 1
+    hilight .hilight.make 0x23 #l1           .scheme.prepro
+  !done
+  set-variable #l0 0
+  !while &len &set #l1 &lget "|export|unexport|override|vpath|" &inc #l0 1
+    hilight .hilight.make 0x21 #l1           .scheme.prepro
+  !done
 !endif
 
 buffer-init-fhook "make"

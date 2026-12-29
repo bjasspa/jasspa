@@ -315,7 +315,21 @@ set-variable .fhook-js.item-list-x5 "[ \t]*\\(if\\|for\\|while\\|switch\\|catch\
   ;
   !if &band .hilight.flags 0x04
     ; function definitions
-    hilight .hilight.js 0 "\\s\\{function\\s+\\w+\\s?\\}(" .scheme.function
+    hilight .hilight.js 0 "\\s\\{function[ \t*]+[a-zA-Z0-9_$]+\\s?\\}[(<]" .scheme.function
+    ; methods, as a call can not be followed by a {
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~([^()\n]*)\\s*{~([^()\n]*([^()\n]*)[^()\n]*)\\s*{~" &inc #l0 1
+      hilight .hilight.js 0 &spr "\\s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}%s" #l1 .scheme.function
+    !done
+    ; name = (..) => and name = function
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~([^()\n]*)\\s*=>~([^()\n]*([^()\n]*)[^()\n]*)\\s*=>~[a-zA-Z0-9_$]+\\s*=>~function[ \t*(]~" &inc #l0 1
+      set-variable #l2 0
+      !while &len &set #l3 &lget "~\\s~\\.~" &inc #l2 1
+        hilight .hilight.js 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*=\\s*%s" #l3 #l1 .scheme.function
+        hilight .hilight.js 0 &spr "%s\\{[a-zA-Z_$#][a-zA-Z0-9_$]*\\}\\s*=\\s*async\\s*%s" #l3 #l1 .scheme.function
+      !done
+    !done
   !endif
   ; let html based files use the java hilight for any JavaScripts
   set-variable .hilight.javascript .hilight.js

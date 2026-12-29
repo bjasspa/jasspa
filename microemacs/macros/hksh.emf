@@ -90,12 +90,16 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
     set-variable .hilight.shS &pinc .hilight.next 1
     set-variable .hilight.shV &pinc .hilight.next 1
     set-variable .hilight.shH &pinc .hilight.next 1
+    set-variable .hilight.shC &pinc .hilight.next 1
+    set-variable .hilight.shT &pinc .hilight.next 1
+    set-variable .hilight.shW &pinc .hilight.next 1
   !endif
 
   ; Make file highlighting
   0 hilight .hilight.sh 2 50                  $global-scheme
   ; Strings and things
   hilight .hilight.sh 0x804 "'" "'" ""        .scheme.quote
+  hilight .hilight.sh 4     "\\$'" "'" "\\"    .scheme.quote
   hilight .hilight.sh 0x880 "\"" .hilight.shS .scheme.string
   hilight .hilight.sh 0 "`"                   .scheme.prepro
   ; Comments. Note "#!" is the very first line
@@ -106,7 +110,10 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   ; Variables.
   hilight .hilight.sh 4     "\\$" "\\}\\W" "" .scheme.variable
   hilight .hilight.sh 0x80  "\\${" .hilight.shV .scheme.variable
-  hilight .hilight.sh 4     "\\$(" ")" ""     .scheme.variable
+  ; a $(..) with quotes or brackets in it is hilighted as code, so its end does not need to be found
+  hilight .hilight.sh 0     "\\$("            .scheme.variable
+  hilight .hilight.sh 0     "\\$([^()\"'`\\\n]*)" .scheme.variable
+  hilight .hilight.sh 0     "\\$(([^()\"'`\\\n]*))" .scheme.variable
   hilight .hilight.sh 0     "\\$\\?"          .scheme.variable
   hilight .hilight.sh 0     "\\$#"            .scheme.variable
   hilight .hilight.sh 0     "\\$\\$"          .scheme.variable
@@ -161,7 +168,15 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   hilight .hilight.sh 1     "unset"           .scheme.keyword
   hilight .hilight.sh 1     "wait"            .scheme.keyword
   ; Shell commands
-  !iif &band .hilight.flags 0x04  hilight .hilight.sh 0 "^\\s*\\{function\\s+\\w[-0-9A-Za-z_]+" .scheme.function
+  !if &band .hilight.flags 0x04
+    hilight .hilight.sh 0 "^\\s*\\{function\\s+\\w[-0-9A-Za-z_]+" .scheme.function
+    hilight .hilight.sh 0 "^\\s*\\{[-0-9A-Za-z_]+\\}\\s*()" .scheme.function
+    ; the keywords are found before the above
+    set-variable #l0 0
+    !while &len &set #l1 &lget "|cd|echo|exit|kill|rm|stop|test|time|wait|" &inc #l0 1
+      hilight .hilight.sh 0 &spr "^\\s*\\{%s\\}\\s*()" #l1 .scheme.function
+    !done
+  !endif
   hilight .hilight.sh 1     "alias"           .scheme.keyword
   hilight .hilight.sh 1     "break"           .scheme.keyword
   hilight .hilight.sh 1     "breaksw"         .scheme.keyword
@@ -217,17 +232,48 @@ set-variable .fhook-sh.item-list-r2 "Func \CCb\\1\CCA"
   hilight .hilight.shH 0x180 "\\s*EOF$" .hilight.sh .scheme.operator
   hilight .hilight.shH 0x180 "\\s*EOT$" .hilight.sh .scheme.operator
   hilight .hilight.shH 0x180 "\\s*END$" .hilight.sh .scheme.operator
-  ; String hilighting
+  ; String hilighting, within a string C is a $(..), T a string in that and W a ${..}. As branches are not stacked anything
+  ; deeper must be on one line and is a single token, #l1
   0 hilight .hilight.shS 0                    .scheme.string
+  0 hilight .hilight.shT 0                    .scheme.string
+  0 hilight .hilight.shC 0                    .scheme.variable
+  0 hilight .hilight.shW 0                    .scheme.variable
+  0 hilight .hilight.shV 0                    .scheme.variable
+  set-variable #l2 "[^()\"\n]*"
+  set-variable #l3 &spr "%s\"[^\"\n]*\"%s" #l2 #l2
+  set-variable #l0 0
+  !while &len &set #l1 &lget &spr "~\\$(%s)~\\$((%s))~\\$(%s)~\\$(%s\"[^\"\n]*\"%s)~" #l2 #l2 #l3 #l3 #l2 &inc #l0 1
+    hilight .hilight.shS 0  #l1               .scheme.variable
+    hilight .hilight.shT 0  #l1               .scheme.variable
+    hilight .hilight.shC 0  #l1               .scheme.variable
+    hilight .hilight.shW 0  #l1               .scheme.variable
+    hilight .hilight.shV 0  #l1               .scheme.variable
+  !done
   hilight .hilight.shS 4    "\\$" "\\}\\W" "" .scheme.variable
-  hilight .hilight.shS 4    "\\${" "}" ""     .scheme.variable
+  hilight .hilight.shS 0x80 "\\${" .hilight.shW .scheme.variable
   hilight .hilight.shS 4    "\\${([^)]*)\"" "\"}" "" .scheme.variable
-  hilight .hilight.shS 4    "\\$(" ")" ""     .scheme.variable
+  hilight .hilight.shS 0x80 "\\$(" .hilight.shC .scheme.variable
   hilight .hilight.shS 4    "`" "`" ""        .scheme.operator
   hilight .hilight.shS 0    "\\\\."           .scheme.string
   hilight .hilight.shS 0x80 "\"" .hilight.sh .scheme.string
+  hilight .hilight.shT 4    "\\$" "\\}\\W" "" .scheme.variable
+  hilight .hilight.shT 0    "\\${[^}\n]*}"    .scheme.variable
+  hilight .hilight.shT 4    "`" "`" ""        .scheme.operator
+  hilight .hilight.shT 0    "\\\\."           .scheme.string
+  hilight .hilight.shT 0x80 "\"" .hilight.shC .scheme.string
+  hilight .hilight.shC 0    "\\\\."           .scheme.variable
+  hilight .hilight.shC 2    "\\s\\{#"         .scheme.comment
+  hilight .hilight.shC 4    "'" "'" ""        .scheme.quote
+  hilight .hilight.shC 0    "\\${[^}\n]*}"    .scheme.variable
+  hilight .hilight.shC 0    "([^()\"'\n]*)"  .scheme.variable
+  hilight .hilight.shC 0x80 "\"" .hilight.shT .scheme.string
+  hilight .hilight.shC 0x80 ")" .hilight.shS  .scheme.variable
+  hilight .hilight.shW 0    "\\\\."           .scheme.variable
+  hilight .hilight.shW 0    "\"[^\"\n]*\""   .scheme.string
+  hilight .hilight.shW 0    "\\${[^{}\n]*}"   .scheme.variable
+  hilight .hilight.shW 0    "\\${[^{}\n]*\\${[^{}\n]*}[^{}\n]*}" .scheme.variable
+  hilight .hilight.shW 0x80 "}" .hilight.shS  .scheme.variable
   ; Shell variable hilighting
-  0 hilight  .hilight.shV 0                   .scheme.variable
   hilight .hilight.shV 0    ":-"              $global-scheme
   hilight .hilight.shV 0    ":="              $global-scheme
   hilight .hilight.shV 0    ":\\?"            $global-scheme

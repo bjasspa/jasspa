@@ -144,6 +144,32 @@ set-variable .fhook-c.item-list-r8 "Enum \CCd\\3\CCA"
   !if &band .hilight.flags 0x04
     hilight .hilight.c    0 "^\\w+\\}\\s(" .scheme.function
     hilight .hilight.c    0 "^\\w+\\}(" .scheme.function
+    ; definitions with the type on the same line, cfn is used from the start of the line up to the (. The line has a { or no
+    ; ; after the ( so not a prototype, the types must be listed as they are found before any other token
+    !iif &not &exist .hilight.cfn  set-variable .hilight.cfn &pinc .hilight.next 1
+    0 hilight .hilight.cfn 0 $global-scheme
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~[^=;(\n]*([^;\n]*$~[^=;(\n]*([^;{\n]*{~" &inc #l0 1
+      hilight .hilight.c 0x80 &cat "^\\}[a-zA-Z_]" #l1 .hilight.cfn $global-scheme
+      hilight .hilight.c 0x80 &cat "^\\}\\[\\[" #l1 .hilight.cfn $global-scheme
+      set-variable #l2 0
+      !while &len &set #l3 &lget "|auto|bool|char|const|double|enum|float|inline|int|long|register|short|signed|size_t|static|struct|union|unsigned|void|volatile|constexpr|FILE|_Bool|_Noreturn|ssize_t|wchar|" &inc #l2 1
+        hilight .hilight.c 0x80 &spr "^%s\\}[ \t*&]%s" #l3 #l1 .hilight.cfn .scheme.type
+      !done
+    !done
+    set-variable #l2 0
+    !while &len &set #l3 &lget "|auto|bool|char|const|double|enum|float|inline|int|long|register|short|signed|size_t|static|struct|union|unsigned|void|volatile|constexpr|FILE|_Bool|_Noreturn|restrict|ssize_t|wchar|" &inc #l2 1
+      hilight .hilight.cfn 1 #l3 .scheme.type
+    !done
+    set-variable #l2 0
+    !while &len &set #l3 &lget "|case|do|else|for|if|return|sizeof|switch|typeof|while|_Alignas|_Static_assert|static_assert|" &inc #l2 1
+      hilight .hilight.cfn 0x81 #l3 .hilight.c .scheme.keyword
+    !done
+    hilight .hilight.cfn 0x80 "\\}(" .hilight.c $global-scheme
+    set-variable #l2 0
+    !while &len &set #l3 &lget "|(| (|" &inc #l2 1
+      hilight .hilight.cfn 0x80 &cat "\\w+\\}" #l3 .hilight.c .scheme.function
+    !done
   !endif
   hilight .hilight.c    0 "^\\w+\\}:"    .scheme.link
   ; keywords

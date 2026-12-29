@@ -160,6 +160,43 @@ set-variable .fhook-cpp.item-list-r11 "Enum \CCb\\3\CCA"
     hilight .hilight.cpp 0 "^\\a\\w*\\}(" .scheme.function
     hilight .hilight.cpp 0 "^\\a\\w*::~?\\w+\\}\\s(" .scheme.function
     hilight .hilight.cpp 0 "^\\a\\w*::~?\\w+\\}(" .scheme.function
+    ; definitions with the type on the same line, cppfn is used from the start of the line up to the (. The line has a { or no
+    ; ; after the ( so not a prototype, the types must be listed as they are found before any other token
+    !iif &not &exist .hilight.cppfn  set-variable .hilight.cppfn &pinc .hilight.next 1
+    0 hilight .hilight.cppfn 0 $global-scheme
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~[^=;(\n]*([^;\n]*$~[^=;(\n]*([^;{\n]*{~" &inc #l0 1
+      hilight .hilight.cpp 0x80 &cat "^\\}[a-zA-Z_]" #l1 .hilight.cppfn $global-scheme
+      hilight .hilight.cpp 0x80 &cat "^\\}\\[\\[" #l1 .hilight.cppfn $global-scheme
+      set-variable #l2 0
+      !while &len &set #l3 &lget "|auto|bool|char|const|double|enum|float|inline|int|long|register|short|signed|size_t|static|struct|union|unsigned|void|volatile|constexpr|FILE|consteval|friend|string|string_view|template|virtual|" &inc #l2 1
+        hilight .hilight.cpp 0x80 &spr "^%s\\}[ \t*&]%s" #l3 #l1 .hilight.cppfn .scheme.type
+      !done
+    !done
+    set-variable #l2 0
+    !while &len &set #l3 &lget "|auto|bool|char|const|double|enum|float|inline|int|long|register|short|signed|size_t|static|struct|union|unsigned|void|volatile|constexpr|FILE|consteval|friend|string|string_view|template|typename|virtual|class|" &inc #l2 1
+      hilight .hilight.cppfn 1 #l3 .scheme.type
+    !done
+    set-variable #l2 0
+    !while &len &set #l3 &lget "|alignas|decltype|do|else|for|if|return|sizeof|switch|while|catch|operator|requires|static_assert|" &inc #l2 1
+      hilight .hilight.cppfn 0x81 #l3 .hilight.cpp .scheme.keyword
+    !done
+    hilight .hilight.cppfn 0x80 "\\}(" .hilight.cpp $global-scheme
+    set-variable #l2 0
+    !while &len &set #l3 &lget "|(| (|" &inc #l2 1
+      hilight .hilight.cppfn 0x80 &cat "\\w+\\}" #l3 .hilight.cpp .scheme.function
+      hilight .hilight.cppfn 0x80 &cat "\\w+::~?\\w+\\}" #l3 .hilight.cpp .scheme.function
+      hilight .hilight.cppfn 0x80 &cat "\\w+::\\w+::~?\\w+\\}" #l3 .hilight.cpp .scheme.function
+    !done
+    ; the last of a constructor's initialisers on a line of its own, not a function
+    hilight .hilight.cpp 0 "[:,]\\s*\\w+\\}([^()\n]*)\\s*{" $global-scheme
+    hilight .hilight.cpp 0 "[:,]\\s*\\w+\\}([^()\n]*([^()\n]*)[^()\n]*)\\s*{" $global-scheme
+    ; within a class, has a lower case letter as could be a macro
+    set-variable #l0 0
+    !while &len &set #l1 &lget "~([^()\n]*)~([^()\n]*([^()\n]*)[^()\n]*)~" &inc #l0 1
+      hilight .hilight.cpp 0 &spr "\\s\\{~?[A-Z0-9_]*[a-z]\\w*\\}%s[^;:{()&|\n]*{" #l1 .scheme.function
+      hilight .hilight.cpp 0 &spr "\\s\\{~?[A-Z0-9_]*[a-z]\\w*\\}%s\\s*:[^;{\n]*{" #l1 .scheme.function
+    !done
   !endif
   hilight .hilight.cpp    0 "^\\a\\w*\\}:" .scheme.link
   ; keywords

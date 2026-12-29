@@ -25,10 +25,10 @@ class hktest_item_class(object):
         self.hktest_body_class = a
 
     @property
-    def hktest_func_method(self):
+    def hktest_func_hil_method(self):
         return self.hktest_body_class
 
-    async def hktest_func_async_method(self):
+    async def hktest_func_hil_async_method(self):
         return 1
 
 
@@ -36,7 +36,7 @@ class hktest_item_plain:
     hktest_body_plain = 1
 
 
-def hktest_func_one(a, b=1):
+def hktest_func_hil_one(a, b=1):
     hktest_body_one = a
     if a > 1:
         a += 1
@@ -55,15 +55,17 @@ def hktest_func_one(a, b=1):
 
 
 @staticmethod
-def hktest_func_decorated(a):
+def hktest_func_hil_decorated(a):
     hktest_body_decorated = a
     return hktest_body_decorated
 
 
-async def hktest_func_async(a):
+async def hktest_func_hil_async(a):
     hktest_body_async = a
     return hktest_body_async
 
 
 if __name__ == "__main__":
-    print(hktest_func_one(1), os.getcwd())
+    print(hktest_code_call_one(1), os.getcwd())
+    hktest_code_call_a(1)
+    hktest_code_num_a = 12

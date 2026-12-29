@@ -61,9 +61,7 @@ set-variable .fhook-sql.item-list-s7 "^[ \t]*create[ \t]+\\(or[ \t]+replace[ \t]
 set-variable .fhook-sql.item-list-r7 "Type \CCb\\3\CCA"
 
 !if &and &sin "h" .fhook-sql.setup &band .hilight.flags 0x02
-  !if &not &exist .hilight.sql
-    set-variable .hilight.sql &pinc .hilight.next 1
-  !endif
+  !iif &not &exist .hilight.sql  set-variable .hilight.sql &pinc .hilight.next 1
   0 hilight .hilight.sql 3 50                $global-scheme
   hilight .hilight.sql 20 "/\\*" "*/" ""     .scheme.comment
   hilight .hilight.sql 2 "--"                .scheme.comment
@@ -73,6 +71,30 @@ set-variable .fhook-sql.item-list-r7 "Type \CCb\\3\CCA"
   hilight .hilight.sql 4 "`" "`" ""          .scheme.string
   hilight .hilight.sql 20 "/\\*\\s*todo" "*/" "" .scheme.error
   hilight .hilight.sql 2 "--\\s*todo"         .scheme.error
+  !if &band .hilight.flags 0x04
+    ; the name in a create or alter, or any name with arguments as there can be a definer= before the function
+    !iif &not &exist .hilight.sqlfn  set-variable .hilight.sqlfn &pinc .hilight.next 1
+    0 hilight .hilight.sqlfn 1 $global-scheme
+    set-variable #l0 0
+    !while &len &set #l1 &lget "|function|procedure|proc|" &inc #l0 1
+      set-variable #l2 &con &seq #l1 "procedure" .scheme.type .scheme.keyword
+      hilight .hilight.sql 0x80 &spr "\\W\\{create\\}\\s+%s\\s" #l1 .hilight.sqlfn .scheme.operator
+      hilight .hilight.sql 0x80 &spr "\\W\\{create\\}\\s+or\\s+replace\\s+%s\\s" #l1 .hilight.sqlfn .scheme.operator
+      hilight .hilight.sql 0x80 &spr "\\W\\{create\\}\\s+or\\s+alter\\s+%s\\s" #l1 .hilight.sqlfn .scheme.operator
+      hilight .hilight.sql 0x80 &spr "\\W\\{alter\\}\\s+%s\\s" #l1 .hilight.sqlfn .scheme.keyword
+      hilight .hilight.sql 0x80 &spr "\\W\\{%s\\}\\s+[^ \t\n(;]+\\s*(" #l1 .hilight.sqlfn #l2
+      hilight .hilight.sql 1 &spr "execute\\s+%s" #l1 .scheme.operator
+      hilight .hilight.sqlfn 1 #l1 #l2
+    !done
+    hilight .hilight.sqlfn 1 "or"      .scheme.operator
+    hilight .hilight.sqlfn 1 "not"     .scheme.operator
+    hilight .hilight.sqlfn 1 "if"      .scheme.keyword
+    hilight .hilight.sqlfn 1 "alter"   .scheme.keyword
+    hilight .hilight.sqlfn 1 "replace" .scheme.keyword
+    hilight .hilight.sqlfn 1 "exists"  .scheme.function
+    hilight .hilight.sqlfn 0x80 "[^ \t\n(;]+" .hilight.sql .scheme.function
+    hilight .hilight.sqlfn 0x80 "\\}[(;]" .hilight.sql $global-scheme
+  !endif
 
   hilight .hilight.sql 4 "@" "\\}\\W" ""     .scheme.variable
   hilight .hilight.sql 4 "@@" "\\}\\W" ""    .scheme.prepro

@@ -81,6 +81,11 @@ set-variable .fhook-cs.item-list-r5 "Enum \CCb\\3\CCA"
   ; Comment TODO's, i.e. /* TODO I need to do this */
   hilight .hilight.cs 20 "/\\*\\s+[Tt][Oo][Dd][Oo]" "*/" "" .scheme.error
   hilight .hilight.cs 18 "//\\s*[tT][oO][dD][oO]"           .scheme.error
+  !if &band .hilight.flags 0x08
+    hilight .hilight.cs 1 "\\d\\w*" .scheme.constant
+    hilight .hilight.cs 1 "\\d\\w*\\.\\d\\w*" .scheme.constant
+    hilight .hilight.cs 1 "\\d[0-9._]*[eE][-+]?\\d\\w*" .scheme.constant
+  !endif
   ; constants: A_CONSTANT_VARAIBLE
   hilight .hilight.cs 1    "[A-Z_]+"    .scheme.constant
   ; #if, #region etc

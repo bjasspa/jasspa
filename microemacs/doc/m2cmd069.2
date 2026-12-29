@@ -343,7 +343,7 @@ hilight 1 0x44 "\\C[cD" "" "\\C[cA" "" "" .scheme.bold
 This is a branch  token.  When this token is found, the token (or the  replace
 string) is colored using the given color  \fIschemeNum\fR and then the current
 hilighting scheme is changed to "\fIb-hil-no\fR" (which \s-1MUST\s0 be defined
-by the time it is first used). The  "\fIb-hil-no\fR"  hi-light  scheme  should
+by the time it is first used, the change is ignored if it is not). The  "\fIb-hil-no\fR"  hi-light  scheme  should
 also contain a branch token which branches back to "\fIhil-no\fR" or "\fC0\fR"
 (which branches to
 .Ht $buffer-hilight 5 ).
@@ -415,8 +415,8 @@ Indicates the end of the hilighted part of the token, only one may be used per
 token.  The rest of the  token  must be  matched  for it to be used but is not
 considered  part of the token,  i.e.  hilighting  continues  on the  character
 immediately after the "\fI\\}\fR", not at the end of the token. Similar to the
-\fB\\<\fR token, the length of the rest of the token must be fixed. This token
-use is different from regex.
+\fB\\<\fR token, the length of the rest of the token must be fixed in the \fIclose\fR
+of a bracket. This token use is different from regex.
 .IP "\fB\\\\(.\\\\)\fR"
 Groups  are  supported  in  hilighting,  but they  must only  enclose a single
 character,  closures  ('*', '?' and '+') must come after the closure, i.e. use
@@ -537,29 +537,15 @@ uppercase letters are the inverse. (see
 .PP
 Following is a list of hilighting regular expression restrictions:
 .IP
-The  number of  characters  to the left of a  \fB\\{\fR  and to the right of a
-\fB\\}\fR token must be fixed,
-i.e. the '\fB?\fR',  '\fB+\fR' and '\fB*\fR' tokens cannot be used before this
-token.  Consider the  hilighting of a C function name defined to be a token at
-the  start  of a line  followed  by 0 or more  spaces  followed  by a '('. The
-following  hilight token looks valid but the variable space match is incorrect
-as it is to the right of the \fB\\}\fR:
+The number of characters to the left of a \fB\\{\fR token must be fixed, i.e. the '\fB?\fR', '\fB+\fR' and '\fB*\fR'
+tokens cannot be used before this token. The same applies to a \fB\\}\fR token in the \fIclose\fR of a bracket.
+.IP
+They can be used after the \fB\\}\fR of any other token. Consider the hilighting of a C function name defined to be a token
+at the start of a line followed by 0 or more spaces followed by a '(':
 .Me $emf-scheme
 .RS
 .CS
 hilight 1 0 "^\\\\w+\\\\}\\\\s*(" .scheme.function
-.CE
-.Me $ehf-scheme
-Instead  either  the  space  match  must  be  include  in the  function  token
-hilighting   (which  may  cause  problems,   particularly   if  printing  with
-underlining) or by fixing the number of spaces as follows:
-.Me $emf-scheme
-.CS
-; include the spaces in the function hilighting
-hilight 1 0 "^\\\\w+\\\\s*\\\\}(" .scheme.function
-; or fix the number of spaces to 0, 1 ...
-hilight .hilight.c    0 "^\\\\w+\\\\}(" .scheme.function
-hilight .hilight.c    0 "^\\\\w+\\}\\\\s(" .scheme.function
 .CE 0
 .RE
 .Me $ehf-scheme

@@ -71,6 +71,22 @@ set-variable .fhook-kotlin.item-list-r4 "Objt \CCb\\3\CCA"
     hilight .hilight.kotlin 1    "[A-Z_]+"          .scheme.constant
     ; class names: AkotlinClassName
     hilight .hilight.kotlin 1    "[A-Z]+[a-z]+\\w*" .scheme.type
+    !if &band .hilight.flags 0x08
+      hilight .hilight.kotlin 1 "\\d\\w*" .scheme.constant
+      hilight .hilight.kotlin 1 "\\d\\w*\\.\\d\\w*" .scheme.constant
+      hilight .hilight.kotlin 1 "\\d[0-9._]*[eE][-+]?\\d\\w*" .scheme.constant
+    !endif
+    ; the name in a definition, after any generics and the String. of an extension
+    !if &band .hilight.flags 0x04
+      !iif &not &exist .hilight.kotlinfn  set-variable .hilight.kotlinfn &pinc .hilight.next 1
+      0 hilight .hilight.kotlinfn 0 $global-scheme
+      hilight .hilight.kotlin 0x80 "\\W\\{fun\\}[ \t]+[a-zA-Z_<`]" .hilight.kotlinfn .scheme.keyword
+      hilight .hilight.kotlinfn 4 "<" ">" "" $global-scheme
+      hilight .hilight.kotlinfn 0 "\\w+\\}[.<?]" $global-scheme
+      hilight .hilight.kotlinfn 0x80 "\\}interface[ \t]" .hilight.kotlin $global-scheme
+      hilight .hilight.kotlinfn 0x80 "`[^`\n]*`" .hilight.kotlin .scheme.function
+      hilight .hilight.kotlinfn 0x80 "\\w+" .hilight.kotlin .scheme.function
+    !endif
     ; kotlin keywords
     ; The following conventions are used:
     ; .scheme.type      primitive types

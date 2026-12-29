@@ -18,7 +18,7 @@ extern int hktest_code_b;
 }
 #endif
 
-static int hktest_func_one(void)
+static int hktest_func_hil_one(void)
 {
     int hktest_body_one = hktest_code_a;
     return hktest_body_one;

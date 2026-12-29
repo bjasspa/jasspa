@@ -19,7 +19,7 @@ int hktest_code_d; // hktest_comment five
 const char *hktest_code_e = "/* hktest_string_a"; int hktest_code_f;
 const char *hktest_code_g = "// hktest_string_b \" hktest_string_c"; int hktest_code_h;
 
-int hktest_func_one(int a)
+int hktest_func_hil_one(int a)
 {
     int hktest_body_one = a;
     if(a > 1)
@@ -33,7 +33,7 @@ int hktest_func_one(int a)
 }
 
 static void
-hktest_func_two(void)
+hktest_func_hil_two(void)
 {
     int hktest_body_two;
     /* A bright background colour (i.e. \E[10xm) is taken as a request to simply highlight
@@ -44,11 +44,11 @@ hktest_func_two(void)
 
 int main(int argc, char *argv[])
 {
-    hktest_func_two();
-    return hktest_func_one(argc);
+    hktest_code_call_two();
+    return hktest_code_call_one(argc);
 }
 
-static inline unsigned int hktest_func_inline(int a)
+static inline unsigned int hktest_func_hil_inline(int a)
 {
     int hktest_body_inline = 1'000;
     if(a > 0xff'ff)
@@ -58,7 +58,7 @@ static inline unsigned int hktest_func_inline(int a)
     return a;
 }
 
-int hktest_func_digit(int a)
+int hktest_func_hil_digit(int a)
 {
     int hktest_body_digit = 1'000;
     if(a > 0xff'ff)
@@ -73,15 +73,23 @@ enum hktest_item_enum {
     hktest_code_blue
 };
 
-const char *const hktest_func_const(int a)
+const char *const hktest_func_hil_const(int a)
 {
     const char *hktest_body_const = nullptr;
     typeof(a) hktest_code_t = 0b1010u + 10ull; /* hktest_comment todo */
     return hktest_body_const;
 }
 
-[[nodiscard]] constexpr int hktest_func_attr(int a)
+[[nodiscard]] constexpr int hktest_func_hil_attr(int a)
 {
     int hktest_body_attr = a;
     return hktest_body_attr;
+}
+
+int hktest_func_proto(int a);
+struct hktest_code_s *hktest_func_hil_struct(int a, struct hktest_code_s *b)
+{
+    int hktest_body_struct2 = hktest_code_call_b(a)
+          + hktest_code_call_c(a);
+    return b;
 }

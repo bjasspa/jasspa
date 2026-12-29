@@ -8,7 +8,7 @@ $hktest_code_e = "/* hktest_string_a"; $hktest_code_f = 1;
 $hktest_code_g = '// hktest_string_b \' hktest_string_c'; $hktest_code_h = 1;
 $hktest_code_i = "# hktest_string_d"; $hktest_code_j = 1;
 
-function hktest_func_one($a)
+function hktest_func_hil_one($a)
 {
   $hktest_body_one = $a;
   if($a > 1)
@@ -18,7 +18,7 @@ function hktest_func_one($a)
   return $hktest_body_one + $a;
 }
 
-function hktest_func_two10($a) {
+function hktest_func_hil_two10($a) {
   $hktest_body_two = $a;
   foreach($a as $b) {
     $hktest_body_two .= $b;
@@ -29,11 +29,12 @@ function hktest_func_two10($a) {
 class hktest_item_class
 {
   private $hktest_code_member;
-  public function hktest_func_public($a)
+  public function hktest_func_hil_public($a)
   {
+    $a = function ($b) { return hktest_code_call_a($b); };
     return $this->hktest_code_member;
   }
-  protected static function hktest_func_static($a)
+  protected static function hktest_func_hil_static($a)
   {
     return $a;
   }

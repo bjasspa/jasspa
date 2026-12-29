@@ -122,6 +122,15 @@ set-variable .fhook-ruby.item-list-r3 "Def \CCb\\1\CCA"
   hilight .hilight.ruby    1 "in"         .scheme.operator
   hilight .hilight.ruby    1 "defined\\?" .scheme.operator
 
+  ; the name in a definition
+  !if &band .hilight.flags 0x04
+    !iif &not &exist .hilight.rubyfn  set-variable .hilight.rubyfn &pinc .hilight.next 1
+    0 hilight .hilight.rubyfn 0 $global-scheme
+    hilight .hilight.ruby 0x80 "\\W\\{def\\}[ \t]+[a-zA-Z_]" .hilight.rubyfn .scheme.keyword
+    hilight .hilight.rubyfn 1 "self" .scheme.prepro
+    hilight .hilight.rubyfn 0 "\\w+\\}\\." $global-scheme
+    hilight .hilight.rubyfn 0x80 "\\w+[?!=]?" .hilight.ruby .scheme.function
+  !endif
   ; Global variables
   hilight .hilight.ruby    4 "\\$" "\\}\\W" "" .scheme.variable
   ; Instance Variables

@@ -97,6 +97,13 @@ set-variable .fhook-python.item-list-r4 "Main \CCbBlock\CCA"
   hilight   .hilight.python 1 "await"             .scheme.keyword
   hilight   .hilight.python 1 "nonlocal"          .scheme.keyword
   hilight   .hilight.python 1 "yield"             .scheme.keyword
+  ; the name in a definition
+  !if &band .hilight.flags 0x04
+    !iif &not &exist .hilight.pythonfn  set-variable .hilight.pythonfn &pinc .hilight.next 1
+    0 hilight .hilight.pythonfn 0 $global-scheme
+    hilight .hilight.python 0x80 "\\W\\{def\\}[ \t]+[a-zA-Z_]" .hilight.pythonfn .scheme.keyword
+    hilight .hilight.pythonfn 0x80 "\\w+" .hilight.python .scheme.function
+  !endif
   ; these are only keywords at the start of a line
   hilight   .hilight.python 0 "^\\s*\\{case\\} [^=]" .scheme.keyword
   hilight   .hilight.python 0 "^\\s*\\{match\\} [^=]" .scheme.keyword

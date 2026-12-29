@@ -16,7 +16,7 @@ hktest_code_f
 <!-- hktest_code_g
 ```
 
-```sh
+```text
 # hktest_code_j not a heading
 
 ## hktest_code_k nor this

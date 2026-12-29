@@ -65,6 +65,11 @@ set-variable .fhook-lua.collapse-mnext  "-1"
   hilight .hilight.lua 2 "^#!/"         .scheme.header
   hilight .hilight.lua 2 "require "     .scheme.prepro
 
+  !if &band .hilight.flags 0x08
+    hilight .hilight.lua 1 "\\d\\w*" .scheme.constant
+    hilight .hilight.lua 1 "\\d\\w*\\.\\d\\w*" .scheme.constant
+    hilight .hilight.lua 1 "\\d[0-9._]*[eE][-+]?\\d\\w*" .scheme.constant
+  !endif
   hilight .hilight.lua 1 "break"              .scheme.keyword
   hilight .hilight.lua 1 "do"                 .scheme.keyword
   hilight .hilight.lua 1 "else"               .scheme.keyword
@@ -83,7 +88,7 @@ set-variable .fhook-lua.collapse-mnext  "-1"
   hilight .hilight.lua 1 "while"              .scheme.keyword
 
   !if &band .hilight.flags 0x04
-    hilight .hilight.lua 0 "^\\s*\\{function\\s+\\w+" .scheme.function
+    hilight .hilight.lua 0 "\\s\\{function\\s+[a-zA-Z0-9_.:]+\\}\\s*(" .scheme.function
     hilight .hilight.lua 1 "\\w+\\} *= *function" .scheme.function
   !endif
 

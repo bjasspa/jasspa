@@ -21,19 +21,19 @@ module HkOuter
       @hktest_code_m = a
     end
 
-    def self.hktest_func_self(a)
+    def self.hktest_func_hil_self(a)
       a
     end
   end
 end
 
 class HkTop
-  def hktest_func_method?
+  def hktest_func_hil_method?
     @hktest_body_class
   end
 end
 
-def hktest_func_one(a, b = 1)
+def hktest_func_hil_one(a, b = 1)
   hktest_body_one = a
   if a > 1
     a += 1
@@ -53,16 +53,17 @@ def hktest_func_one(a, b = 1)
   hktest_body_one + a
 end
 
-def hktest_func_two
+def hktest_func_hil_two
   hktest_body_two = 1
   while hktest_body_two < 10
     hktest_body_two += 1
   end
   begin
-    hktest_func_one(1)
+    hktest_code_call_one(1)
   rescue StandardError
     puts 'hktest_string_f'
   end
 end
 
-hktest_func_two
+hktest_code_call_two
+hktest_code_call_a(1)

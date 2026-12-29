@@ -10,7 +10,7 @@ don't hktest_comment_cont ]] local hktest_code_f = 1
 local hktest_code_h = [[hktest_string_d
 -- hktest_string_e]]; local hktest_code_i = 1
 
-function hktest_func_one(a)
+function hktest_func_hil_one(a)
     local hktest_body_one = a
     if a > 1 then
         a = a + 1
@@ -22,7 +22,7 @@ function hktest_func_one(a)
     return hktest_body_one + a
 end
 
-local function hktest_func_local(a)
+local function hktest_func_hil_local(a)
     local hktest_body_local = a
     for i = 1, 10 do
         hktest_body_local = hktest_body_local + i
@@ -36,21 +36,23 @@ local function hktest_func_local(a)
     return hktest_body_local
 end
 
-local hktest_func_var = function(a)
+local hktest_func_hil_var = function(a)
     local hktest_body_var = a
     return hktest_body_var
 end
 
 local M = {
     hktest_code_j = 1,
+    hktest_code_num_a = 0x1F,
+    hktest_code_num_b = 1.5e3,
 }
 
-function M.hktest_func_dot(a)
+function M.hktest_func_hil_dot(a)
     local hktest_body_dot = a
     return hktest_body_dot
 end
 
-function M:hktest_func_colon(a)
+function M:hktest_func_hil_colon(a)
     local hktest_body_colon = a
     return hktest_body_colon
 end

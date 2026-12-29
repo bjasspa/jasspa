@@ -1077,6 +1077,7 @@ typedef struct meHilight {
     struct meHilight **list;
     meUByte           *table; 
     meUByte           *close;
+    meUByte           *tknEnd;          /* the token up to a \}, only set when what follows can vary in length */
     meUByte           *rtoken;
     meUByte           *rclose;
     meUShort           type; 
