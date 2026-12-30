@@ -614,7 +614,7 @@ set-variable .fhook-c.exec3 "\bcl.exe\b\b\b\bdel %\"%b.exe%\" %& cl.exe -nologo 
 set-variable .fhook-c.format1 "\bastyle\b\b\b\bastyle --indent=spaces=4 %\"%f%\"\bAstyle\b"
 set-variable .fhook-c.format2 "\bclang-format\b\b\b\bclang-format --style=%\"{IndentWidth: 4}%\" -i %\"%f%\"\bClang-format\b"
 set-variable .fhook-c.lint1 "\bgcc\b\b\b\bgcc -Wall -x c -fsyntax-only --max-errors=3 %\"%p%f%\"\bGcc\b"
-set-variable .fhook-c.lint2 "\bclang-tidy\b\b\b\bclang-tidy %\"%f%\" -- -std=c99\bClang-tidy\b"
+set-variable .fhook-c.lint2 "\bclang-tidy\b\b\b\bclang-tidy %\"--checks=clang-analyzer-*%\" %\"%f%\" -- -std=c99\bClang-tidy\b"
 set-variable .fhook-c.lint3 "\bcl.exe\b\b\b\bcl.exe -nologo -W3 -Zs -std:c11 -TC %\"%p%f%\"\bMSVC\b"
 
 ; setup useful C fuctions to auto-load cmacros
