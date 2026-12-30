@@ -56,13 +56,26 @@ jobs:
               "$build_dir/mec" -V
               "$build_dir/mew" -V
 
+              # Build the standalone mesc/mesw binaries with the macro tree
+              # embedded, as done in the build-linux-intel workflow
+              build_dir="$(cd "$build_dir" && pwd)"
+              cd ../dev/mesingle
+              rm -f mesc mesw
+              "$build_dir/mec" -p "@./mesgen" -f -p "$build_dir/mec" -t "$build_dir/tfs" -o mesc
+              "$build_dir/mec" -p "@./mesgen" -f -p "$build_dir/mew" -t "$build_dir/tfs" -o mesw
+              test -x mesc
+              test -x mesw
+              ./mesc -V
+              ./mesw -V
+
               output="/src/alpine-build/Alpine-${{ matrix.alpine }}-${{ matrix.arch }}"
               mkdir -p "$output"
-              cp "$build_dir/mec" "$build_dir/mew" "$build_dir/tfs" "$output/"
-              cp ../LICENSE "$output/"
-              cp ../release_readme.txt "$output/readme.txt"
+              cp "$build_dir/mec" "$build_dir/mew" "$build_dir/tfs" mesc mesw "$output/"
+              cp ../../LICENSE "$output/"
+              cp ../../release_readme.txt "$output/readme.txt"
             '
-          sudo chown -R "$(id -u):$(id -g)" alpine-build microemacs/bin
+          sudo chown -R "$(id -u):$(id -g)" alpine-build microemacs/bin \
+            microemacs/dev/mesingle
 
       - name: Upload Alpine binaries
         uses: actions/upload-artifact@v6
