@@ -78,8 +78,11 @@ jobs:
           rm -rf tfs
           mkdir -p tfs/bin/linux5-intel64
           cd tfs/bin/linux5-intel64
-          cp /usr/lib/x86_64-linux-gnu/libcrypto.so .
-          cp /usr/lib/x86_64-linux-gnu/libssl.so .
+          # named by their SONAME (libssl.so.3), the version ME's build asks for
+          for ll in libcrypto libssl ; do
+            so=`readelf -d /usr/lib/x86_64-linux-gnu/$ll.so | sed -n 's/.*(SONAME).*\[\(.*\)\]/\1/p'`
+            cp -L /usr/lib/x86_64-linux-gnu/$ll.so ./$so
+          done
           cd ../..
           zip -r ../../downloads/Jasspa_MicroEmacs_${MEVER}_bin_linux5_intel_openssl bin
           cd ..
