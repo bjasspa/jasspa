@@ -97,7 +97,9 @@ for a guide to the CUA and NEdit emulations, and
 .Hl "GNU Emacs Emulation" emacsEmulation 2
 and
 .Hl "GNU nano Emulation" nanoEmulation 2
-for the GNU Emacs and nano emulations. The change takes effect when \*(mS is restarted.
+for the GNU Emacs and nano emulations. The change takes effect when the dialog's \fBApply\fR button is used, changing
+from one emulation to another, or to none, first removes the current one's bindings (see \fCmereset.emf\fR) so no
+restart is needed.
 .IP "\fCRebind Home Keys\fR"
 When  enabled the  following  key  bindings  are created to ease  frustration,
 particularly for MS users:

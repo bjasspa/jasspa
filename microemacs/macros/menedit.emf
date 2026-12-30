@@ -23,6 +23,8 @@
 ;          at the end of me.emf after the editor has been configured for
 ;          normal release - this allows any aspect of the editor to be
 ;          changed.
+;        * Lists, in .translate-key.em-* variables, of what mereset.emf must
+;          undo when another emulation is chosen (see mereset.emf).
 ;        * Optionally an "osdlabel.emf" macro file (see osdnedit.emf) which
 ;          is executed at the end of executing osd.emf. osd.emf is executed
 ;          when the user first opens the main menu and allows the emulation

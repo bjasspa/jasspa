@@ -231,6 +231,11 @@ define-macro forward-word-start
   !endif
 !emacro
 
+; what mereset.emf must undo if another emulation is chosen
+set-variable .translate-key.em-flags 1
+set-variable .translate-key.em-vars "|.nano-cut.cut-from-cursor|"
+set-variable .translate-key.em-bvars "|:nano-mark|"
+
 ; get rid of all default ME bindings
 -1 global-unbind-key "y"
 2 global-bind-key prefix "esc"
@@ -322,4 +327,4 @@ global-bind-key buffer-info "f11"
 global-bind-key spell-buffer "f12"
 
 ; redo the mouse
-execute-file "mouse"
+!iif &band $mouse 0x10  execute-file "mouse"

@@ -37,8 +37,8 @@ DEFSKEY ("backspace",    "kbs",   "kb", "\010",    SKEY_backspace )
 DEFSKEY ("bell",         NULL,    NULL, NULL,      SKEY_bell )
 #endif
 #ifdef _USE_NCURSES
-DEFSKEY ("bp-start",     "PS",    NULL, NULL,      SKEY_bps )
 DEFSKEY ("bp-end",       "PE",    NULL, NULL,      SKEY_bpe )
+DEFSKEY ("bp-start",     "PS",    NULL, NULL,      SKEY_bps )
 #endif
 DEFSKEY ("break",        NULL,    NULL, NULL,      SKEY_break )
 #if MEOPT_CALLBACK

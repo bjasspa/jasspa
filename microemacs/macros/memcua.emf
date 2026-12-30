@@ -17,6 +17,11 @@
 ;
 ;     See osdmcua.emf for OSD main menu changes for this emulation.
 ;
+; what mereset.emf must undo if another emulation is chosen
+set-variable .translate-key.em-flags 1
+set-variable .translate-key.em-vars "|.msshift.state|.msshift.input|.mcua-keys-set.on|.mcua-ehook.ehook|"
+set-variable .translate-key.em-hooks "|mcua-input|msshift-input|mcua-ehook|"
+
 execute-file "msshift"
 
 global-bind-key yank "C-v"

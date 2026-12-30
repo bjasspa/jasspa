@@ -54,6 +54,9 @@ meGetKeyFromString(meUByte **tp)
             ii |= ME_SHIFT;
         else if(cc == 'A')
             ii |= ME_ALT;
+        else
+            /* not a modifier, e.g. the special key "x-command" */
+            break;
     }
 #if MEOPT_UNICODE
     if(cc >= 0x80)

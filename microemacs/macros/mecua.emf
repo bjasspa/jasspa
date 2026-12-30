@@ -16,8 +16,8 @@
 ;     key cannot be typed in a terminal (e.g. C-tab, A-f4) another key does
 ;     the same job.
 ;
-;     All default bindings are removed, so leaving this emulation needs a
-;     restart.
+;     All default bindings are removed, mereset.emf puts them back when
+;     another emulation (or none) is chosen.
 ;
 ;     See osdcua.emf for OSD main menu changes for this emulation.
 ;
@@ -194,6 +194,22 @@ define-macro previous-buffer
   &neg @# next-buffer
 !emacro
 
+; a terminal key translation, the first time a sequence is translated what it
+; was before is kept for mereset.emf
+0 define-macro cua-translate
+  !iif &not &exi .translate-key.em-trans  set-variable .translate-key.em-trans "\b"
+  !if &not &lfind .translate-key.em-trans @1
+    !force -2 translate-key @1
+    set-variable .translate-key.em-trans &spr "%s%s\b%s\b" .translate-key.em-trans @1 &cond $status $result ""
+  !endif
+  translate-key @1 @2
+!emacro
+
+; what mereset.emf must undo if another emulation is chosen
+set-variable .translate-key.em-flags 1
+set-variable .translate-key.em-vars "|.msshift.state|.msshift.input|"
+set-variable .translate-key.em-hooks "|msshift-input|"
+
 ; get rid of all default ME bindings
 -1 global-unbind-key "y"
 ; create safety bindings so we can still do things
@@ -207,12 +223,12 @@ global-bind-key abort-command "esc"
   ; a terminal sends Alt+key as esc then key, and here esc aborts rather than being a prefix
   set-variable #l0 -1
   !while &len &set #l1 &mid "abcdefghijklmnopqrstuvwxyz0123456789" &inc #l0 1 1
-    translate-key &cat "C-[ " #l1 &cat "A-" #l1
+    cua-translate &cat "C-[ " #l1 &cat "A-" #l1
   !done
   ; only those bound, a general C-[ C-x would catch esc tab, esc return and esc esc
   set-variable #l0 0
   !while &not &seq "" &set #l1 &lget "|f|s|v|" &inc #l0 1
-    translate-key &cat "C-[ C-" #l1 &cat "A-C-" #l1
+    cua-translate &cat "C-[ C-" #l1 &cat "A-C-" #l1
   !done
 !endif
 
@@ -389,4 +405,4 @@ set-variable #l0 0
 !done
 
 ; redo the mouse
-execute-file "mouse"
+!iif &band $mouse 0x10  execute-file "mouse"

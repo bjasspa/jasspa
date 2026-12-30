@@ -6,7 +6,7 @@ dir=`dirname "$0"`
 status=0
 PYTHONDONTWRITEBYTECODE=1
 export PYTHONDONTWRITEBYTECODE
-for tt in emacs nano cua nedit comment
+for tt in emacs nano cua nedit comment reset
 do
     echo "== $tt"
     python3 "$dir/$tt.py" "$@" || status=1

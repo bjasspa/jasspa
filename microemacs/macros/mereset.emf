@@ -1,0 +1,284 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    Removes the current emulation before user-setup starts another
+; Authors:     Steven Phillips
+;
+; Notes:
+;     Executed by me.emf when the emulation is changed. It puts back the
+;     built-in bindings and undoes what the emulation listed in variables of
+;     translate-key (used only as a place to keep them):
+;
+;       em-flags  0x01 the global and message line bindings were changed (the
+;                 default)
+;       em-trans  "\b" list of the key translations added, each followed by
+;                 what it was before ("" if nothing)
+;       em-vars   "|" list of variables to unset
+;       em-bvars  "|" list of buffer variables to unset in every buffer
+;       em-hooks  "|" list of macros to remove from any buffer's input or
+;                 exit hook
+;       em-files  "|" list of macro files to execute again
+;
+;     The built-in bindings are generated from src/ebind.def by
+;     test/emulators/mkreset.py, test/emulators/reset.py checks a change of
+;     emulation gives the same bindings as a fresh start.
+;
+set-variable #l0 $buffer-bname
+set-variable #l7 &cond &exi .translate-key.em-flags .translate-key.em-flags 1
+set-variable #l6 &cond &exi .translate-key.em-hooks .translate-key.em-hooks "|"
+set-variable #l5 &cond &exi .translate-key.em-bvars .translate-key.em-bvars "|"
+set-variable $buffer-names ".*"
+!while &not &seq &set #l1 $buffer-names ""
+  0x24 find-buffer #l1
+  !iif &and &not &seq $buffer-input "" &lfind #l6 $buffer-input  set-variable $buffer-input ""
+  !iif &and &not &seq $buffer-ehook "" &lfind #l6 $buffer-ehook  set-variable $buffer-ehook ""
+  set-variable #l2 0
+  !while &not &seq "" &set #l3 &lget #l5 &inc #l2 1
+    !force unset-variable &ind #l3
+  !done
+!done
+0x24 find-buffer #l0
+
+set-variable #l4 &cond &exi .translate-key.em-trans .translate-key.em-trans "\b"
+set-variable #l2 0
+!while &not &seq "" &set #l3 &lget #l4 &inc #l2 1
+  !if &seq &set #l1 &lget #l4 &inc #l2 1 ""
+    !force -1 translate-key #l3
+  !else
+    !force translate-key #l3 #l1
+  !endif
+!done
+
+set-variable #l4 &cond &exi .translate-key.em-vars .translate-key.em-vars "|"
+set-variable #l2 0
+!while &not &seq "" &set #l3 &lget #l4 &inc #l2 1
+  !force unset-variable &ind #l3
+!done
+!force unset-variable .buffer-bind-key.map-from
+!force unset-variable .buffer-bind-key.map-to
+!force unset-variable %emulate
+
+; the main menus are rebuilt by osd.emf when next opened, me.emf declares it again
+set-variable #l2 0
+!while &les &inc #l2 1 10
+  !force -1 osd #l2
+!done
+
+; this also removes all buffer bindings, me.emf rebuilds those of the loaded
+; file buffers once the new emulation has been started
+!if &band #l7 1
+  -1 global-unbind-key "y"
+  -1 ml-unbind-key "y"
+; -- generated from src/ebind.def by test/emulators/mkreset.py, do not edit --
+1 global-bind-key prefix "esc"
+2 global-bind-key prefix "C-x"
+3 global-bind-key prefix "C-h"
+4 global-bind-key prefix "C-c"
+global-bind-key beginning-of-line "C-a"
+global-bind-key backward-char "C-b"
+global-bind-key forward-delete-char "C-d"
+global-bind-key end-of-line "C-e"
+global-bind-key forward-char "C-f"
+global-bind-key abort-command "C-g"
+global-bind-key insert-tab "C-i"
+1 global-bind-key kill-line "C-k"
+global-bind-key recenter "C-l"
+global-bind-key newline "C-m"
+global-bind-key forward-line "C-n"
+global-bind-key insert-newline "C-o"
+global-bind-key backward-line "C-p"
+global-bind-key quote-char "C-q"
+global-bind-key isearch-backward "C-r"
+global-bind-key isearch-forward "C-s"
+global-bind-key transpose-chars "C-t"
+global-bind-key universal-argument "C-u"
+global-bind-key scroll-down "C-v"
+global-bind-key kill-region "C-w"
+global-bind-key yank "C-y"
+global-bind-key scroll-up "C-z"
+global-bind-key undo "C-_"
+global-bind-key set-mark "C-space"
+global-bind-key undo "C-/"
+global-bind-key backward-delete-char "backspace"
+!force global-bind-key void "bp-start"
+!force global-bind-key yank "bp-end"
+global-bind-key void "callback"
+global-bind-key forward-delete-char "delete"
+global-bind-key forward-line "down"
+global-bind-key end-of-buffer "end"
+global-bind-key beginning-of-buffer "home"
+148 global-bind-key buffer-mode "insert"
+global-bind-key forward-delete-char "kp-delete"
+global-bind-key forward-line "kp-down"
+global-bind-key end-of-buffer "kp-end"
+global-bind-key beginning-of-buffer "kp-home"
+148 global-bind-key buffer-mode "kp-insert"
+global-bind-key backward-char "kp-left"
+global-bind-key scroll-down "kp-page-down"
+global-bind-key scroll-up "kp-page-up"
+global-bind-key forward-char "kp-right"
+global-bind-key backward-line "kp-up"
+global-bind-key backward-char "left"
+global-bind-key scroll-down "page-down"
+global-bind-key scroll-up "page-up"
+global-bind-key screen-update "redraw"
+global-bind-key newline "return"
+global-bind-key forward-char "right"
+global-bind-key tab "tab"
+global-bind-key backward-line "up"
+global-bind-key execute-named-command "x-command"
+global-bind-key execute-line "x-line"
+global-bind-key backward-delete-char "S-backspace"
+global-bind-key forward-delete-char "S-delete"
+global-bind-key backward-delete-tab "S-tab"
+global-bind-key backward-kill-word "C-backspace"
+global-bind-key forward-kill-word "C-delete"
+5 global-bind-key forward-line "C-down"
+global-bind-key backward-word "C-left"
+global-bind-key scroll-next-window-down "C-page-down"
+global-bind-key scroll-next-window-up "C-page-up"
+global-bind-key forward-word "C-right"
+5 global-bind-key backward-line "C-up"
+1 global-bind-key scroll-down "A-down"
+1 global-bind-key scroll-left "A-left"
+1 global-bind-key scroll-right "A-right"
+1 global-bind-key scroll-up "A-up"
+global-bind-key goto-matching-fence "esc C-f"
+global-bind-key goto-matching-fence "esc C-i"
+global-bind-key global-unbind-key "esc C-k"
+global-bind-key change-buffer-name "esc C-n"
+-1 global-bind-key quote-char "esc C-q"
+global-bind-key query-replace-string "esc C-r"
+4 global-bind-key find-tag "esc C-t"
+global-bind-key scroll-next-window-down "esc C-v"
+global-bind-key kill-rectangle "esc C-w"
+global-bind-key yank-rectangle "esc C-y"
+global-bind-key scroll-next-window-up "esc C-z"
+global-bind-key set-mark "esc space"
+global-bind-key pipe-shell-command "esc !"
+global-bind-key set-mark "esc ."
+global-bind-key execute-file "esc /"
+global-bind-key beginning-of-buffer "esc <"
+global-bind-key end-of-buffer "esc >"
+global-bind-key help "esc ?"
+global-bind-key pipe-shell-command "esc @"
+global-bind-key backward-paragraph "esc ["
+!iif &opt "ipi"  global-bind-key ipipe-shell-command "esc \\"
+global-bind-key forward-paragraph "esc ]"
+global-bind-key backward-word "esc b"
+global-bind-key capitalize-word "esc c"
+global-bind-key forward-kill-word "esc d"
+global-bind-key forward-word "esc f"
+global-bind-key goto-line "esc g"
+global-bind-key tab "esc i"
+global-bind-key global-bind-key "esc k"
+global-bind-key lower-case-word "esc l"
+global-bind-key global-mode "esc m"
+global-bind-key forward-paragraph "esc n"
+1 global-bind-key fill-paragraph "esc o"
+global-bind-key backward-paragraph "esc p"
+1 global-bind-key fill-paragraph "esc q"
+global-bind-key replace-string "esc r"
+global-bind-key find-tag "esc t"
+global-bind-key upper-case-word "esc u"
+global-bind-key scroll-up "esc v"
+global-bind-key copy-region "esc w"
+global-bind-key execute-named-command "esc x"
+global-bind-key reyank "esc y"
+global-bind-key quick-exit "esc z"
+-9 global-bind-key buffer-mode "esc ~"
+global-bind-key backward-kill-word "esc backspace"
+global-bind-key set-alpha-mark "C-x C-a"
+global-bind-key list-buffers "C-x C-b"
+global-bind-key save-buffers-exit-emacs "C-x C-c"
+global-bind-key execute-kbd-macro "C-x C-e"
+global-bind-key find-file "C-x C-f"
+global-bind-key hunt-backward "C-x C-h"
+global-bind-key insert-file "C-x C-i"
+global-bind-key lower-case-region "C-x C-l"
+1 global-bind-key scroll-down "C-x C-n"
+global-bind-key delete-blank-lines "C-x C-o"
+1 global-bind-key scroll-up "C-x C-p"
+global-bind-key rcs-file "C-x C-q"
+global-bind-key read-file "C-x C-r"
+global-bind-key save-buffer "C-x C-s"
+global-bind-key transpose-lines "C-x C-t"
+global-bind-key upper-case-region "C-x C-u"
+global-bind-key view-file "C-x C-v"
+global-bind-key write-buffer "C-x C-w"
+global-bind-key exchange-point-and-mark "C-x C-x"
+global-bind-key insert-file-name "C-x C-y"
+-1 global-bind-key change-window-depth "C-x C-z"
+global-bind-key filter-buffer "C-x #"
+global-bind-key start-kbd-macro "C-x ("
+global-bind-key end-kbd-macro "C-x )"
+global-bind-key isearch-forward "C-x /"
+global-bind-key delete-window "C-x 0"
+global-bind-key delete-other-windows "C-x 1"
+global-bind-key split-window-vertically "C-x 2"
+global-bind-key split-window-horizontally "C-x 3"
+global-bind-key next-window-find-file "C-x 4"
+global-bind-key create-frame "C-x 5"
+5 global-bind-key find-file "C-x 8"
+3 global-bind-key find-file "C-x 9"
+global-bind-key scroll-left "C-x <"
+global-bind-key buffer-info "C-x ="
+global-bind-key scroll-right "C-x >"
+global-bind-key describe-key "C-x ?"
+global-bind-key pipe-shell-command "C-x @"
+global-bind-key scroll-up "C-x ["
+global-bind-key scroll-down "C-x ]"
+1 global-bind-key change-window-depth "C-x ^"
+global-bind-key get-next-line "C-x `"
+global-bind-key goto-alpha-mark "C-x a"
+global-bind-key find-buffer "C-x b"
+global-bind-key shell "C-x c"
+global-bind-key execute-kbd-macro "C-x e"
+global-bind-key hunt-forward "C-x h"
+global-bind-key delete-buffer "C-x k"
+global-bind-key buffer-mode "C-x m"
+global-bind-key change-file-name "C-x n"
+global-bind-key next-window "C-x o"
+global-bind-key previous-window "C-x p"
+global-bind-key kbd-macro-query "C-x q"
+global-bind-key search-backward "C-x r"
+global-bind-key search-forward "C-x s"
+global-bind-key undo "C-x u"
+global-bind-key set-variable "C-x v"
+global-bind-key change-window-depth "C-x w"
+global-bind-key next-buffer "C-x x"
+-1 global-bind-key insert-file-name "C-x y"
+1 global-bind-key change-window-depth "C-x z"
+-1 global-bind-key change-window-width "C-x {"
+1 global-bind-key change-window-width "C-x }"
+global-bind-key help-command "C-h C-c"
+global-bind-key help-item "C-h C-i"
+global-bind-key help-variable "C-h C-v"
+global-bind-key command-apropos "C-h a"
+global-bind-key describe-bindings "C-h b"
+global-bind-key list-commands "C-h c"
+global-bind-key describe-variable "C-h d"
+global-bind-key help-command "C-h f"
+global-bind-key describe-key "C-h k"
+global-bind-key list-variables "C-h v"
+global-bind-key set-position "C-c C-a"
+global-bind-key count-words "C-c ="
+global-bind-key goto-position "C-c a"
+; -- end of generated bindings --
+!endif
+
+set-variable #l4 &cond &exi .translate-key.em-files .translate-key.em-files "|"
+set-variable #l2 0
+!while &not &seq "" &set #l3 &lget #l4 &inc #l2 1
+  !force execute-file #l3
+!done
+!force unset-variable .translate-key.em-flags
+!force unset-variable .translate-key.em-trans
+!force unset-variable .translate-key.em-vars
+!force unset-variable .translate-key.em-bvars
+!force unset-variable .translate-key.em-hooks
+!force unset-variable .translate-key.em-files

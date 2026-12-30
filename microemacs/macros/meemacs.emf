@@ -340,6 +340,10 @@ define-macro emacs-prefix-C-x-8
   !endif
 !emacro
 
+; what mereset.emf must undo if another emulation is chosen
+set-variable .translate-key.em-flags 1
+set-variable .translate-key.em-vars "|.emacs-prefix.C-x-n|.emacs-prefix.C-x-v|.emacs-prefix.C-x-8|"
+
 ; C-k kill-line binding should kill to the end of line only
 global-bind-key kill-line "C-k"
 

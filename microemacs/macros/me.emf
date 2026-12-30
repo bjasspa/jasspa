@@ -25,7 +25,12 @@
   !force read-registry "/history" #l0 "cb"
   ml-write &cat "Setting up for user " $user-name
 !endif
-;
+!if &not &band @# 2
+!elif &not &seq &set #l0 &cond &exi %emulate %emulate "" &reg "/history/emulate" ""
+  ; changing the emulation, we must first remove the current one
+  !iif &len #l0  execute-file "mereset"
+  set-variable .translate-key.em-rebuild 1
+!endif
 ; Define extern file macros first
 0 define-macro-file langutl spell-rules-init
 0 define-macro-file fmtutil fmt-run fmt-verify
@@ -364,6 +369,23 @@ execute-file $platform
     !iif &exi %no-company-license  set-variable %company-license %no-company-license
   !endif
 !endif
+!if &exi .translate-key.em-rebuild
+  ; a change of emulation rebuilds the bindings of the loaded file buffers, they were made by the previous one and an emulation may remove them all
+  set-variable #l0 $buffer-bname
+  set-variable $buffer-names ".*"
+  !while &not &seq &set #l1 $buffer-names ""
+    0x24 find-buffer #l1
+    !if &bmod "nact"
+    !elif &seq $buffer-fname ""
+    !elif &seq &rig $buffer-fname &sub &len $buffer-fname 1 "/"
+    !else
+      -1 buffer-unbind-key "y"
+      !force -1 major-mode
+    !endif
+  !done
+  0x24 find-buffer #l0
+  unset-variable .translate-key.em-rebuild
+!endif
 !if &not &exi session
   execute-file session
   set-variable #l1 &bor &mul 16 &ban @# 1 &con &exi %session-name &con &seq %session-name "" 42 34 62
@@ -373,6 +395,8 @@ execute-file $platform
     !iif &set #l0 &reg &spr "/history/%s/frame-depth" %platform "0"  change-frame-depth #l0
   !endif
 !else
+  ; an emulation may have removed session.emf's binding
+  global-bind-key session-shut-down "shut-down"
   !force 0 change-scheme
 !endif
 ; setup the toolbar if not already done by the session

@@ -13,7 +13,7 @@
 \*(mS has two emulations of the key bindings used by most Windows and Linux GUI editors, such as Notepad, Notepad++
 and VS Code (CUA, Common User Access). Both are set with the \fBEmulation\fR option of
 .Ht user-setup 3
-and take effect when \*(mS is restarted.
+and take effect when the dialog's \fBApply\fR button is used.
 .IP "\fBCUA (Windows Style - Minimal)\fR"
 Adds the CUA clipboard keys to the normal \*(mS bindings, much like the GNU Emacs \fBcua-mode\fR. It suits users
 who know \*(mS or Emacs, or who want to learn it a step at a time.
@@ -40,7 +40,8 @@ As with the \fBMS Shift Region\fR option of
 selected text is also copied to the clipboard, unless it is then cut, deleted or replaced. The bindings are defined in
 \fCmemcua.emf\fR. The rest of this page covers the full emulation.
 .SS "Full CUA"
-The full emulation removes all the default bindings, so leaving it also needs a restart. The following sections cover
+The full emulation replaces all the default bindings, changing to another emulation or none puts them back. The
+following sections cover
 the keys needed to get going, the things that work differently from other CUA editors, and the keys for the commands
 that have no CUA key. The bindings are defined in \fCmecua.emf\fR.
 .SS "Survival Keys"
