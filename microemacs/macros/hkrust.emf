@@ -178,7 +178,7 @@ set-variable .fhook-rust.item-list-r6 "modl \CCb\\1\CCA"
     ; only the errors are wanted, but it always writes a file
     set-variable #l0 $temp-name
     set-variable :rust-check &spr "rustc --edition 2021 --emit=metadata --out-dir \"%s\" \"%s\"" &lef #l0 &sub &rsin "/" #l0 1 #l3
-    set-variable #l1 &cat &lef #l3 &sub &rsin "." #l3 1 &con &seq $platform "win32" ".exe" ""
+    set-variable #l1 &cat &lef #l3 &sub &rsin "." #l3 1 &con &seq $platform "windows" ".exe" ""
     set-variable :rust-run &spr "rustc --edition 2021 -g \"%s\" -o \"%s\" && \".%s%s\"" #l3 #l1 &lef %os-chars 1 #l1
   !endif
 !emacro

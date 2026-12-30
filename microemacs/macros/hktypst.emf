@@ -148,10 +148,13 @@ set-variable .fhook-typst.item-list-r2 "H2 \CCb\\1\CCA"
 ; setup file-* tools, execute creates the pdf and lint only checks it
 0 add-next-line "*typst-exec*"
 add-next-line "*typst-exec*" "^%f:%l:\\d+: "
+; on Windows the path starts with \\?\
+add-next-line "*typst-exec*" "^\\\\\\\\[?]\\\\%f:%l:\\d+: "
 0 add-next-line "*typst-lint*"
 add-next-line "*typst-lint*" "^%f:%l:\\d+: "
+add-next-line "*typst-lint*" "^\\\\\\\\[?]\\\\%f:%l:\\d+: "
 set-variable .fhook-typst.exec1 "\btypst\b\b\b\btypst compile --diagnostic-format short %v[args|20|Additional command-line arguments|] %\"%f%\"\bTypst\b"
-set-variable .fhook-typst.lint1 &spr "\btypst\b\b\b\btypst compile --diagnostic-format short --format pdf %%\"%%f%%\" %s\bTypst\b" &con &seq $platform "win32" "NUL" "/dev/null"
+set-variable .fhook-typst.lint1 &spr "\btypst\b\b\b\btypst compile --diagnostic-format short --format pdf %%\"%%f%%\" %s\bTypst\b" &con &seq $platform "windows" "NUL" "/dev/null"
 
 buffer-init-fhook "typst"
 

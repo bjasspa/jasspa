@@ -304,7 +304,7 @@ define-macro ehook-kotlin
     goto-position "\x82"
     !force 0 delete-buffer "*hkft1*"
     set-variable :kotlin-dir #l4
-    file-tools-parent #l4 &con &seq $platform "win32" "gradlew\\.bat" "gradlew"
+    file-tools-parent #l4 &con &seq $platform "windows" "gradlew\\.bat" "gradlew"
     set-variable :kotlin-com &con &len #l0 &cat #l0 #l1 "gradle"
     set-variable #l8 &spr "\"%s\" -q --console=plain " :kotlin-com
     set-variable :kotlin-check &cat #l8 #l6
@@ -325,7 +325,7 @@ define-macro ehook-kotlin
   !endif
 !emacro
 ; gradle gives the file as a url
-set-variable #l0 &cat "^[ew]: \\(file://" &con &seq $platform "win32" "/\\)?" "\\)?"
+set-variable #l0 &cat "^[ew]: \\(file://" &con &seq $platform "windows" "/\\)?" "\\)?"
 0 add-next-line "*kotlin-exec*"
 add-next-line "*kotlin-exec*" "^%f:%l:\\d+: "
 add-next-line "*kotlin-exec*" &cat #l0 "%f:%l:\\d+ "

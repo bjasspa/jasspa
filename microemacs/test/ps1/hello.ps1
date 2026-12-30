@@ -8,7 +8,7 @@ Write-Host 'Hello, World!'
 'Hello, World!' | Write-Host
 
 function Get-Fibonacci ($n) {
-    if ($n -lt 2) {
+  if ($n -lt 2) {
         $n
     }
     else {

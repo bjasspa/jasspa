@@ -141,8 +141,8 @@ add-next-line "*ps1-lint*" "^%f:%l: "
 set-variable .fhook-ps1.coms "\bpwsh\bpowershell\b"
 set-variable .fhook-ps1.exec1 "\b%v[com]\b\b\b\b%\"%v[com]%\" -NoProfile -ExecutionPolicy RemoteSigned -File %\"%f%\" %v[args|20|Additional command-line arguments|]\b"
 ; only parses the script, #l0 & #l1 are the quotes for the shell and for PowerShell
-set-variable #l0 &con &seq $platform "win32" "\"" "'"
-set-variable #l1 &con &seq $platform "win32" "'" "\""
+set-variable #l0 &con &seq $platform "windows" "\"" "'"
+set-variable #l1 &con &seq $platform "windows" "'" "\""
 set-variable #l2 &spr "$t=$e=$null; [void][Management.Automation.Language.Parser]::ParseFile(%s%%p%%f%s,[ref]$t,[ref]$e); " #l1 #l1
 set-variable #l2 &cat #l2 "$e | ForEach-Object { $_.Extent.File + [char]58 + $_.Extent.StartLineNumber + [char]58 + [char]32 + $_.Message }; exit $e.Count"
 set-variable .fhook-ps1.lint1 &spr "\b%%v[com]\b\b\b\b%%\"%%v[com]%%\" -NoProfile -Command %s%s%s\b" #l0 #l2 #l0

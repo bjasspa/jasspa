@@ -1,0 +1,60 @@
+; -!- emf -!-
+;
+; Used by tools.ps1, runs a file-* command on $HKT_FILE in pipe mode, $HKT_KEY is as in cases.txt. Writes the tool's output
+; to $HKT_OUT with out appended, the buffer to buf and the position after each of $HKT_NEXT uses of next-error to pos
+;
+execute-file "me"
+execute-file "hktools"
+
+0 define-macro hkt-append
+  find-buffer "*hkt-pos*"
+  insert-string &spr "%s\n" @1
+!emacro
+
+define-macro start-up
+  ; without ipipes the commands wait for the tool to finish
+  set-variable $system &band $system &bnot 0x800
+  !force find-file $HKT_FILE
+  set-variable #l0 $buffer-bname
+  set-variable #l1 &spr "*%s-%s*" $buffer-major-mode &con &seq $HKT_KEY "l" "lint" &con &seq $HKT_KEY "x" "exec" "format"
+  ; the command-line arguments, set so that they are not prompted for
+  set-variable &ind &spr ".%s.args-np" $buffer-fhook &con &seq $HKT_ARGS "ERROR" "" $HKT_ARGS
+  ; use the tool the case is for, when the hook has it, not the first one found
+  set-variable #l3 &spr ".%s.%s" $buffer-fhook &con &seq $HKT_KEY "l" "lint" &con &seq $HKT_KEY "x" "exec" "format"
+  set-variable #l4 0
+  !while &exi &ind &cat #l3 &inc #l4 1
+    set-variable #l5 &lget &ind &cat #l3 #l4 1
+    !if &or &seq #l5 $HKT_TOOL &seq #l5 &cat $HKT_TOOL ".exe"
+      set-variable &ind &cat #l3 1 &ind &cat #l3 #l4
+      !break
+    !endif
+  !done
+  !if &seq $HKT_KEY "l"
+    !force file-lint
+  !elif &seq $HKT_KEY "x"
+    !force file-exec
+  !else
+    !force file-format
+  !endif
+  !force find-buffer #l0
+  0 write-buffer &cat $HKT_OUT "buf"
+  !force 0 find-buffer #l1
+  !if $status
+    beginning-of-buffer
+    !force 4 append-buffer &cat $HKT_OUT "out"
+    set-variable #l2 0
+    !while &not &gre &inc #l2 1 $HKT_NEXT
+      !force get-next-line
+      !if $status
+        set-variable #l3 &spr "%s:%d" $buffer-fname $window-line
+      !else
+        set-variable #l3 "none"
+      !endif
+      hkt-append #l3
+      !force find-buffer #l1
+    !done
+    find-buffer "*hkt-pos*"
+    0 write-buffer &cat $HKT_OUT "pos"
+  !endif
+  4 exit-emacs 0
+!emacro

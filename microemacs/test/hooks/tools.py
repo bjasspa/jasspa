@@ -76,19 +76,29 @@ def run(case):
         work = os.path.realpath(work)
         base = os.path.join(work, mode, '')
         shutil.copytree(os.path.join(here, 'tools', mode), base)
-        ed = Editor(base + name, '*%s-%s*' % (mode, {'l': 'lint', 'x': 'exec'}[key]), work)
+        # file-format changes the buffer of the file, the others have one for their output
+        buffer = os.path.basename(name) if key == 'f' else '*%s-%s*' % (mode, {'l': 'lint', 'x': 'exec'}[key])
+        ed = Editor(base + name, buffer, work)
         try:
             ed.keys('\x03' + key, .7)
             if key == 'x':
-                ed.keys('a\r')
+                # the arguments of these come before the file name
+                ed.keys('\r' if mode in ('less', 'scss', 'typst') else 'a\r')
             end = time.time() + LIMIT
             while True:
                 out, pos = ed.report()
-                if '[EXIT ' in out:
+                if pos if key == 'f' else '[EXIT ' in out:
                     break
                 if time.time() > end:
                     return 'FAIL', 'the command did not finish', out
                 ed.wait(.5)
+            if key == 'f':
+                # the buffer must be as the .want file, or not have changed when there is none
+                file = os.path.join(here, 'tools', mode, name)
+                changed = os.path.exists(file + '.want')
+                with open(file + '.want' if changed else file, encoding='utf-8') as f:
+                    if out != f.read():
+                        return 'FAIL', 'the buffer ' + ('is not as expected' if changed else 'has changed'), out
             for w in want:
                 if w == '-':
                     continue

@@ -1,22 +1,40 @@
 # mode  key  file                      programs      next-error positions (or -) and text the output must have
-# The key is l for C-c l or x for C-c x. A case is skipped when a program is not in the PATH.
+# The key is l for C-c l, x for C-c x or f for C-c f. A case is skipped when a program is not in the PATH.
+# On Windows the first program is the tool used when the hook has a choice, elsewhere it is the first the hook finds.
+# After C-c f the buffer must be the same as <file>.want, or not have changed when there is none.
 awk     l  lint.awk                    gawk          lint.awk:3
 awk     x  exec.awk                    gawk          exec.awk:3        ok
 c       l  lint.c                      gcc           lint.c:5
+c       x  exec.c                      gcc           exec.c:4          ok_1
+c       l  lint.c                      clang-tidy    lint.c:5
+c       l  lint.c                      cl            lint.c:5  C2065
+c       x  exec.c                      cl            exec.c:4          ok_1  C4101
+c       f  format.c                    clang-format  -
 cpp     l  lint.cpp                    g++           lint.cpp:4 lint.cpp:5
+cpp     x  exec.cpp                    g++           exec.cpp:4        ok_1
+cpp     l  lint.cpp                    clang-tidy    lint.cpp:4
+cpp     l  lint.cpp                    cl            lint.cpp:4 lint.cpp:5  C2065
+cpp     x  exec.cpp                    cl            exec.cpp:4        ok_1  C4101
+cpp     f  format.cpp                  clang-format  -
 cs      l  lone.cs                     dotnet        lone.cs:3
 cs      x  exec.cs                     dotnet        exec.cs:3         ok_1
 cs      l  proj/Main.cs                dotnet        proj/sub/Go.cs:4
 docker  l  Dockerfile                  hadolint      Dockerfile:1 Dockerfile:2 Dockerfile:2 Dockerfile:3
 go      l  lint.go                     go            lint.go:6
 go      x  exec.go                     go            exec.go:8         ok
+go      f  format.go                   go            -
+go      f  bad.go                      go            -
 java    l  Lint.java                   javac         Lint.java:3
+java    x  Exec.java                   java          Exec.java:3 Exec.java:7 Exec.java:7  ok_1
 js      l  lint.js                     node          lint.js:2
-kotlin  l  lint.kt                     kotlinc       lint.kt:2 lint.kt:3
-kotlin  l  lint.kts                    kotlinc       lint.kts:2        !must
+js      x  exec.js                     node          exec.js:3         ok_1
+kotlin  l  lint.kt                     kotlinc,java  lint.kt:2 lint.kt:3
+kotlin  l  lint.kts                    kotlinc,java  lint.kts:2        !must
 kotlin  x  exec.kt                     kotlinc,java  -                 ok_1
 less    l  lint.less                   lessc         lint.less:3
+less    x  exec.less                   lessc         exec.less:3
 php     l  lint.php                    php           lint.php:3
+php     x  exec.php                    php           exec.php:4        ok_1
 ps1     l  lint.ps1                    pwsh          lint.ps1:3 lint.ps1:4        !must
 ps1     x  exec.ps1                    pwsh          exec.ps1:3        ok_1
 python  x  exec.py                     python3       exec.py:5 exec.py:2  ok
@@ -26,9 +44,11 @@ rust    l  lone.rs                     rustc         lone.rs:2
 rust    x  exec.rs                     rustc         exec.rs:3         ok
 rust    l  ws/app/src/main.rs          cargo         ws/app/src/main.rs:2
 scss    l  lint.scss                   sass          lint.scss:3
+scss    x  exec.scss                   sass          exec.scss:4       ok
 sh      l  lint.sh                     sh            lint.sh:4
 sh      x  exec.sh                     sh            exec.sh:3         ok_1
 swift   l  lint.swift                  swiftc        lint.swift:1 lint.swift:2
 swift   l  pkg/Sources/tool/main.swift swift         pkg/Sources/tool/main.swift:2
 typst   l  lint.typ                    typst         lint.typ:3
+typst   x  exec.typ                    typst         exec.typ:2
 yaml    l  lint.yaml                   yamllint      lint.yaml:4

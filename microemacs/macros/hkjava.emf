@@ -351,6 +351,8 @@ define-macro ehook-java
 
 ; setup file-* tools
 add-next-line "*java-exec*" "^%f:%l: \\(error\\|warning\\):"
+; stack trace, those of java itself have a module/ first
+add-next-line "*java-exec*" "^[ \t]+at [^/(]+(%f:%l)"
 add-next-line "*java-lint*" "^%f:%l: \\(error\\|warning\\):"
 set-variable .fhook-java.exec1   "\bjava\b\b\b\bjava %\"%f%\" %v[args|20|Additional command-line arguments|]\bJava\b"
 set-variable .fhook-java.format1 "\bgoogle-java-format\b\b\b\bgoogle-java-format -i %\"%f%\"\bGoogle Java Format\b"

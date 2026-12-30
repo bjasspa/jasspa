@@ -114,5 +114,6 @@ add-next-line #l0 " in %f on line %l,"
   set-variable .fhook-less.lint1 "\blessc\b\b\b\blessc --no-color --lint %\"%f%\"\bLessc\b"
 !else
   set-variable .fhook-scss.exec1 "\bsass\b\b\b\bsass --no-color --no-unicode %v[args|20|Additional command-line arguments|] %\"%f%\" %\"%b.css%\"\bSass\b"
-  set-variable .fhook-scss.lint1 &spr "\bsass\b\b\b\bsass --no-color --no-unicode --no-source-map %%\"%%f%%\" %s\bSass\b" &con &seq $platform "win32" "NUL" "/dev/null"
+  ; sass fails when given NUL as the output file
+  set-variable .fhook-scss.lint1 &spr "\bsass\b\b\b\bsass --no-color --no-unicode --no-source-map %%\"%%f%%\" %s\bSass\b" &con &seq $platform "windows" "> NUL" "/dev/null"
 !endif

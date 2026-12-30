@@ -3,14 +3,16 @@
 Tests how well `macros/hk*.emf` supports each file type, using small test files kept in `test/<major-mode>/`.
 
     test/hooks/run.sh [-v] [mode ...]          Linux, macOS
-    test\hooks\run.bat [-v] [mode ...]         Windows, set MEC to the mec.exe
+    test\hooks\run.bat [-v] [mode ...]         Windows
 
-With no modes everything is tested. `-v` also lists the checks which pass. `MEC` selects the binary. The exit
+With no modes everything is tested. `-v` also lists the checks which pass. `MEC` selects the binary, on Windows the
+default is the msvc17 debug build in `src\.windows100-intel32-msvc17-debug-utf8-mec`. The exit
 status is 0 when everything passes, 1 when something fails and 2 when the tests could not be run.
 
-To test the commands which check and run a file, see [Testing with the real tools](#testing-with-the-real-tools):
+To test the commands which check, run and format a file, see [Testing with the real tools](#testing-with-the-real-tools):
 
     test/hooks/run.sh tools [-v] [mode ...]    Linux, macOS, needs python3
+    test\hooks\run.bat tools [-v] [mode ...]   Windows
 
 ## Adding a test file
 
@@ -83,10 +85,24 @@ The files are in `tools/<major-mode>/` and are copied before use. Each case is a
 the file, the programs needed, and then the positions next-error must go to in order and any text which must (or with a `!`
 must not) be in the output, using `_` for a space.
 
+With the key `f` (format) the buffer is compared to `<file>.want` instead, or must not have changed when there is no such file,
+which is used to test that a file with a mistake in it is left alone.
+
+On Windows there is no terminal for the test to type into, so the commands are run by `toolsw.emf` in pipe mode. This tests
+everything but the key bindings and the use of an ipipe.
+
 The tools do not have to be in the `PATH`. If `~/hooktools/env.sh`, or that of the directory `HOOKTOOLS` is set to, exists it is
 sourced first, so the user's own `PATH`, settings and caches are not used or changed. To create it on Linux (x64) or macOS:
 
     test/hooks/get-tools.sh [tool ...]
+
+On Windows (x64):
+
+    powershell -ExecutionPolicy Bypass -File test\hooks\get-tools.ps1 [tool ...]
+
+This puts them in `..\..\..\..\hooktools` from the script, i.e. outside the repository, or the directory `HOOKTOOLS` is set to.
+`run.bat tools` uses its `env.bat`, call that from cmd and then start ME from there to try them by hand. For tools which are installed but
+not in the `PATH`, such as gcc, create a `local.bat` there which adds them to it, `env.bat` calls it.
 
 This downloads about 1G and uses 2.6G, nothing is installed on the system. With no tools named all are fetched, one already there at the
 right version is left alone. To update one change its version and checksums in the script. These are what it fetches:
@@ -98,12 +114,14 @@ right version is left alone. To update one change its version and checksums in t
 | Rust | 1.101.0 | static.rust-lang.org |
 | Kotlin | 2.5.0 | github.com/JetBrains/kotlin, needs Java |
 | PowerShell | 7.7.1 | github.com/PowerShell/PowerShell |
-| Ruby | 3.3 | Debian packages, only on Debian |
+| Ruby | 3.3 | Debian packages, only on Debian. On Windows github.com/oneclick/rubyinstaller2 |
 | Node, Less | 24.24.0, 4.9.1 | nodejs.org, npmjs.com |
 | Sass | 2.3.0 | github.com/sass/dart-sass |
 | Typst | 0.15.1 | github.com/typst/typst |
 | hadolint | 2.18.0 | github.com/hadolint/hadolint |
-| yamllint | 1.38.0 | pypi.org |
+| Python | 3.14.11 | nuget.org, only on Windows |
+| yamllint | 1.38.0 | pypi.org, needs Python |
 
-Awk, C, C++, Java, PHP, Python and sh use what is installed on the system, as do Swift and, other than on Debian, Ruby. The Swift
+Awk, C, C++, Java, PHP and sh use what is installed on the system, as do Swift and, other than on Windows, Python. Ruby does
+as well other than on Debian and Windows. The Swift
 cases have not been run.

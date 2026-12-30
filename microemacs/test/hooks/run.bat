@@ -1,10 +1,20 @@
 @echo off
 rem Runs the file type hook tests, see README.md. From anywhere:
 rem   test\hooks\run.bat [-v] [mode ...]
-rem With no modes all are run, -v also lists the checks which pass. MEC must name the mec.exe to use.
+rem   test\hooks\run.bat tools [-v] [mode ...]
+rem With no modes all are run, -v also lists the checks which pass. MEC names the mec.exe to use, default is the msvc17 debug build.
 setlocal
-if not defined MEC echo set MEC to the mec.exe to test>&2& exit /b 2
+set CWD=%~dp0
+if not defined MEC set MEC=%CWD%..\..\src\.windows100-intel32-msvc17-debug-utf8-mec\mec.exe
 if not exist "%MEC%" echo no mec binary: %MEC%>&2& exit /b 2
+if not "%~1"=="tools" goto hooks
+rem the tools can be kept out of the PATH in a directory of their own
+if not defined HOOKTOOLS set HOOKTOOLS=%CWD%..\..\..\..\hooktools
+if exist "%HOOKTOOLS%\env.bat" call "%HOOKTOOLS%\env.bat"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%CWD%tools.ps1" %*
+exit /b %ERRORLEVEL%
+
+:hooks
 set HKT_FILE=
 set HKT_ONLY=
 set HKT_VERBOSE=
@@ -17,7 +27,7 @@ goto modes
 
 :run
 rem ME uses / in file names on all platforms
-for %%i in ("%~dp0..\..") do set HKT_REPO=%%~fi
+for %%i in ("%CWD%..\..") do set HKT_REPO=%%~fi
 set HKT_REPO=%HKT_REPO:\=/%
 set HKT_TMP=%TEMP%\hkt%RANDOM%%RANDOM%
 mkdir "%HKT_TMP%\user"
