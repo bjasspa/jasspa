@@ -4,7 +4,7 @@
 .\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
 .\" copying information.
 .\"
-.Id $Id: m3mac018.3,v 2.8 2026/02/17 20:25:14 jon Exp $
+.Id $Id: m3mac018.3,v 2.8 2026/12/31 09:22:10 jon Exp $
 .Im MicroEmacs command|file
 .so me.tni
 .TH insert-template 3
@@ -49,14 +49,14 @@ They can be used in any template. For example:
 $COMM_S$
 $COMM_M$ Synopsis:    $CURSOR$
 $COMM_E$
-.CE
+.CE 0
 .IP
 For C this gives:
 .CS
 /*
  * Synopsis:
  */
-.CE
+.CE 0
 .IP
 Where comments are only to the end of the line, \fC$COMM_S$\fR and \fC$COMM_M$\fR are both the comment start, and
 \fC$COMM_E$\fR is as well if it is at the start of a line, otherwise it is removed. It is an error to use any of these when the

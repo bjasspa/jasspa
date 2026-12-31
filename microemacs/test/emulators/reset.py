@@ -2,7 +2,8 @@
 #
 # reset.py <mec> - Changing emulation as user-setup does (set /history/emulate then 3 execute-file
 # "me") must leave mec as a fresh start in the new emulation: the global, message line and C buffer
-# bindings, the key translations, the variables the emulations set and the main menu's key label.
+# bindings, the key translations, the variables the emulations set, a file buffer's input hook and mode
+# line, and the main menu's key label.
 # Each case starts in one emulation, changes to another and compares with a fresh start in that.
 # Run headlessly (mec -p) as a full user start-up (me.emf), a mismatch prints a diff.
 
@@ -32,11 +33,14 @@ define-macro start-up
   find-file "t.c"
   %(switch)s
   find-buffer "t.c"
+  set-variable #l9 &cat $buffer-input $buffer-mode-line
   describe-bindings
   0 translate-key
   dump-buffer "*bindings*"
   dump-buffer "*translate-key*"
   find-buffer "*dump*"
+  insert-string &spr "== t.c input [%%s]" #l9
+  newline
   insert-string "== variables"
   newline
 %(vars)s
@@ -82,9 +86,10 @@ def compare(start, to):
         for ll in list(difflib.unified_diff(fresh[to].split('\n'), got.split('\n'), 'fresh', 'changed', lineterm=''))[:40]:
             print('   |' + ll)
 
-EMULATIONS = ['', 'emacs', 'nano', 'mcua', 'cua', 'nedit']
+EMULATIONS = ['', 'emacs', 'nano', 'mcua', 'cua', 'nedit', 'vi']
 for emu in EMULATIONS[1:]:
     compare(emu, '')
-for start, to in (('cua', 'emacs'), ('nano', 'cua'), ('nedit', 'nano'), ('mcua', 'nedit'), ('emacs', 'mcua'), ('', 'cua')):
+for start, to in (('cua', 'emacs'), ('nano', 'cua'), ('nedit', 'nano'), ('mcua', 'nedit'), ('emacs', 'mcua'), ('', 'cua'),
+                  ('vi', 'cua'), ('nano', 'vi'), ('', 'vi')):
     compare(start, to)
 done()

@@ -85,19 +85,21 @@ for more information.
 Sets an emulation mode which changes the behaviour on \*(mS to emulate another
 editor/program;  this  is  done by  executing  a macro  file at  start-up.  An
 emulation  macro file should  contain the macro code  required to simulate the
-environment of the other editor. \*(mE is released with five emulation  modes,
+environment of the other editor. \*(mE is released with six emulation  modes,
 GNU Emacs (see macro file  \fCmeemacs.emf\fR), GNU nano (\fCmenano.emf\fR), CUA Minimal (the Windows style
 clipboard keys added to the \*(mS bindings, see \fCmemcua.emf\fR), CUA Full
-(Windows style key bindings and  interface, see  \fCmecua.emf\fR) and NEdit v5
-(the full CUA emulation with NEdit's keys, see \fCmenedit.emf\fR). See
+(Windows style key bindings and  interface, see  \fCmecua.emf\fR), NEdit v5
+(the full CUA emulation with NEdit's keys, see \fCmenedit.emf\fR) and Vi (Vim's modal editing, see
+\fCmevi.emf\fR). See
 .Hl Compatibility Compatibility 2
 for more  information on emulation, and
 .Hl "CUA Emulation Quick Start" cuaEmulation 2
 for a guide to the CUA and NEdit emulations, and
-.Hl "GNU Emacs Emulation" emacsEmulation 2
-and
+.Hl "GNU Emacs Emulation" emacsEmulation 2 ,
 .Hl "GNU nano Emulation" nanoEmulation 2
-for the GNU Emacs and nano emulations. The change takes effect when the dialog's \fBApply\fR button is used, changing
+and
+.Hl "Vi Emulation" viEmulation 2
+for the GNU Emacs, nano and vi emulations. The change takes effect when the dialog's \fBApply\fR button is used, changing
 from one emulation to another, or to none, first removes the current one's bindings (see \fCmereset.emf\fR) so no
 restart is needed.
 .IP "\fCRebind Home Keys\fR"

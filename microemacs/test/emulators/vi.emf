@@ -1,0 +1,180 @@
+; -!- emf -!-
+;
+; Headless tests of the vi emulation (mevi.emf), run by vi.py: mec -p "@./vi". The
+; keys of a test are given to the interpreter (vi-normal) through its key queue,
+; insert mode text is inserted. Undo is tested by vi.py, all the edits of one
+; macro run are one undo group.
+;
+; vt "keys" - drive the vi interpreter, keys separated by "\b"
+define-macro vt
+  set-variable #l0 &cat &cat "\b" @1 "\b"
+  !while &not &seq #l0 "\b"
+    set-variable #l1 &lget #l0 1
+    set-variable #l0 &ldel #l0 1
+    !if &or &seq :vi-mode "i" &seq :vi-mode "R"
+      !if &seq #l1 "esc"
+        vi-leave-insert
+      !elif &seq #l1 "return"
+        newline
+        set-variable :vi-ins &add :vi-ins 1
+      !else
+        !iif &seq #l1 "space"  set-variable #l1 " "
+        !iif &seq :vi-mode "R"  forward-delete-char
+        insert-string #l1
+        set-variable :vi-ins &add :vi-ins 1
+      !endif
+    !elif &and &seq &lef #l1 1 ":" &gre &len #l1 1
+      !force vi-ex-command &rig #l1 1
+    !else
+      set-variable .vi-input.key #l1
+      set-variable .vi-input.q #l0
+      !force vi-normal
+      set-variable #l0 .vi-input.q
+      set-variable .vi-input.q "\b"
+    !endif
+  !done
+!emacro
+; t "label" "text" line col "keys" "expected text"
+define-macro t
+  !force 0 delete-buffer "*t*"
+  find-buffer "*t*"
+  1 buffer-mode "undo"
+  -1 buffer-mode "tab"
+  set-variable $buffer-input ""
+  vi-install
+  insert-string @2
+  beginning-of-buffer
+  -1 undo
+  set-variable $window-line @3
+  set-variable $window-col @4
+  !force vt @5
+  beginning-of-buffer
+  set-mark
+  end-of-buffer
+  copy-region
+  set-variable #l0 @y
+  -1 yank
+  -1 show-region
+  !if &not &seq #l0 @6
+    -2 ml-write &spr "FAIL vi: %s: text [%s] want [%s]" @1 #l0 @6
+  !else
+    -2 ml-write &spr "PASS vi: %s" @1
+  !endif
+!emacro
+; rx "vim pattern" "ME pattern"
+define-macro rx
+  vi-regex @1
+  !if &seq $result @2
+    -2 ml-write &spr "PASS vi: pattern %s" @1
+  !else
+    -2 ml-write &spr "FAIL vi: pattern %s: gave [%s] want [%s]" @1 $result @2
+  !endif
+!emacro
+
+define-macro start-up
+  execute-file "autoload"
+  !force execute-file "mevi"
+  !if $status
+    -2 ml-write "PASS vi: mevi.emf loads"
+  !else
+    -2 ml-write "FAIL vi: mevi.emf loads"
+  !endif
+  t "x" "abc\n" 1 0 "x" "bc\n"
+  t "3x" "abcdef\n" 1 1 "3\bx" "aef\n"
+  t "dw" "one two three\n" 1 0 "d\bw" "two three\n"
+  t "dw end" "one two\nthree\n" 1 4 "d\bw" "one \nthree\n"
+  t "cw" "one two\n" 1 0 "c\bw\bX\besc" "X two\n"
+  t "dd" "a\nb\nc\n" 2 0 "d\bd" "a\nc\n"
+  t "2dd" "a\nb\nc\n" 1 0 "2\bd\bd" "c\n"
+  t "dj" "a\nb\nc\n" 1 0 "d\bj" "c\n"
+  t "D" "hello world\n" 1 5 "D" "hello\n"
+  t "de" "one two\n" 1 0 "d\be" " two\n"
+  t "db" "one two\n" 1 4 "d\bb" "two\n"
+  t "d$" "one two\n" 1 2 "d\b$" "on\n"
+  t "dfx" "abcxdef\n" 1 0 "d\bf\bx" "def\n"
+  t "dtx" "abcxdef\n" 1 0 "d\bt\bx" "xdef\n"
+  t "diw" "one two three\n" 1 5 "d\bi\bw" "one  three\n"
+  t "daw" "one two three\n" 1 5 "d\ba\bw" "one three\n"
+  t "di(" "f(a, b)\n" 1 3 "d\bi\b(" "f()\n"
+  t "da(" "f(a, b)\n" 1 3 "d\ba\b(" "f\n"
+  t "ci\"" "x = \"abc\";\n" 1 6 "c\bi\b\\\"\bZ\besc" "x = \"Z\";\n"
+  t "yyp" "a\nb\n" 1 0 "y\by\bp" "a\na\nb\n"
+  t "yyP" "a\nb\n" 2 0 "y\by\bP" "a\nb\nb\n"
+  t "xp" "ab\n" 1 0 "x\bp" "ba\n"
+  t "ddp" "a\nb\n" 1 0 "d\bd\bp" "b\na\n"
+  t "J" "a\n  b\n" 1 0 "J" "a b\n"
+  t "3J" "a\nb\nc\nd\n" 1 0 "3\bJ" "a b c\nd\n"
+  t "~" "abC\n" 1 0 "3\b~" "ABc\n"
+  t "r" "abc\n" 1 1 "r\bX" "aXc\n"
+  t "o" "a\nc\n" 1 0 "o\bb\besc" "a\nb\nc\n"
+  t "O" "b\nc\n" 1 0 "O\ba\besc" "a\nb\nc\n"
+  t "A" "ab\n" 1 0 "A\bc\besc" "abc\n"
+  t "I" "  b\n" 1 3 "I\ba\besc" "  ab\n"
+  t "dot" "a b c d\n" 1 0 "d\bw\b.\b." "d\n"
+  t "dot ins" "a\nb\n" 1 0 "A\bX\besc\bj\b." "aX\nbX\n"
+  t ">>" "a\n" 1 0 ">\b>" "\ta\n"
+  t "dG" "a\nb\nc\n" 2 0 "d\bG" "a\n"
+  t "dgg" "a\nb\nc\n" 2 0 "d\bg\bg" "c\n"
+  t "d}" "a\nb\n\nc\n" 1 0 "d\b}" "\nc\n"
+  t "/ d" "one two three\n" 1 0 "d\b/\bthr" "three\n"
+  t "vd" "abcdef\n" 1 1 "v\bl\bl\bd" "aef\n"
+  t "Vd" "a\nb\nc\n" 1 0 "V\bj\bd" "c\n"
+  t "viwU" "one two\n" 1 1 "v\bi\bw\bU" "ONE two\n"
+  t "\"ayy\"ap" "a\nb\n" 1 0 "\\\"\ba\by\by\bj\b\\\"\ba\bp" "a\nb\na\n"
+  t ":s/g" "foo foo\nfoo\n" 1 0 ":s/foo/bar/g" "bar bar\nfoo\n"
+  t ":%s" "foo foo\nfoo\n" 1 0 ":%s/foo/bar/" "bar foo\nbar\n"
+  t ":%s/g&" "ab ab\n" 1 0 ":%s/a\\+/[&]/g" "[a]b [a]b\n"
+  t ":2d" "a\nb\nc\n" 1 0 ":2d" "a\nc\n"
+  t ":1,2d" "a\nb\nc\n" 3 0 ":1,2d" "c\n"
+  t "<<" "\t\ta\n" 1 0 "<\b<" "\ta\n"
+  t "3>>" "a\n\nb\nc\n" 1 0 "3\b>\b>" "\ta\n\n\tb\nc\n"
+  t "Vj>" "a\nb\nc\n" 1 0 "V\bj\b>" "\ta\n\tb\nc\n"
+  t "vi(d" "f(abc)\n" 1 3 "v\bi\b(\bd" "f()\n"
+  t "ggdG" "a\nb\n" 2 0 "g\bg\bd\bG" ""
+  t "yiwP" "ab cd\n" 1 3 "y\bi\bw\b0\bP" "cdab cd\n"
+  t "x$" "abc\n" 1 0 "$\bx" "ab\n"
+  t "p char" "ab\n" 1 0 "y\bl\bp" "aab\n"
+  t "*" "foo x foo\n" 1 0 "*\bx" "foo x oo\n"
+  t "n" "a x a x\n" 1 0 "/\bx\bn\bx" "a x a \n"
+  t "N" "a x a x\n" 1 6 "?\ba\bN\bx" " x a x\n"
+  t "%" "(a (b) c)\n" 1 0 "%\bx" "(a (b) c\n"
+  t "d%" "x(a)y\n" 1 1 "d\b%" "xy\n"
+  t "e" "one two\n" 1 0 "e\bx" "on two\n"
+  t "w punct" "a.b c\n" 1 0 "w\bx" "ab c\n"
+  t "W" "a.b c\n" 1 0 "W\bx" "a.b \n"
+  t "b" "one two\n" 1 5 "b\bx" "one wo\n"
+  t "g_" "one two  \n" 1 0 "g\b_\bx" "one tw  \n"
+  t "ge" "one two\n" 1 5 "g\be\bx" "on two\n"
+  t "dge" "one two\n" 1 5 "d\bg\be" "onwo\n"
+  t "gE" "a.b c\n" 1 4 "g\bE\bx" "a. c\n"
+  t "f;" "a-b-c\n" 1 0 "f\b-\b;\bx" "a-bc\n"
+  t "f;," "a-b-c\n" 1 0 "f\b-\b;\b,\bx" "ab-c\n"
+  t "t;" "a-b-c\n" 1 0 "t\b-\b;\bx" "a--c\n"
+  t "cc" "  ab\nc\n" 1 3 "c\bc\bX\besc" "  X\nc\n"
+  t "C" "abc\n" 1 1 "C\bX\besc" "aX\n"
+  t "s" "abc\n" 1 1 "s\bX\besc" "aXc\n"
+  t "S" "  abc\n" 1 1 "S\bX\besc" "  X\n"
+  t "R" "abc\n" 1 0 "R\bX\bY\besc" "XYc\n"
+  t "dap" "a\nb\n\nc\n" 1 0 "d\ba\bp" "c\n"
+  t "dip" "a\nb\n\nc\n" 1 0 "d\bi\bp" "\nc\n"
+  t "ma'a" "a\nb\nc\n" 1 0 "m\bq\bj\bj\bd\b'\bq" ""
+  t "dot cw" "a b c\n" 1 0 "c\bw\bX\besc\bw\b." "X X c\n"
+  t "3dot" "abcdef\n" 1 0 "x\b3\b." "ef\n"
+  t "_ reg" "a\nb\n" 1 0 "y\by\bj\b\\\"\b_\bd\bd\bp" "a\na\n"
+  t "gg=" "a\nb\nc\n" 3 0 "g\bg\bx" "\nb\nc\n"
+  t "guu" "ABC\nD\n" 1 0 "g\bu\bu" "abc\nD\n"
+  t "gUiw" "ab cd\n" 1 0 "g\bU\bi\bw" "AB cd\n"
+  t "g~w" "aB cd\n" 1 0 "g\b~\bw" "Ab cd\n"
+  t "gg after" "a\nb\n" 2 0 "g\bg\bx" "\nb\n"
+  t "dd last" "a\nb\n" 2 0 "d\bd\bx" "\n"
+  rx "a\\+b" "a+b"
+  rx "a+b?" "a\\+b\\?"
+  rx "x\\=y\\?" "x?y?"
+  rx "a\\{2,3}" "a\\{2,3\\}"
+  rx "a\\{,3}" "a\\{0,3\\}"
+  rx "a\\{-}b" "a*?b"
+  rx "\\(ab\\)\\|c" "\\(ab\\)\\|c"
+  rx "\\<w\\>" "\\<w\\>"
+  rx "\\cAb" "Ab"
+  4 exit-emacs 0
+!emacro

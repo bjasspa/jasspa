@@ -25,9 +25,9 @@ def mecPath():
 
 MEC = mecPath()
 
-def start(emulate, files, rows=24, user=False):
-    """files are created in a scratch HOME, the first is given on the command line, with user
-    set the registry is an existing user's so mec can start with no file"""
+def start(emulate, files, rows=24, user=False, nargs=1):
+    """files are created in a scratch HOME, the first nargs are given on the command line, with
+    user set the registry is an existing user's so mec can start with no file"""
     home = tempfile.mkdtemp()
     text = open(os.path.join(MACROS, 'newuser.erf')).read()
     text = re.sub(r'(?m)^[ \t]*"scroll-bar" = .*\n', '', text)
@@ -43,7 +43,7 @@ def start(emulate, files, rows=24, user=False):
     if user:
         env['MENAME'] = 'metest'
     # otherwise a file on the command line so the new user setup dialog is not opened
-    mm = Mec(MEC, paths[:1], rows=rows, env=env)
+    mm = Mec(MEC, paths[:nargs], rows=rows, env=env)
     return mm, home
 
 def lines(mm):

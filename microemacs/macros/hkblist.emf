@@ -32,8 +32,15 @@ set-variable .fhook-blist.command-nbind "|||1|1|2|2|3||4|5||6|8||7||"
 set-variable .fhook-blist.command-kbind "|l||return|1|space|2|d||e|s||v|u||x||"
 set-variable .fhook-blist.command-desc  "|Refresh Buffer \HList||Switch to Buffer & Only Window||Switch to Buffer||Toggle Buffer \HDeletion Flag|            ('D' in first column), see x|Toggle Buffer \HEdited Status|Toggle Buffer \HSave Flag|            ('S' in second column), see x|Toggle Buffer \HView mode|\HUnmark Buffer||E\Hxecute all 'D' and 'S' flags|            currently set ('S' first)|"
 
+; the buffer name on the current line in $result, an emulation may move its column (:blist-col)
+0 define-macro blist-name
+  set-variable #l0 11
+  !iif &exi :blist-col  set-variable #l0 :blist-col
+  set-variable @1 &mid @wl #l0 &sub &sin &mid @wl &sub #l0 1 1 &rig @wl #l0 1
+!emacro
+
 0 define-macro blist-set-line
-  set-variable #l0 &mid @wl 11 &sub &sin &mid @wl 10 1 &rig @wl 11 1
+  blist-name #l0
   set-variable #l1 &lget &ind &set #l2 &spr ":%s:buffer-info" #l0 1
   set-variable #l3 $window-col
   beginning-of-line
@@ -108,7 +115,7 @@ set-variable .fhook-blist.command-desc  "|Refresh Buffer \HList||Switch to Buffe
     !abort
   !endif
   ; set #l0 to the name of the buffer
-  set-variable #l0 &mid @wl 11 &sub &sin &mid @wl 10 1 &rig @wl 11 1
+  blist-name #l0
   set-variable #l1 ""
   !if &not &exi &spr ":%s:" #l0
     !iif &not &les @# 3  forward-line

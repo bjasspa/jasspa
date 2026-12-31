@@ -1,0 +1,2554 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    Vi (Vim) emulation
+; Authors:     Steven Phillips
+;
+; Notes:
+;     A vi command interpreter in each buffer's $buffer-input hook (vi-input),
+;     installed by my-fhook-always (my-dhook-always keeps buffer numbers), so a
+;     user's own versions of these are not supported. Normal and visual mode keys are interpreted here, insert mode
+;     keys are passed on to ME (and to the buffer's previous input hook, kept
+;     in :vi-buffer-input). A buffer that had its own input hook (an ipipe
+;     shell, a game) starts in terminal mode which passes every key, C-\ C-n
+;     gives normal mode. A : command which is not a vi one runs the ME
+;     command of that name. See vi-emulation.md for the plan.
+;
+;     State: buffer variables :vi-mode (n normal, i insert, R replace, v and V
+;     visual, t terminal), :vi-undo and :vi-redo (stacks of ME undo group
+;     counts), :vi-run (groups added by u and C-r), :vi-ins (groups in the
+;     insert block), :vi-no (the buffer's number), :vi-bhook (the bhook of a
+;     buffer hidden by :bd); command variables .vi-input.* for the command being
+;     read, the last change (for .), registers, search and settings.
+;
+define-macro-file osd osd-undo osd-redo
+
+; --- installing -------------------------------------------------------------
+
+; set the buffer's mode to @1 and show it on the mode line
+0 define-macro vi-mode
+  set-variable :vi-mode @1
+  set-variable #l0 &xrep $buffer-mode-line "^%s-- [A-Z ]+ --" ""
+  set-variable #l1 &lget "|NORMAL|INSERT|REPLACE|VISUAL|VISUAL LINE|TERMINAL|" &lfind "|n|i|R|v|V|t|" @1
+  !if &seq @1 "n"
+    set-variable $buffer-mode-line #l0
+  !else
+    set-variable $buffer-mode-line &spr "%%s-- %s --%s" #l1 #l0
+  !endif
+!emacro
+
+; mereset.emf calls this in each buffer when another emulation is chosen
+0 define-macro vi-uninstall
+  !if &exi :vi-bhook
+    -1 buffer-mode "hide"
+    set-variable $buffer-bhook :vi-bhook
+  !endif
+  !iif &not &exi :vi-mode  !return
+  !iif &seq :vi-mode "R"  -1 buffer-mode "over"
+  vi-mode "n"
+!emacro
+
+0 define-macro vi-install
+  vi-number
+  !iif &seq $buffer-dhook ""  set-variable $buffer-dhook my-dhook-always
+  !iif &seq $buffer-input "vi-input"  !return
+  set-variable :vi-buffer-input $buffer-input
+  !if &or &seq $buffer-input "" &seq $buffer-input "auto-spell-input"
+    vi-mode "n"
+  !else
+    vi-mode "t"
+  !endif
+  set-variable :vi-undo "\b"
+  set-variable :vi-redo "\b"
+  set-variable :vi-run 0
+  set-variable :vi-ins 0
+  set-variable $buffer-input vi-input
+!emacro
+
+define-macro my-fhook-always
+  vi-install
+!emacro
+
+; a reload (e.g. the file changed on disk) clears the buffer's variables,
+; keep its number for vi-number
+define-macro my-dhook-always
+  !iif &not &exi :vi-no  !return
+  set-variable #l0 $buffer-fname
+  !iif &seq #l0 ""  set-variable #l0 $buffer-bname
+  set-variable .vi-input.dname #l0
+  set-variable .vi-input.dno :vi-no
+!emacro
+
+; --- the input hook -----------------------------------------------------------
+
+; pass the key on to the buffer's previous input hook, if any, then ME;
+; .vi-input.status is set to 0 if the key is not handled (as ME tests a hook)
+0 define-macro vi-pass
+  set-variable .vi-input.status "0"
+  !iif &seq :vi-buffer-input ""  !return
+  set-variable #l1 :vi-buffer-input
+  !force @# execute-named-command #l1
+  set-variable #l0 $status
+  set-variable #l2 &spr ".%s.status" #l1
+  !if #l0
+    set-variable .vi-input.status "1"
+  !elif &not &exi &ind #l2
+    set-variable .vi-input.status "1"
+  !elif &ind #l2
+    set-variable .vi-input.status "1"
+  !endif
+  !if &not &seq $buffer-input "vi-input"
+    ; the hook replaced or removed itself, e.g. when an ipipe ends
+    set-variable :vi-buffer-input $buffer-input
+    set-variable $buffer-input vi-input
+    !iif &and &seq :vi-buffer-input "" &seq :vi-mode "t"  vi-mode "n"
+  !endif
+!emacro
+
+0 define-macro vi-input
+  set-variable .status "0"
+  set-variable #l0 @cck
+  !if &seq #l0 "redraw"
+    !abort
+  !elif &seq #l0 "callback"
+    !abort
+  !elif &seq #l0 "idle-pick"
+    !abort
+  !elif &sin "mouse-" #l0
+    !abort
+  !endif
+  set-variable #l1 :vi-mode
+  !if &or &seq #l1 "i" &seq #l1 "R"
+    !if &seq #l0 "esc"
+      set-variable .status "1"
+      vi-leave-insert
+      !return
+    !elif &seq #l0 "C-w"
+      set-variable .status "1"
+      vi-ins-delete "w"
+      !return
+    !elif &seq #l0 "C-u"
+      set-variable .status "1"
+      vi-ins-delete "u"
+      !return
+    !endif
+    vi-ins-track #l0
+    @# vi-pass
+    !iif &not .status  !abort
+    !return
+  !elif &seq #l1 "t"
+    !if &seq #l0 "C-\\\\"
+      set-variable #l2 @cgk
+      !if &seq #l2 "C-n"
+        set-variable .status "1"
+        vi-mode "n"
+        !return
+      !endif
+    !endif
+    @# vi-pass
+    !iif &not .status  !abort
+    !return
+  !endif
+  ; normal and visual mode, the alternate buffer (#) is the one used before
+  !if &not &seq $buffer-bname .vi-input.bcur
+    set-variable .vi-input.balt .vi-input.bcur
+    set-variable .vi-input.bcur $buffer-bname
+  !endif
+  ; keys the buffer itself uses go to it
+  !if &seq #l0 "return"
+    !if &not &seq &cbind "return" "newline"
+      !abort
+    !endif
+  !endif
+  set-variable .status "1"
+  set-variable .vi-input.key #l0
+  vi-normal
+!emacro
+
+; --- reading keys ---------------------------------------------------------------
+
+; the next key of a command in $result, from the dot repeat queue or the user,
+; kept in .vi-input.cur for the dot repeat
+0 define-macro vi-key
+  !if &not &seq .vi-input.q "\b"
+    set-variable $result &lget .vi-input.q 1
+    set-variable .vi-input.q &ldel .vi-input.q 1
+  !else
+    set-variable $result @cgk
+  !endif
+  set-variable .vi-input.cur &lin .vi-input.cur -1 $result
+!emacro
+
+; --- helpers ----------------------------------------------------------------------
+
+; class of the character at the cursor: 0 blank (or the end), 1 word, 2 other,
+; for WORDs (@1 non-zero) 1 for any non-blank
+0 define-macro vi-class
+  !if &seq @wc ""
+    set-variable $result 0
+  !elif &xseq @wc "[ \t\n]"
+    set-variable $result 0
+  !elif @1
+    set-variable $result 1
+  !elif &inw @wc
+    set-variable $result 1
+  !else
+    set-variable $result 2
+  !endif
+!emacro
+
+0 define-macro vi-first-nonblank
+  beginning-of-line
+  !while &and &not &seq @wc "" &xseq @wc "[ \t]"
+    forward-char
+  !done
+!emacro
+
+; the cursor may not rest on the end of a non-empty line in normal mode
+0 define-macro vi-fix-cursor
+  !iif &and &seq @wc "\n" &gre $window-col 0  backward-char
+  !if &seq @wc ""
+    !if $window-col
+      backward-char
+    !elif &gre $window-line 1
+      ; not on the empty line after the last newline
+      backward-line
+      vi-first-nonblank
+    !endif
+  !endif
+!emacro
+
+; go to the start of the region between the point and the mark
+0 define-macro vi-region-start
+  set-variable #l0 $window-line
+  set-variable #l1 $window-col
+  exchange-point-and-mark
+  !iif &or &gre $window-line #l0 &and &equ $window-line #l0 &gre $window-col #l1  exchange-point-and-mark
+!emacro
+
+0 define-macro vi-save-start
+  set-position "\x86"
+  set-variable .vi-input.sl $window-line
+  set-variable .vi-input.sc $window-col
+!emacro
+
+; true if the cursor is before the start saved by vi-save-start
+0 define-macro vi-before
+  set-variable $result &or &les $window-line .vi-input.sl &and &equ $window-line .vi-input.sl &les $window-col .vi-input.sc
+!emacro
+
+; the number of the last line, the empty line after a final newline is not one
+0 define-macro vi-last-line
+  set-position "\x84"
+  end-of-buffer
+  !iif &and &seq @wc "" &gre $window-line 1  backward-line
+  set-variable #l0 $window-line
+  goto-position "\x84"
+  set-variable $result #l0
+!emacro
+
+; ME's undo history is linear and an undo or redo adds to it, so u and C-r
+; undo the history back to the state wanted. A change's count is the number of
+; ME undo groups it made (one per macro run, one per key in insert mode) plus
+; any groups left by earlier undos and redos which are no longer reachable
+; an entry is "count,line,column", the position the change started at
+0 define-macro vi-push-undo
+  vi-list-sum :vi-redo 1
+  set-variable :vi-undo &lin :vi-undo 0 &spr "%d,%s" &add &add @1 :vi-run $result .vi-input.cpos
+  set-variable :vi-redo "\b"
+  set-variable :vi-run 0
+  set-variable .vi-input.pushed 1
+!emacro
+
+; sum of the items of list @1 from item @2
+0 define-macro vi-list-sum
+  set-variable #l0 0
+  set-variable #l1 &sub @2 1
+  !while &not &seq "" &set #l2 &lget @1 &inc #l1 1
+    set-variable #l0 &add #l0 &lget &spr ",%s," #l2 1
+  !done
+  set-variable $result #l0
+!emacro
+
+; --- motions ----------------------------------------------------------------------
+
+; move for motion key .vi-input.mk, count @# (.vi-input.cnt is set if one was
+; given), sets .vi-input.mt: e exclusive, i inclusive, l linewise. $result is 0
+; if the key is not a motion; a motion that fails aborts
+0 define-macro vi-motion
+  set-variable #l0 .vi-input.mk
+  set-variable #l1 @#
+  set-variable .vi-input.mt "e"
+  set-variable $result 1
+  !if &or &seq #l0 "h" &or &seq #l0 "left" &seq #l0 "backspace"
+    !iif &not $window-col  !abort
+    !while &and &gre #l1 0 &gre $window-col 0
+      backward-char
+      set-variable #l1 &sub #l1 1
+    !done
+  !elif &or &seq #l0 "l" &or &seq #l0 "right" &seq #l0 "space"
+    !iif &or &seq @wc "\n" &seq @wc ""  !abort
+    !while &and &gre #l1 0 &not &or &seq @wc "\n" &seq @wc ""
+      forward-char
+      set-variable #l1 &sub #l1 1
+    !done
+  !elif &or &seq #l0 "j" &or &seq #l0 "down" &seq #l0 "C-n"
+    set-variable .vi-input.mt "l"
+    vi-last-line
+    !iif &not &les $window-line $result  !abort
+    !force #l1 forward-line
+    vi-last-line
+    !iif &gre $window-line $result  set-variable $window-line $result
+  !elif &or &seq #l0 "k" &or &seq #l0 "up" &seq #l0 "C-p"
+    set-variable .vi-input.mt "l"
+    !iif &equ $window-line 1  !abort
+    !force #l1 backward-line
+  !elif &or &seq #l0 "return" &seq #l0 "+"
+    set-variable .vi-input.mt "l"
+    vi-last-line
+    !iif &not &les $window-line $result  !abort
+    !force #l1 forward-line
+    vi-first-nonblank
+  !elif &seq #l0 "-"
+    set-variable .vi-input.mt "l"
+    !iif &equ $window-line 1  !abort
+    !force #l1 backward-line
+    vi-first-nonblank
+  !elif &seq #l0 "_"
+    set-variable .vi-input.mt "l"
+    !iif &gre #l1 1  !force &sub #l1 1 forward-line
+    vi-first-nonblank
+  !elif &or &seq #l0 "0" &seq #l0 "home"
+    beginning-of-line
+  !elif &seq #l0 "^"
+    vi-first-nonblank
+  !elif &or &seq #l0 "$" &seq #l0 "end"
+    !iif &gre #l1 1  !force &sub #l1 1 forward-line
+    end-of-line
+  !elif &or &seq #l0 "w" &seq #l0 "W"
+    #l1 vi-word-forward &seq #l0 "W"
+  !elif &or &seq #l0 "b" &seq #l0 "B"
+    #l1 vi-word-backward &seq #l0 "B"
+  !elif &or &seq #l0 "e" &seq #l0 "E"
+    set-variable .vi-input.mt "i"
+    #l1 vi-word-end &seq #l0 "E"
+  !elif &seq #l0 "G"
+    set-variable .vi-input.mt "l"
+    vi-mark-jump
+    !if .vi-input.cnt
+      vi-last-line
+      set-variable $window-line &cond &gre #l1 $result $result #l1
+    !else
+      vi-last-line
+      set-variable $window-line $result
+    !endif
+    vi-first-nonblank
+  !elif &seq #l0 "g"
+    vi-key
+    !if &seq $result "g"
+      set-variable .vi-input.mt "l"
+      vi-mark-jump
+      set-variable $window-line &cond .vi-input.cnt #l1 1
+      vi-first-nonblank
+    !elif &or &seq $result "e" &seq $result "E"
+      set-variable .vi-input.mt "i"
+      #l1 vi-word-end-backward &seq $result "E"
+    !elif &seq $result "_"
+      set-variable .vi-input.mt "i"
+      !iif &gre #l1 1  !force &sub #l1 1 forward-line
+      end-of-line
+      !while &and &gre $window-col 0 &xseq @wc "[ \t\n]"
+        backward-char
+      !done
+    !else
+      !abort
+    !endif
+  !elif &or &seq #l0 "H" &or &seq #l0 "M" &seq #l0 "L"
+    set-variable .vi-input.mt "l"
+    vi-mark-jump
+    !if &seq #l0 "H"
+      !force set-variable $window-line &add $window-y-scroll #l1
+    !elif &seq #l0 "M"
+      !force set-variable $window-line &add $window-y-scroll &div $window-depth 2
+    !else
+      !force set-variable $window-line &sub &add $window-y-scroll $window-depth &sub #l1 1
+      vi-last-line
+      !iif &gre $window-line $result  set-variable $window-line $result
+    !endif
+    vi-first-nonblank
+  !elif &or &seq #l0 "}" &seq #l0 "{"
+    #l1 vi-paragraph &seq #l0 "}"
+  !elif &seq #l0 "%"
+    set-variable .vi-input.mt "i"
+    vi-mark-jump
+    vi-percent
+  !elif &or &seq #l0 "f" &or &seq #l0 "F" &or &seq #l0 "t" &seq #l0 "T"
+    vi-key
+    !iif &seq $result "esc"  !abort
+    set-variable .vi-input.fcmd #l0
+    set-variable .vi-input.fchar $result
+    #l1 vi-find-char #l0 $result
+  !elif &or &seq #l0 ";" &seq #l0 ","
+    !iif &not &exi .vi-input.fcmd  !abort
+    set-variable #l2 .vi-input.fcmd
+    !if &seq #l0 ","
+      set-variable #l2 &lget "|F|f|T|t|" &lfind "|f|F|t|T|" #l2
+    !endif
+    #l1 vi-find-char #l2 .vi-input.fchar
+  !elif &or &seq #l0 "'" &seq #l0 "`"
+    vi-key
+    set-variable #l2 $result
+    !if &or &seq #l2 "'" &seq #l2 "`"
+      set-variable #l2 "\x89"
+    !endif
+    set-position "\x8a"
+    !force goto-alpha-mark #l2
+    !iif &not $status  !abort
+    goto-position "\x8a"
+    set-alpha-mark "\x8b"
+    !force goto-alpha-mark #l2
+    set-variable #l3 $window-line
+    goto-position "\x8a"
+    set-alpha-mark "\x89"
+    !force goto-alpha-mark #l2
+    !if &seq #l0 "'"
+      set-variable .vi-input.mt "l"
+      vi-first-nonblank
+    !endif
+  !elif &or &seq #l0 "n" &seq #l0 "N"
+    !iif &not &exi .vi-input.pat  !abort
+    vi-mark-jump
+    set-variable #l2 .vi-input.pdir
+    !iif &seq #l0 "N"  set-variable #l2 &cond &seq #l2 "f" "b" "f"
+    #l1 vi-search-do #l2
+  !elif &or &seq #l0 "*" &seq #l0 "#"
+    vi-word-at-cursor
+    !iif &seq $result ""  !abort
+    set-variable .vi-input.pat &spr "\\<%s\\>" $result
+    set-variable .vi-input.pdir &cond &seq #l0 "*" "f" "b"
+    vi-mark-jump
+    #l1 vi-search-do .vi-input.pdir
+  !elif &or &seq #l0 "/" &seq #l0 "?"
+    set-variable #l2 &cond &seq #l0 "/" "f" "b"
+    !if &not &seq .vi-input.q "\b"
+      vi-key
+    !else
+      !force set-variable #l3 @ml05 #l0
+      !iif &not $status  !abort
+      set-variable .vi-input.cur &lin .vi-input.cur -1 #l3
+      set-variable $result #l3
+    !endif
+    !if &not &seq $result ""
+      set-variable .vi-input.pat $result
+    !elif &not &exi .vi-input.pat
+      !abort
+    !endif
+    set-variable .vi-input.pdir #l2
+    vi-mark-jump
+    #l1 vi-search-do #l2
+  !else
+    set-variable $result 0
+    !return
+  !endif
+  set-variable $result 1
+!emacro
+
+; the jump mark '' is the position before the jump
+0 define-macro vi-mark-jump
+  set-alpha-mark "\x89"
+!emacro
+
+0 define-macro vi-word-forward
+  set-variable #l1 @#
+  !while &gre #l1 0
+    vi-class @1
+    set-variable #l0 $result
+    !if #l0
+      !repeat
+        !force forward-char
+        !iif &not $status  !return
+        vi-class @1
+      !until &not &equ $result #l0
+    !endif
+    !repeat
+      vi-class @1
+      !iif $result  !break
+      !iif &seq @wc ""  !return
+      !if &seq @wc "\n"
+        forward-char
+        !iif &seq @wc "\n"  !break
+      !else
+        forward-char
+      !endif
+    !until 0
+    set-variable #l1 &sub #l1 1
+  !done
+!emacro
+
+0 define-macro vi-word-end
+  set-variable #l1 @#
+  !while &gre #l1 0
+    !force forward-char
+    !iif &not $status  !return
+    !repeat
+      vi-class @1
+      !iif $result  !break
+      !force forward-char
+      !iif &not $status  !return
+    !until 0
+    set-variable #l0 $result
+    !repeat
+      !force forward-char
+      !iif &not $status  !break
+      vi-class @1
+      !if &not &equ $result #l0
+        backward-char
+        !break
+      !endif
+    !until 0
+    set-variable #l1 &sub #l1 1
+  !done
+!emacro
+
+0 define-macro vi-word-backward
+  set-variable #l1 @#
+  !while &gre #l1 0
+    !force backward-char
+    !iif &not $status  !return
+    !repeat
+      vi-class @1
+      !iif $result  !break
+      !iif &and &seq @wc "\n" &not $window-col  !break
+      !force backward-char
+      !iif &not $status  !return
+    !until 0
+    vi-class @1
+    set-variable #l0 $result
+    !if #l0
+      !while $window-col
+        backward-char
+        vi-class @1
+        !if &not &equ $result #l0
+          forward-char
+          !break
+        !endif
+      !done
+    !endif
+    set-variable #l1 &sub #l1 1
+  !done
+!emacro
+
+; ge and gE, the end of the previous word
+0 define-macro vi-word-end-backward
+  set-variable #l1 @#
+  !while &gre #l1 0
+    vi-class @1
+    set-variable #l0 $result
+    !if #l0
+      !repeat
+        !force backward-char
+        !iif &not $status  !return
+        vi-class @1
+      !until &not &equ $result #l0
+    !endif
+    !while &not $result
+      !force backward-char
+      !iif &not $status  !return
+      vi-class @1
+    !done
+    set-variable #l1 &sub #l1 1
+  !done
+!emacro
+
+; } and { move to the next or previous empty line
+0 define-macro vi-paragraph
+  set-variable #l1 @#
+  !while &gre #l1 0
+    !repeat
+      !if @1
+        !force forward-line
+        !iif &not $status  !break
+        !if &seq @wc ""
+          backward-line
+          end-of-line
+          !break
+        !endif
+      !else
+        !force backward-line
+        !iif &not $status  !break
+      !endif
+      beginning-of-line
+    !until &seq @wc "\n"
+    !iif &not @1  beginning-of-line
+    set-variable #l1 &sub #l1 1
+  !done
+!emacro
+
+0 define-macro vi-percent
+  !repeat
+    !iif &xseq @wc "[][(){}]"  !break
+    !iif &seq @wc "\n"  !abort
+    !force forward-char
+    !iif &not $status  !abort
+  !until 0
+  goto-matching-fence
+!emacro
+
+; f F t T, @1 the command and @2 the character, within the line
+0 define-macro vi-find-char
+  set-variable #l0 @1
+  set-variable #l2 @2
+  !iif &seq #l2 "space"  set-variable #l2 " "
+  !iif &seq #l2 "\\\\"  set-variable #l2 "\\"
+  !iif &seq #l2 "\\\""  set-variable #l2 "\""
+  set-variable #l1 @#
+  set-position "\x8a"
+  !if &or &seq #l0 "t" &seq #l0 "T"
+    set-variable .vi-input.mt &cond &seq #l0 "t" "i" "e"
+    ; a repeated t does not stop on the same character
+    !if &seq #l0 "t"
+      forward-char
+    !else
+      !force backward-char
+    !endif
+  !else
+    set-variable .vi-input.mt &cond &seq #l0 "f" "i" "e"
+  !endif
+  !while &gre #l1 0
+    !repeat
+      !if &or &seq #l0 "f" &seq #l0 "t"
+        !force forward-char
+        !if &or &not $status &or &seq @wc "\n" &seq @wc ""
+          goto-position "\x8a"
+          !abort
+        !endif
+      !else
+        !if &not $window-col
+          goto-position "\x8a"
+          !abort
+        !endif
+        backward-char
+      !endif
+    !until &seq @wc #l2
+    set-variable #l1 &sub #l1 1
+  !done
+  !if &seq #l0 "t"
+    backward-char
+  !elif &seq #l0 "T"
+    forward-char
+  !endif
+!emacro
+
+; the word (or other characters) at the cursor in $result
+0 define-macro vi-word-at-cursor
+  set-position "\x8a"
+  vi-class 0
+  !while &not $result
+    !iif &or &seq @wc "\n" &seq @wc ""  !break
+    forward-char
+    vi-class 0
+  !done
+  set-variable #l0 $result
+  !if &not #l0
+    goto-position "\x8a"
+    set-variable $result ""
+    !return
+  !endif
+  !while $window-col
+    backward-char
+    vi-class 0
+    !if &not &equ $result #l0
+      forward-char
+      !break
+    !endif
+  !done
+  set-variable #l1 ""
+  !repeat
+    set-variable #l1 &cat #l1 @wc
+    forward-char
+    vi-class 0
+  !until &not &equ $result #l0
+  goto-position "\x8a"
+  set-variable $result #l1
+!emacro
+
+; --- search -------------------------------------------------------------------
+
+; a vim (magic) regular expression in ME's syntax, $result, sets .vi-input.case
+0 define-macro vi-regex
+  set-variable #l0 @1
+  set-variable #l1 ""
+  set-variable #l2 0
+  set-variable #l9 &len #l0
+  set-variable .vi-input.case ""
+  !while &les #l2 #l9
+    set-variable #l3 &mid #l0 #l2 1
+    set-variable #l2 &add #l2 1
+    !if &seq #l3 "\\"
+      set-variable #l3 &mid #l0 #l2 1
+      set-variable #l2 &add #l2 1
+      !if &seq #l3 "+"
+        set-variable #l1 &cat #l1 "+"
+      !elif &or &seq #l3 "?" &seq #l3 "="
+        set-variable #l1 &cat #l1 "?"
+      !elif &seq #l3 "{"
+        set-variable #l4 ""
+        !while &les #l2 #l9
+          set-variable #l3 &mid #l0 #l2 1
+          set-variable #l2 &add #l2 1
+          !iif &seq #l3 "}"  !break
+          !iif &not &seq #l3 "\\"  set-variable #l4 &cat #l4 #l3
+        !done
+        !if &seq #l4 "-"
+          ; \{-} is a lazy *
+          set-variable #l1 &cat #l1 "*?"
+        !else
+          ; a lazy count is matched greedily
+          !iif &seq &lef #l4 1 "-"  set-variable #l4 &rig #l4 1
+          !iif &seq &lef #l4 1 ","  set-variable #l4 &cat "0" #l4
+          set-variable #l1 &spr "%s\\{%s\\}" #l1 #l4
+        !endif
+      !elif &seq #l3 "c"
+        set-variable .vi-input.case "E"
+      !elif &seq #l3 "C"
+        set-variable .vi-input.case "e"
+      !else
+        set-variable #l1 &cat &cat #l1 "\\" #l3
+      !endif
+    !elif &sin #l3 "+?"
+      set-variable #l1 &cat &cat #l1 "\\" #l3
+    !else
+      set-variable #l1 &cat #l1 #l3
+    !endif
+  !done
+  set-variable $result #l1
+!emacro
+
+; search .vi-input.pat @# times in direction @1 (f or b), wrapping round
+0 define-macro vi-search-do
+  vi-regex .vi-input.pat
+  set-variable #l0 $result
+  set-variable #l1 .vi-input.case
+  !if &seq #l1 ""
+    !if &not .vi-input.ic
+      set-variable #l1 "e"
+    !elif &and .vi-input.scs &not &seq &slo .vi-input.pat .vi-input.pat
+      set-variable #l1 "e"
+    !else
+      set-variable #l1 "E"
+    !endif
+  !endif
+  set-variable #l1 &cat "m" #l1
+  set-variable #l2 @#
+  set-position "\x8a"
+  !while &gre #l2 0
+    !if &seq @1 "f"
+      !force forward-char
+      !force search-buffer #l1 #l0
+      !if &not $status
+        beginning-of-buffer
+        !force search-buffer #l1 #l0
+        !iif $status  ml-write "[search hit BOTTOM, continuing at TOP]"
+      !endif
+      !iif $status  !force &len @s0 backward-char
+    !else
+      !force search-buffer &cat "b" #l1 #l0
+      !if &not $status
+        end-of-buffer
+        !force search-buffer &cat "b" #l1 #l0
+        !iif $status  ml-write "[search hit TOP, continuing at BOTTOM]"
+      !endif
+    !endif
+    !if &not $status
+      goto-position "\x8a"
+      -8 ml-write &spr "[E486: Pattern not found: %s]" .vi-input.pat
+    !endif
+    set-variable #l2 &sub #l2 1
+  !done
+  -1 show-region
+!emacro
+
+; --- text objects ---------------------------------------------------------------
+
+; text object @1 (i or a) @2 (the object key): sets the region start
+; (vi-save-start) and leaves the cursor at its end, .vi-input.mt is e or l
+0 define-macro vi-text-object
+  set-variable #l0 @1
+  set-variable #l1 @2
+  set-variable .vi-input.mt "e"
+  !if &or &seq #l1 "w" &seq #l1 "W"
+    vi-object-word #l0 &seq #l1 "W"
+  !elif &seq #l1 "p"
+    vi-object-para #l0
+  !elif &or &seq #l1 "(" &or &seq #l1 ")" &seq #l1 "b"
+    vi-object-pair #l0 "(" ")"
+  !elif &or &seq #l1 "{" &or &seq #l1 "}" &seq #l1 "B"
+    vi-object-pair #l0 "{" "}"
+  !elif &or &seq #l1 "[" &seq #l1 "]"
+    vi-object-pair #l0 "[" "]"
+  !elif &or &seq #l1 "<" &seq #l1 ">"
+    vi-object-pair #l0 "<" ">"
+  !elif &or &seq #l1 "\\\"" &or &seq #l1 "'" &seq #l1 "`"
+    !iif &seq #l1 "\\\""  set-variable #l1 "\""
+    vi-object-quote #l0 #l1
+  !else
+    !abort
+  !endif
+!emacro
+
+0 define-macro vi-object-word
+  vi-class @2
+  set-variable #l0 $result
+  !while $window-col
+    backward-char
+    vi-class @2
+    !if &not &equ $result #l0
+      forward-char
+      !break
+    !endif
+  !done
+  vi-save-start
+  !repeat
+    !iif &or &seq @wc "\n" &seq @wc ""  !break
+    forward-char
+    vi-class @2
+  !until &not &equ $result #l0
+  !if &seq @1 "a"
+    !if #l0
+      ; white space after the word, or before it if there is none
+      !if &xseq @wc "[ \t]"
+        !while &xseq @wc "[ \t]"
+          forward-char
+        !done
+      !else
+        set-position "\x8a"
+        goto-position "\x86"
+        !while &and $window-col &not &seq @wc "\n"
+          backward-char
+          !if &not &xseq @wc "[ \t]"
+            forward-char
+            !break
+          !endif
+        !done
+        vi-save-start
+        goto-position "\x8a"
+      !endif
+    !else
+      vi-class @2
+      set-variable #l0 $result
+      !while &and #l0 &not &or &seq @wc "\n" &seq @wc ""
+        forward-char
+        vi-class @2
+        !iif &not &equ $result #l0  !break
+      !done
+    !endif
+  !endif
+!emacro
+
+0 define-macro vi-object-para
+  set-variable .vi-input.mt "l"
+  set-variable #l0 &seq "" &trb @wl
+  !while &gre $window-line 1
+    backward-line
+    !if &not &equ #l0 &seq "" &trb @wl
+      forward-line
+      !break
+    !endif
+  !done
+  vi-save-start
+  vi-last-line
+  set-variable #l1 $result
+  goto-position "\x86"
+  !while &les $window-line #l1
+    forward-line
+    !if &not &equ #l0 &seq "" &trb @wl
+      backward-line
+      !break
+    !endif
+  !done
+  !if &seq @1 "a"
+    !while &les $window-line #l1
+      forward-line
+      !if &seq "" &trb @wl
+      !else
+        backward-line
+        !break
+      !endif
+    !done
+  !endif
+!emacro
+
+; the brackets @2 @3 around the cursor
+0 define-macro vi-object-pair
+  set-variable #l1 @2
+  set-variable #l2 @3
+  set-position "\x8a"
+  set-variable #l0 0
+  !if &not &seq @wc #l1
+    !repeat
+      !force backward-char
+      !if &not $status
+        goto-position "\x8a"
+        !abort
+      !endif
+      !if &seq @wc #l2
+        set-variable #l0 &add #l0 1
+      !elif &seq @wc #l1
+        !iif &not #l0  !break
+        set-variable #l0 &sub #l0 1
+      !endif
+    !until 0
+  !endif
+  set-position "\x8b"
+  set-variable #l0 0
+  !repeat
+    !force forward-char
+    !if &not $status
+      goto-position "\x8a"
+      !abort
+    !endif
+    !if &seq @wc #l1
+      set-variable #l0 &add #l0 1
+    !elif &seq @wc #l2
+      !iif &not #l0  !break
+      set-variable #l0 &sub #l0 1
+    !endif
+  !until 0
+  ; at the close, the region is inside or round the brackets
+  !if &seq @1 "a"
+    forward-char
+    set-position "\x8a"
+    goto-position "\x8b"
+  !else
+    set-position "\x8a"
+    goto-position "\x8b"
+    forward-char
+  !endif
+  vi-save-start
+  goto-position "\x8a"
+!emacro
+
+; the quotes @2 around the cursor, within the line
+0 define-macro vi-object-quote
+  set-variable #l1 @2
+  set-position "\x8a"
+  !if &not &seq @wc #l1
+    !repeat
+      !if &not $window-col
+        ; none before, use the next pair on the line
+        goto-position "\x8a"
+        !repeat
+          !iif &or &seq @wc "\n" &seq @wc ""  !abort
+          forward-char
+        !until &seq @wc #l1
+        !break
+      !endif
+      backward-char
+    !until &seq @wc #l1
+  !endif
+  set-position "\x8b"
+  !repeat
+    forward-char
+    !iif &or &seq @wc "\n" &seq @wc ""  !abort
+  !until &seq @wc #l1
+  !if &seq @1 "a"
+    forward-char
+    !while &xseq @wc "[ \t]"
+      forward-char
+    !done
+    set-position "\x8a"
+    goto-position "\x8b"
+  !else
+    set-position "\x8a"
+    goto-position "\x8b"
+    forward-char
+  !endif
+  vi-save-start
+  goto-position "\x8a"
+!emacro
+
+; --- operators --------------------------------------------------------------------
+
+; set the mark and point round the text from the start (vi-save-start) to the
+; cursor for motion type .vi-input.mt
+0 define-macro vi-region
+  !if &seq .vi-input.mt "l"
+    vi-before
+    !if $result
+      set-variable #l0 $window-line
+      set-variable #l1 .vi-input.sl
+    !else
+      set-variable #l0 .vi-input.sl
+      set-variable #l1 $window-line
+    !endif
+    set-variable $window-line #l0
+    beginning-of-line
+    set-mark
+    set-variable $window-line #l1
+    !force forward-line
+    !iif &or &not $status &not &equ $window-line &add #l1 1  end-of-line
+  !else
+    vi-before
+    !if $result
+      set-mark
+      goto-position "\x86"
+    !else
+      !iif &and &seq .vi-input.mt "i" &not &or &seq @wc "\n" &seq @wc ""  forward-char
+      set-position "\x85"
+      goto-position "\x86"
+      set-mark
+      goto-position "\x85"
+    !endif
+  !endif
+!emacro
+
+; store the text just killed or copied (@y) in register .vi-input.reg
+0 define-macro vi-reg-store
+  set-variable #l0 .vi-input.reg
+  set-variable .vi-input.lw &seq .vi-input.mt "l"
+  !if &seq #l0 ""
+  !elif &seq #l0 "_"
+  !elif &sin #l0 "abcdefghijklmnopqrstuvwxyz"
+    set-variable &ind &cat ".vi-input.r-" #l0 @y
+    set-variable &ind &cat ".vi-input.l-" #l0 .vi-input.lw
+  !elif &sin #l0 "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    set-variable #l0 &slo #l0
+    !if &exi &cat ".vi-input.r-" #l0
+      set-variable &ind &cat ".vi-input.r-" #l0 &cat &ind &cat ".vi-input.r-" #l0 @y
+    !else
+      set-variable &ind &cat ".vi-input.r-" #l0 @y
+    !endif
+    set-variable &ind &cat ".vi-input.l-" #l0 .vi-input.lw
+  !endif
+!emacro
+
+; apply operator @1 (d c y > <) to the region from the start to the cursor
+0 define-macro vi-operate
+  set-variable #l0 @1
+  set-variable .vi-input.el $window-line
+  vi-region
+  !if &seq #l0 "y"
+    copy-region
+    vi-reg-store
+    set-variable .vi-input.r-0 @y
+    set-variable .vi-input.l-0 .vi-input.lw
+    -1 show-region
+    vi-before
+    !iif &not $result  goto-position "\x86"
+    !if &seq .vi-input.mt "l"
+      exchange-point-and-mark
+      vi-before
+      !iif $result  goto-position "\x86"
+    !endif
+  !elif &or &seq #l0 ">" &seq #l0 "<"
+    -1 show-region
+    goto-position "\x86"
+    set-variable #l3 &cond &les .vi-input.sl .vi-input.el .vi-input.sl .vi-input.el
+    set-variable #l4 &cond &les .vi-input.sl .vi-input.el .vi-input.el .vi-input.sl
+    set-variable $window-line #l3
+    !repeat
+      !if &not &seq "" &trb @wl
+        !if &seq #l0 ">"
+          .vi-input.sw indent-increase
+        !else
+          !force .vi-input.sw indent-decrease
+        !endif
+      !endif
+      !force forward-line
+    !until &or &not $status &gre $window-line #l4
+    set-variable $window-line #l3
+    vi-first-nonblank
+  !elif &or &seq #l0 "u" &or &seq #l0 "U" &seq #l0 "~"
+    !if &seq #l0 "u"
+      lower-case-region
+    !elif &seq #l0 "U"
+      upper-case-region
+    !else
+      copy-region
+      set-variable #l3 @y
+      -1 yank
+      -1 kill-region
+      set-variable #l4 ""
+      set-variable #l5 0
+      !while &les #l5 &len #l3
+        set-variable #l6 &mid #l3 #l5 1
+        set-variable #l4 &cat #l4 &cond &seq &sup #l6 #l6 &slo #l6 &sup #l6
+        set-variable #l5 &add #l5 1
+      !done
+      insert-string #l4
+      set-mark
+      !force &len #l4 backward-char
+    !endif
+    vi-region-start
+    -1 show-region
+  !else
+    !if &and &seq #l0 "c" &seq .vi-input.mt "l"
+      ; cc keeps the indent and the last line break
+      exchange-point-and-mark
+      vi-first-nonblank
+      exchange-point-and-mark
+      !force backward-char
+      !iif &not &seq @wc "\n"  forward-char
+    !endif
+    !if &seq .vi-input.reg "_"
+      -1 kill-region
+    !else
+      kill-region
+      vi-reg-store
+    !endif
+    -1 show-region
+    !if &seq #l0 "c"
+      vi-enter-insert 1 "i"
+      !return
+    !endif
+    !iif &seq .vi-input.mt "l"  vi-first-nonblank
+  !endif
+!emacro
+
+; --- simple commands ----------------------------------------------------------
+
+0 define-macro vi-paste
+  ; @1 p or P
+  set-variable #l0 .vi-input.reg
+  set-variable #l1 @#
+  !if &or &seq #l0 "" &or &seq #l0 "+" &seq #l0 "*"
+    set-variable #l2 .vi-input.lw
+    set-variable #l3 ""
+  !else
+    set-variable #l0 &slo #l0
+    !iif &not &exi &cat ".vi-input.r-" #l0  !abort
+    set-variable #l2 &ind &cat ".vi-input.l-" #l0
+    set-variable #l3 &ind &cat ".vi-input.r-" #l0
+  !endif
+  !if #l2
+    !if &seq @1 "p"
+      !force forward-line
+      !if &not $status
+        end-of-line
+        insert-newline
+        forward-char
+      !elif &and &seq @wc "" &gre $window-col 0
+        insert-newline
+        forward-char
+      !endif
+    !else
+      beginning-of-line
+    !endif
+    set-variable #l4 $window-line
+  !elif &seq @1 "p"
+    !iif &not &or &seq @wc "\n" &seq @wc ""  forward-char
+  !endif
+  !if &seq #l3 ""
+    #l1 yank
+    -1 show-region
+  !else
+    !while &gre #l1 0
+      insert-string #l3
+      set-variable #l1 &sub #l1 1
+    !done
+  !endif
+  !if #l2
+    set-variable $window-line #l4
+    vi-first-nonblank
+  !else
+    !force backward-char
+  !endif
+!emacro
+
+0 define-macro vi-delete-chars
+  ; @1 x or X
+  set-variable #l1 @#
+  !if &seq @1 "x"
+    !iif &or &seq @wc "\n" &seq @wc ""  !abort
+    set-mark
+    !while &and &gre #l1 0 &not &or &seq @wc "\n" &seq @wc ""
+      forward-char
+      set-variable #l1 &sub #l1 1
+    !done
+  !else
+    !iif &not $window-col  !abort
+    set-mark
+    !while &and &gre #l1 0 $window-col
+      backward-char
+      set-variable #l1 &sub #l1 1
+    !done
+  !endif
+  set-variable .vi-input.mt "e"
+  !if &seq .vi-input.reg "_"
+    -1 kill-region
+  !else
+    kill-region
+    vi-reg-store
+  !endif
+  -1 show-region
+!emacro
+
+0 define-macro vi-replace-char
+  vi-key
+  set-variable #l0 $result
+  !iif &seq #l0 "esc"  !abort
+  set-variable #l1 @#
+  !if &seq #l0 "return"
+    forward-delete-char
+    newline
+    !return
+  !endif
+  !iif &seq #l0 "space"  set-variable #l0 " "
+  !iif &seq #l0 "\\\\"  set-variable #l0 "\\"
+  !iif &seq #l0 "\\\""  set-variable #l0 "\""
+  !iif &not &equ &len #l0 1  !abort
+  set-position "\x8a"
+  !while &gre #l1 0
+    !if &or &seq @wc "\n" &seq @wc ""
+      goto-position "\x8a"
+      !abort
+    !endif
+    forward-char
+    set-variable #l1 &sub #l1 1
+  !done
+  goto-position "\x8a"
+  @# forward-delete-char
+  set-variable #l1 @#
+  !while &gre #l1 0
+    insert-string #l0
+    set-variable #l1 &sub #l1 1
+  !done
+  backward-char
+!emacro
+
+0 define-macro vi-join
+  set-variable #l1 &cond &gre @# 2 &sub @# 1 1
+  !while &gre #l1 0
+    end-of-line
+    set-variable #l2 &gre $window-col 0
+    end-of-line
+    !force forward-delete-char
+    !iif &not $status  !abort
+    !while &xseq @wc "[ \t]"
+      forward-delete-char
+    !done
+    !if &not &seq @wc ")"
+      !if #l2
+        !if &not &or &seq @wc "\n" &seq @wc ""
+          backward-char
+          !if &xseq @wc "[ \t]"
+            forward-char
+          !else
+            forward-char
+            insert-string " "
+            backward-char
+          !endif
+        !endif
+      !endif
+    !endif
+    set-variable #l1 &sub #l1 1
+  !done
+!emacro
+
+0 define-macro vi-toggle-case
+  set-variable #l1 @#
+  !while &and &gre #l1 0 &not &or &seq @wc "\n" &seq @wc ""
+    set-variable #l0 @wc
+    !if &seq &sup #l0 #l0
+      set-variable #l0 &slo #l0
+    !else
+      set-variable #l0 &sup #l0
+    !endif
+    forward-delete-char
+    insert-string #l0
+    set-variable #l1 &sub #l1 1
+  !done
+!emacro
+
+; --- insert mode ------------------------------------------------------------------
+
+; enter insert (@1 non-zero if the command already made a change), or R
+; replace mode if @2 is R
+0 define-macro vi-enter-insert
+  set-variable :vi-ins &cond @1 1 0
+  set-variable .vi-input.dot-pend .vi-input.cur
+  set-variable .vi-input.dot-chg @1
+  !if &not &seq .vi-input.replay ""
+    ; repeating with dot, insert the text of the last insert
+    !iif &not &seq .vi-input.dot-ins ""  insert-string .vi-input.dot-ins
+    !iif $window-col  backward-char
+    set-variable .vi-input.replay ""
+    !return
+  !endif
+  set-position "\x87"
+  set-variable :vi-ins-line $window-line
+  !if &seq @2 "R"
+    vi-mode "R"
+    1 buffer-mode "over"
+  !else
+    vi-mode "i"
+  !endif
+  set-variable .vi-input.inserting 1
+!emacro
+
+; count the undo steps of an insert block, a cursor movement ends the block
+0 define-macro vi-ins-track
+  set-variable #l0 @1
+  set-variable #l1 @cc
+  ; a self inserting key's command is the character
+  !if &or &equ &len #l1 1 &lfind "|newline|backward-delete-char|forward-delete-char|tab|insert-tab|yank|reyank|kill-line|backward-kill-word|forward-kill-word|kill-region|insert-newline|quote-char|transpose-chars|backward-delete-tab|expand-abbrev-handle|" #l1
+    ; a new block after a cursor movement starts here
+    !iif &not :vi-ins  set-variable .vi-input.cpos &spr "%d,%d" $window-line $window-col
+    set-variable :vi-ins &add :vi-ins 1
+  !elif &lfind "|backward-char|forward-char|backward-line|forward-line|beginning-of-line|end-of-line|scroll-up|scroll-down|backward-word|forward-word|beginning-of-buffer|end-of-buffer|" #l1
+    !if :vi-ins
+      vi-push-undo :vi-ins
+      set-variable :vi-ins 0
+    !endif
+    set-variable .vi-input.ins-moved 1
+  !endif
+!emacro
+
+0 define-macro vi-ins-delete
+  !if &seq @1 "w"
+    !iif &not $window-col  !return
+    set-mark
+    backward-char
+    vi-class 0
+    !while &and &not $result $window-col
+      backward-char
+      vi-class 0
+    !done
+    set-variable #l0 $result
+    !if #l0
+      !while $window-col
+        backward-char
+        vi-class 0
+        !if &not &equ $result #l0
+          forward-char
+          !break
+        !endif
+      !done
+    !endif
+  !else
+    !iif &not $window-col  !return
+    set-mark
+    beginning-of-line
+  !endif
+  !iif &not :vi-ins  set-variable .vi-input.cpos &spr "%d,%d" $window-line $window-col
+  -1 kill-region
+  -1 show-region
+  set-variable :vi-ins &add :vi-ins 1
+!emacro
+
+0 define-macro vi-leave-insert
+  !if &seq :vi-mode "R"
+    -1 buffer-mode "over"
+  !endif
+  vi-mode "n"
+  ; the text inserted for the dot repeat
+  set-variable .vi-input.dot-ins ""
+  !if &not .vi-input.ins-moved
+    set-position "\x88"
+    goto-position "\x87"
+    set-mark
+    goto-position "\x88"
+    copy-region
+    set-variable .vi-input.dot-ins @y
+    -1 yank
+    -1 show-region
+  !endif
+  set-variable .vi-input.ins-moved 0
+set-variable .vi-input.blast 0
+set-variable .vi-input.dname ""
+set-variable .vi-input.bcur ""
+set-variable .vi-input.balt ""
+  set-variable .vi-input.dot .vi-input.dot-pend
+  !iif :vi-ins  vi-push-undo :vi-ins
+  set-variable :vi-ins 0
+  !iif $window-col  backward-char
+!emacro
+
+; --- visual mode ------------------------------------------------------------------
+
+0 define-macro vi-visual-show
+  set-position "\x8a"
+  set-variable #l0 $window-line
+  set-variable #l1 $window-col
+  goto-position "\x8c"
+  set-variable #l2 &or &les #l0 $window-line &and &equ #l0 $window-line &les #l1 $window-col
+  !if &seq :vi-mode "V"
+    !if #l2
+      end-of-line
+      set-position "\x8d"
+      goto-position "\x8a"
+      beginning-of-line
+    !else
+      beginning-of-line
+      set-position "\x8d"
+      goto-position "\x8a"
+      end-of-line
+    !endif
+  !else
+    !if #l2
+      !iif &not &or &seq @wc "\n" &seq @wc ""  forward-char
+      set-position "\x8d"
+      goto-position "\x8a"
+    !else
+      set-position "\x8d"
+      goto-position "\x8a"
+      !iif &not &or &seq @wc "\n" &seq @wc ""  forward-char
+    !endif
+  !endif
+  -3 show-region
+  goto-position "\x8d"
+  3 show-region
+  goto-position "\x8a"
+  show-region
+!emacro
+
+0 define-macro vi-visual-start
+  vi-mode @1
+  set-position "\x8c"
+  vi-visual-show
+!emacro
+
+0 define-macro vi-visual-end
+  vi-mode "n"
+  -1 show-region
+!emacro
+
+; apply operator @1 to the visual selection
+0 define-macro vi-visual-operate
+  set-position "\x8a"
+  set-variable #l0 $window-line
+  set-variable #l1 $window-col
+  goto-position "\x8c"
+  set-variable .vi-input.vstart $window-line
+  set-variable #l2 &or &les #l0 $window-line &and &equ #l0 $window-line &les #l1 $window-col
+  !if &seq :vi-mode "V"
+    set-variable .vi-input.mt "l"
+    vi-save-start
+    goto-position "\x8a"
+  !else
+    set-variable .vi-input.mt "i"
+    !if #l2
+      vi-save-start
+      goto-position "\x8a"
+      ; the cursor is the start, the anchor the end
+      set-position "\x85"
+      goto-position "\x8c"
+      set-position "\x8a"
+      goto-position "\x85"
+      vi-save-start
+      goto-position "\x8a"
+    !else
+      vi-save-start
+      goto-position "\x8a"
+    !endif
+  !endif
+  vi-visual-end
+  vi-operate @1
+!emacro
+
+; --- undo ---------------------------------------------------------------------------
+
+0 define-macro vi-undo
+  !if &seq :vi-undo "\b"
+    ml-write "[Already at oldest change]"
+    !return
+  !endif
+  vi-list-sum :vi-redo 1
+  set-variable #l0 &add :vi-run $result
+  set-variable #l1 @#
+  !while &and &gre #l1 0 &not &seq :vi-undo "\b"
+    set-variable #l2 &lget :vi-undo 1
+    set-variable #l0 &add #l0 &lget &spr ",%s," #l2 1
+    set-variable :vi-undo &ldel :vi-undo 1
+    set-variable :vi-redo &lin :vi-redo 0 #l2
+    set-variable #l1 &sub #l1 1
+  !done
+  vi-undo-walk #l0 #l2
+!emacro
+
+0 define-macro vi-redo
+  !if &seq :vi-redo "\b"
+    ml-write "[Already at newest change]"
+    !return
+  !endif
+  set-variable #l1 @#
+  !while &and &gre #l1 0 &not &seq :vi-redo "\b"
+    set-variable #l2 &lget :vi-redo 1
+    set-variable :vi-redo &ldel :vi-redo 1
+    set-variable :vi-undo &lin :vi-undo 0 #l2
+    set-variable #l1 &sub #l1 1
+  !done
+  vi-list-sum :vi-redo 1
+  vi-undo-walk &add :vi-run $result #l2
+!emacro
+
+; undo @1 groups from the end of ME's history, this adds one group, then go to
+; the start of the change of entry @2
+0 define-macro vi-undo-walk
+  set-variable @cl void
+  !force @1 undo
+  set-variable :vi-run &add :vi-run 1
+  set-variable #l0 &spr ",%s," @2
+  !force set-variable $window-line &lget #l0 2
+  !force set-variable $window-col &lget #l0 3
+  vi-fix-cursor
+!emacro
+
+; --- normal mode ----------------------------------------------------------------
+
+; the command starting with key .vi-input.key
+0 define-macro vi-normal
+  set-variable #l0 .vi-input.key
+  set-variable .vi-input.cur &lin "\b" -1 #l0
+  set-variable .vi-input.cnt ""
+  set-variable .vi-input.reg ""
+  set-variable .vi-input.chg 0
+  set-variable .vi-input.inserting 0
+  set-variable .vi-input.cpos &spr "%d,%d" $window-line $window-col
+  ; count and register
+  !repeat
+    !if &or &sin #l0 "123456789" &and &seq #l0 "0" &not &seq .vi-input.cnt ""
+      !iif &not &equ &len #l0 1  !break
+      set-variable .vi-input.cnt &cat .vi-input.cnt #l0
+    !elif &seq #l0 "\\\""
+      vi-key
+      set-variable .vi-input.reg $result
+    !else
+      !break
+    !endif
+    vi-key
+    set-variable #l0 $result
+  !until 0
+  set-variable #l9 &cond &seq .vi-input.cnt "" 1 .vi-input.cnt
+  set-variable #l8 :vi-mode
+  !if &or &seq #l8 "v" &seq #l8 "V"
+    vi-visual-key #l0 #l9
+    !return
+  !endif
+  !if &seq #l0 "g"
+    vi-key
+    !if &sin $result "~uU"
+      set-variable #l0 &cat "g" $result
+    !else
+      ; not a g operator, read the key again as a g motion
+      set-variable .vi-input.q &lin .vi-input.q 0 $result
+      set-variable .vi-input.cur &ldel .vi-input.cur &llength .vi-input.cur
+    !endif
+  !endif
+  set-variable .vi-input.mk #l0
+  !force #l9 vi-motion
+  !if &not $status
+    vi-fix-cursor
+    !abort
+  !elif $result
+    vi-fix-cursor
+    !return
+  !endif
+  !if &or &seq #l0 "g~" &or &seq #l0 "gu" &seq #l0 "gU"
+    set-variable .vi-input.chg 1
+    vi-operator &rig #l0 1 #l9
+  !elif &or &seq #l0 "d" &or &seq #l0 "c" &or &seq #l0 "y" &or &seq #l0 ">" &seq #l0 "<"
+    set-variable .vi-input.chg &not &seq #l0 "y"
+    vi-operator #l0 #l9
+  !elif &or &seq #l0 "D" &or &seq #l0 "C" &seq #l0 "Y"
+    set-variable .vi-input.chg &not &seq #l0 "Y"
+    !if &seq #l0 "Y"
+      vi-save-start
+      set-variable .vi-input.mt "l"
+      !iif &gre #l9 1  !force &sub #l9 1 forward-line
+      vi-operate "y"
+    !else
+      vi-save-start
+      set-variable .vi-input.mt "e"
+      !iif &gre #l9 1  !force &sub #l9 1 forward-line
+      end-of-line
+      vi-operate &cond &seq #l0 "D" "d" "c"
+    !endif
+  !elif &or &seq #l0 "x" &or &seq #l0 "X" &seq #l0 "delete"
+    set-variable .vi-input.chg 1
+    #l9 vi-delete-chars &cond &seq #l0 "X" "X" "x"
+  !elif &seq #l0 "s"
+    set-variable .vi-input.chg 1
+    !iif &not &or &seq @wc "\n" &seq @wc ""  #l9 vi-delete-chars "x"
+    vi-enter-insert 1 "i"
+  !elif &seq #l0 "S"
+    set-variable .vi-input.chg 1
+    vi-save-start
+    set-variable .vi-input.mt "l"
+    !iif &gre #l9 1  !force &sub #l9 1 forward-line
+    vi-operate "c"
+  !elif &or &seq #l0 "p" &seq #l0 "P"
+    set-variable .vi-input.chg 1
+    #l9 vi-paste #l0
+  !elif &seq #l0 "r"
+    set-variable .vi-input.chg 1
+    #l9 vi-replace-char
+  !elif &seq #l0 "J"
+    set-variable .vi-input.chg 1
+    #l9 vi-join
+  !elif &seq #l0 "~"
+    set-variable .vi-input.chg 1
+    #l9 vi-toggle-case
+  !elif &or &seq #l0 "i" &seq #l0 "insert"
+    vi-enter-insert 0 "i"
+  !elif &seq #l0 "a"
+    !iif &not &or &seq @wc "\n" &seq @wc ""  forward-char
+    vi-enter-insert 0 "i"
+  !elif &seq #l0 "I"
+    vi-first-nonblank
+    vi-enter-insert 0 "i"
+  !elif &seq #l0 "A"
+    end-of-line
+    vi-enter-insert 0 "i"
+  !elif &seq #l0 "o"
+    end-of-line
+    newline
+    vi-enter-insert 1 "i"
+  !elif &seq #l0 "O"
+    ; the new line gets the indent of this one
+    set-variable #l1 &lef @wl &sub &len @wl &len &trl @wl
+    beginning-of-line
+    insert-newline
+    backward-char
+    insert-string #l1
+    vi-enter-insert 1 "i"
+  !elif &seq #l0 "R"
+    vi-enter-insert 0 "R"
+  !elif &seq #l0 "u"
+    #l9 vi-undo
+    !return
+  !elif &seq #l0 "C-r"
+    #l9 vi-redo
+    !return
+  !elif &seq #l0 "."
+    vi-dot
+    !return
+  !elif &or &seq #l0 "v" &seq #l0 "V"
+    vi-visual-start #l0
+    !return
+  !elif &seq #l0 "m"
+    vi-key
+    set-alpha-mark $result
+    !return
+  !elif &seq #l0 ":"
+    vi-ex ""
+    !return
+  !elif &seq #l0 "Z"
+    vi-key
+    !if &seq $result "Z"
+      vi-ex-command "x"
+    !elif &seq $result "Q"
+      vi-ex-command "q!"
+    !endif
+    !return
+  !elif &seq #l0 "z"
+    vi-key
+    !if &or &seq $result "z" &seq $result "."
+      recenter
+    !elif &or &seq $result "t" &seq $result "return"
+      set-variable $window-y-scroll &sub $window-line 1
+    !elif &or &seq $result "b" &seq $result "-"
+      !force set-variable $window-y-scroll &sub $window-line $window-depth
+    !endif
+    !return
+  !elif &or &or &seq #l0 "C-f" &seq #l0 "page-down" &or &seq #l0 "C-b" &seq #l0 "page-up"
+    ; with no argument these scroll a page
+    !while &gre #l9 0
+      !if &or &seq #l0 "C-f" &seq #l0 "page-down"
+        !force scroll-down
+      !else
+        !force scroll-up
+      !endif
+      set-variable #l9 &sub #l9 1
+    !done
+    vi-fix-cursor
+    !return
+  !elif &seq #l0 "C-d"
+    !force &div $window-depth 2 forward-line
+    vi-fix-cursor
+    !return
+  !elif &seq #l0 "C-u"
+    !force &div $window-depth 2 backward-line
+    vi-fix-cursor
+    !return
+  !elif &seq #l0 "C-e"
+    #l9 scroll-down
+    !return
+  !elif &seq #l0 "C-y"
+    #l9 scroll-up
+    !return
+  !elif &seq #l0 "C-g"
+    buffer-info
+    !return
+  !elif &seq #l0 "C-]"
+    find-tag
+    !return
+  !elif &seq #l0 "C-^"
+    vi-buffer-find &cond &seq .vi-input.cnt "" "#" .vi-input.cnt
+    vi-buffer-go $result
+    !return
+  !elif &seq #l0 "C-l"
+    screen-update
+    !return
+  !elif &seq #l0 "esc"
+    !return
+  !elif &not &equ &len #l0 1
+    ; another ME key, e.g. f10 for the menu
+    set-variable .vi-input.status "0"
+    !abort
+  !else
+    !bell
+    !return
+  !endif
+  ; a change, kept for dot and undo
+  !if &and .vi-input.chg &not .vi-input.inserting
+    set-variable .vi-input.dot .vi-input.cur
+    set-variable .vi-input.dot-ins ""
+    vi-push-undo 1
+  !endif
+  !iif &not .vi-input.inserting  vi-fix-cursor
+!emacro
+
+; operator @1 with count @2, reads the motion
+0 define-macro vi-operator
+  set-variable #l0 @1
+  set-variable #l1 @2
+  vi-key
+  set-variable #l2 $result
+  set-variable #l3 ""
+  !while &or &sin #l2 "123456789" &and &seq #l2 "0" &not &seq #l3 ""
+    !iif &not &equ &len #l2 1  !break
+    set-variable #l3 &cat #l3 #l2
+    vi-key
+    set-variable #l2 $result
+  !done
+  !if &not &seq #l3 ""
+    set-variable #l1 &mul #l1 #l3
+    set-variable .vi-input.cnt #l1
+  !endif
+  !iif &seq #l2 "esc"  !abort
+  vi-save-start
+  !if &seq #l2 #l0
+    ; dd cc yy >> <<
+    set-variable .vi-input.mt "l"
+    !iif &gre #l1 1  !force &sub #l1 1 forward-line
+  !elif &or &seq #l2 "i" &seq #l2 "a"
+    vi-key
+    vi-text-object #l2 $result
+  !else
+    !if &and &seq #l0 "c" &or &seq #l2 "w" &seq #l2 "W"
+      ; cw on a word is ce, but stays on a one character word
+      vi-class &seq #l2 "W"
+      set-variable #l4 $result
+      !if #l4
+        !repeat
+          !force forward-char
+          !iif &not $status  !break
+          vi-class &seq #l2 "W"
+          !if &not &equ $result #l4
+            backward-char
+            !break
+          !endif
+        !until 0
+        set-variable .vi-input.mt "i"
+        !if &gre #l1 1
+          set-variable .vi-input.mk &cond &seq #l2 "w" "e" "E"
+          !force &sub #l1 1 vi-motion
+        !endif
+        vi-operate #l0
+        !return
+      !endif
+    !endif
+    set-variable .vi-input.mk #l2
+    !force #l1 vi-motion
+    !if &or &not $status &not $result
+      goto-position "\x86"
+      !abort
+    !endif
+    !if &or &seq #l2 "w" &seq #l2 "W"
+      ; a word motion stops at the end of the line
+      !if &gre $window-line .vi-input.sl
+        set-variable #l5 $window-col
+        vi-first-nonblank
+        !if &not &gre #l5 $window-col
+          backward-line
+          end-of-line
+        !else
+          set-variable $window-col #l5
+        !endif
+      !endif
+    !endif
+  !endif
+  vi-operate #l0
+!emacro
+
+; a key in visual mode, @1 the key and @2 the count
+0 define-macro vi-visual-key
+  set-variable #l0 @1
+  set-variable #l1 @2
+  !if &or &seq #l0 "i" &seq #l0 "a"
+    ; a text object selects it
+    vi-key
+    !force vi-text-object #l0 $result
+    !if $status
+      !if &seq .vi-input.mt "l"
+        vi-mode "V"
+      !else
+        !force backward-char
+      !endif
+      set-position "\x8a"
+      goto-position "\x86"
+      set-position "\x8c"
+      goto-position "\x8a"
+      vi-visual-show
+    !endif
+    !return
+  !endif
+  set-variable .vi-input.mk #l0
+  !force #l1 vi-motion
+  !if &and $status $result
+    vi-fix-cursor
+    vi-visual-show
+    !return
+  !endif
+  !if &or &seq #l0 "esc" &seq #l0 :vi-mode
+    vi-visual-end
+  !elif &or &seq #l0 "v" &seq #l0 "V"
+    vi-mode #l0
+    vi-visual-show
+  !elif &seq #l0 "o"
+    set-position "\x85"
+    goto-position "\x8c"
+    set-position "\x8a"
+    goto-position "\x85"
+    set-position "\x8c"
+    goto-position "\x8a"
+    vi-visual-show
+  !elif &or &seq #l0 "d" &or &seq #l0 "x" &seq #l0 "delete"
+    vi-visual-operate "d"
+    vi-push-undo 1
+  !elif &or &seq #l0 "c" &seq #l0 "s"
+    vi-visual-operate "c"
+  !elif &seq #l0 "y"
+    vi-visual-operate "y"
+  !elif &or &seq #l0 ">" &seq #l0 "<"
+    vi-visual-operate #l0
+    vi-push-undo 1
+  !elif &or &seq #l0 "~" &or &seq #l0 "u" &seq #l0 "U"
+    vi-visual-operate #l0
+    vi-push-undo 1
+  !elif &seq #l0 "J"
+    vi-visual-operate "y"
+    set-variable #l2 &sub $window-line .vi-input.vstart
+    set-variable #l2 &add &cond &les #l2 0 &sub 0 #l2 #l2 1
+    goto-position "\x86"
+    #l2 vi-join
+    vi-push-undo 1
+  !elif &seq #l0 ":"
+    vi-visual-end
+    set-position "\x8a"
+    set-variable .vi-input.vl1 $window-line
+    goto-position "\x8c"
+    set-variable .vi-input.vl2 $window-line
+    goto-position "\x8a"
+    !if &gre .vi-input.vl1 .vi-input.vl2
+      set-variable #l2 .vi-input.vl1
+      set-variable .vi-input.vl1 .vi-input.vl2
+      set-variable .vi-input.vl2 #l2
+    !endif
+    vi-ex "'<,'>"
+  !else
+    !bell
+  !endif
+  vi-fix-cursor
+!emacro
+
+; --- dot --------------------------------------------------------------------------
+
+0 define-macro vi-dot
+  !iif &or &not &exi .vi-input.dot &seq .vi-input.dot "\b"  !abort
+  set-variable #l0 .vi-input.dot
+  !if &not &seq .vi-input.cnt ""
+    ; a new count replaces the old one
+    !while &sin &lget #l0 1 "0123456789"
+      set-variable #l0 &ldel #l0 1
+    !done
+    set-variable #l1 0
+    !while &les #l1 &len .vi-input.cnt
+      set-variable #l0 &lin #l0 #l1 &mid .vi-input.cnt #l1 1
+      set-variable #l1 &add #l1 1
+    !done
+  !endif
+  set-variable .vi-input.key &lget #l0 1
+  set-variable #l3 .vi-input.q
+  set-variable .vi-input.q &ldel #l0 1
+  set-variable .vi-input.replay 1
+  set-variable #l2 .vi-input.dot-ins
+  set-variable .vi-input.pushed 0
+  !force vi-normal
+  set-variable .vi-input.q #l3
+  set-variable .vi-input.replay ""
+  set-variable .vi-input.dot-ins #l2
+  set-variable .vi-input.dot #l0
+  !iif &not .vi-input.pushed  vi-push-undo 1
+  vi-fix-cursor
+!emacro
+
+; --- buffers ----------------------------------------------------------------------
+;
+; vim's buffer numbers are kept in :vi-no and never reused. *...* buffers are
+; like vim's unlisted ones and are not numbered. :bd hides a buffer, keeping
+; its text and number, vi-revive shows it again however it is next entered.
+
+0 define-macro vi-number
+  !iif &exi :vi-no  !return
+  !iif &xseq $buffer-bname "\\*.*\\*"  !return
+  !iif &bmod "hide"  !return
+  set-variable #l0 $buffer-fname
+  !iif &seq #l0 ""  set-variable #l0 $buffer-bname
+  !if &seq #l0 .vi-input.dname
+    set-variable :vi-no .vi-input.dno
+    set-variable .vi-input.dname ""
+  !else
+    set-variable .vi-input.blast &add .vi-input.blast 1
+    set-variable :vi-no .vi-input.blast
+  !endif
+!emacro
+
+; number the buffers which never reached a hook, e.g. files given on the
+; command line which are not loaded yet
+0 define-macro vi-number-all
+  set-variable $buffer-names ".*"
+  !while &not &seq &set #l0 $buffer-names ""
+    !if &exi &spr ":%s:vi-no" #l0
+    !elif &xseq #l0 "\\*.*\\*"
+    !elif &nbmod #l0 "hide"
+    !else
+      set-variable .vi-input.blast &add .vi-input.blast 1
+      set-variable &ind &spr ":%s:vi-no" #l0 .vi-input.blast
+    !endif
+  !done
+!emacro
+
+; the buffer for @1, a number, # (alternate), % or a unique part of a name;
+; a buffer hidden by :bd is only matched by a part when no shown one is
+0 define-macro vi-buffer-find
+  set-variable #l1 @1
+  vi-number-all
+  !if &xseq #l1 "[0-9]+"
+    set-variable $buffer-names ".*"
+    !while &not &seq &set #l0 $buffer-names ""
+      !if &exi &spr ":%s:vi-no" #l0
+        !if &equ &ind &spr ":%s:vi-no" #l0 #l1
+          set-variable $result #l0
+          !return
+        !endif
+      !endif
+    !done
+    -8 ml-write &spr "[E86: Buffer %s does not exist]" #l1
+  !elif &seq #l1 "#"
+    !iif &seq .vi-input.balt ""  -8 ml-write "[E23: No alternate file]"
+    !iif &not &exi &spr ":%s:" .vi-input.balt  -8 ml-write "[E23: No alternate file]"
+    set-variable $result .vi-input.balt
+    !return
+  !elif &seq #l1 "%"
+    set-variable $result $buffer-bname
+    !return
+  !elif &exi &spr ":%s:" #l1
+    set-variable $result #l1
+    !return
+  !endif
+  set-variable #l2 0
+  set-variable #l4 0
+  set-variable $buffer-names ".*"
+  !while &not &seq &set #l0 $buffer-names ""
+    !if &not &sin #l1 #l0
+    !elif &not &nbmod #l0 "hide"
+      set-variable #l2 &add #l2 1
+      set-variable #l3 #l0
+    !elif &exi &spr ":%s:vi-bhook" #l0
+      set-variable #l4 &add #l4 1
+      set-variable #l5 #l0
+    !endif
+  !done
+  !if &equ #l2 1
+    set-variable $result #l3
+  !elif &or &gre #l2 1 &gre #l4 1
+    -8 ml-write &spr "[E93: More than one match for %s]" #l1
+  !elif &equ #l4 1
+    set-variable $result #l5
+  !else
+    -8 ml-write &spr "[E94: No matching buffer for %s]" #l1
+  !endif
+!emacro
+
+; the bhook of a buffer hidden by :bd
+0 define-macro vi-revive
+  set-variable $buffer-bhook :vi-bhook
+  unset-variable :vi-bhook
+  -1 buffer-mode "hide"
+  !iif &not &seq $buffer-bhook ""  execute-named-command $buffer-bhook
+  ; vim reads a deleted buffer's file again, ME only checks via find-file
+  !if &bstat "o"
+    0 reread-file
+    vi-fix-cursor
+  !endif
+!emacro
+
+; show buffer @1, checking its file is up to date as vim does
+0 define-macro vi-buffer-go
+  find-buffer @1
+  !iif &not &bstat "o"  !return
+  !force set-variable #l0 @mc1 "File changed on disk, reload (y/n)? " "yYnN"
+  !iif &not &iseq #l0 "y"  !return
+  -1 buffer-mode "edit"
+  0 reread-file
+  vi-fix-cursor
+!emacro
+
+; :bd (@2 1 for !) and :bw (@3 1) of buffer @1 ("" for the current one), a
+; modified file is read again by :bd! so a hidden buffer matches its file
+0 define-macro vi-bdelete
+  set-variable #l0 $buffer-bname
+  !if &not &seq @1 ""
+    vi-buffer-find @1
+    set-variable #l0 $result
+  !endif
+  !if &and &nbmod #l0 "edit" &not @2
+    -8 ml-write &spr "[E89: No write since last change for buffer %s (add ! to override)]" #l0
+  !endif
+  !if &or @3 &xseq #l0 "\\*.*\\*"
+    !iif @2  -1 named-buffer-mode #l0 "edit"
+    delete-buffer #l0
+    set-variable .vi-input.dname ""
+    !return
+  !endif
+  !iif &not &seq #l0 $buffer-bname  find-buffer #l0
+  !if &bmod "edit"
+    -1 buffer-mode "edit"
+    !iif &not &seq $buffer-fname ""  0 reread-file
+  !endif
+  set-variable :vi-bhook $buffer-bhook
+  set-variable $buffer-bhook vi-revive
+  !force 8 find-buffer #l0
+  !if &not $status
+    set-variable $buffer-bhook :vi-bhook
+    unset-variable :vi-bhook
+    -8 ml-write &spr "[Cannot hide %s]" #l0
+  !endif
+  1 named-buffer-mode #l0 "hide"
+!emacro
+
+; :bn (@1 1) and :bp (@1 -1) @# times, in number order; :bf and :bl (@2 1)
+; start from before the first or after the last
+0 define-macro vi-bnext
+  vi-number-all
+  set-variable #l9 @#
+  !while &gre #l9 0
+    set-variable #l1 0
+    !iif &exi :vi-no  set-variable #l1 :vi-no
+    !iif @2  set-variable #l1 &cond &gre @1 0 0 999999
+    set-variable #l3 0
+    set-variable #l5 0
+    set-variable $buffer-names ".*"
+    !while &not &seq &set #l0 $buffer-names ""
+      !if &not &exi &spr ":%s:vi-no" #l0
+      !elif &not &nbmod #l0 "hide"
+        set-variable #l6 &ind &spr ":%s:vi-no" #l0
+        !if &gre @1 0
+          !if &and &gre #l6 #l1 &or &not #l3 &les #l6 #l3
+            set-variable #l3 #l6
+            set-variable #l2 #l0
+          !endif
+          !if &or &not #l5 &les #l6 #l5
+            set-variable #l5 #l6
+            set-variable #l4 #l0
+          !endif
+        !else
+          !if &and &les #l6 #l1 &gre #l6 #l3
+            set-variable #l3 #l6
+            set-variable #l2 #l0
+          !endif
+          !if &gre #l6 #l5
+            set-variable #l5 #l6
+            set-variable #l4 #l0
+          !endif
+        !endif
+      !endif
+    !done
+    !iif &not #l5  !return
+    vi-buffer-go &cond #l3 #l2 #l4
+    set-variable #l9 &sub #l9 1
+  !done
+!emacro
+
+; :ls (@1 0) and :ls! (@1 1), ME's buffer list with vim's numbers and flags
+; (% current, # alternate, u hidden by :bd)
+0 define-macro vi-ls
+  vi-number-all
+  set-variable #l1 $buffer-bname
+  set-variable #l2 .vi-input.balt
+  !if @1
+    0 list-buffers
+  !else
+    list-buffers
+  !endif
+  set-variable #l9 $window-id
+  !while &not &seq $buffer-bname "*buffers*"
+    next-window
+    !iif &equ $window-id #l9  !return
+  !done
+  -1 buffer-mode "view"
+  beginning-of-buffer
+  set-variable $window-col 2
+  insert-string "  No   "
+  forward-line
+  set-variable $window-col 2
+  insert-string "  --   "
+  forward-line
+  !while &len @wl
+    set-variable #l0 &mid @wl 11 &sub &sin &mid @wl 10 1 &rig @wl 11 1
+    !if &not &nbmod #l0 "hide"
+      set-variable #l5 " "
+    !elif &exi &spr ":%s:vi-bhook" #l0
+      set-variable #l5 "u"
+    !else
+      ; one of ME's own hidden buffers
+      beginning-of-line
+      set-mark
+      forward-line
+      beginning-of-line
+      -1 kill-region
+      !continue
+    !endif
+    set-variable #l3 " "
+    !iif &seq #l0 #l2  set-variable #l3 "#"
+    !iif &seq #l0 #l1  set-variable #l3 "%"
+    set-variable #l4 ""
+    !iif &exi &spr ":%s:vi-no" #l0  set-variable #l4 &ind &spr ":%s:vi-no" #l0
+    set-variable $window-col 2
+    insert-string &spr "%4s%s%s " #l4 #l5 #l3
+    forward-line
+  !done
+  -1 buffer-mode "edit"
+  1 buffer-mode "view"
+  set-variable :blist-col 18
+  beginning-of-buffer
+  !repeat
+    next-window
+  !until &equ $window-id #l9
+!emacro
+
+; --- : commands ---------------------------------------------------------------------
+
+; read a : command, @1 is the initial text (e.g. a visual range)
+0 define-macro vi-ex
+  ; ME adds ": " to the prompt
+  !force set-variable #l0 @ml20 "" @1
+  !iif &not $status  !return
+  vi-ex-command #l0
+!emacro
+
+; the line number of address @1 in $result, "" if not an address
+0 define-macro vi-ex-address
+  set-variable #l0 @1
+  !if &seq #l0 "."
+    set-variable $result $window-line
+  !elif &seq #l0 "$"
+    set-position "\x8a"
+    vi-last-line
+    goto-position "\x8a"
+  !elif &seq &lef #l0 1 "'"
+    set-variable #l1 &rig #l0 1
+    set-position "\x8a"
+    !if &seq #l1 "<"
+      set-variable $result .vi-input.vl1
+    !elif &seq #l1 ">"
+      set-variable $result .vi-input.vl2
+    !else
+      !force goto-alpha-mark #l1
+      !iif &not $status  -8 ml-write "[E20: Mark not set]"
+      set-variable $result $window-line
+      goto-position "\x8a"
+    !endif
+  !elif &xseq #l0 "[0-9]+"
+    set-variable $result #l0
+  !else
+    set-variable $result ""
+  !endif
+!emacro
+
+0 define-macro vi-ex-command
+  set-variable #l0 &trb @1
+  ; the range
+  set-variable #l1 ""
+  set-variable #l2 ""
+  !if &seq &lef #l0 1 "%"
+    set-variable #l1 1
+    set-position "\x8a"
+    vi-last-line
+    set-variable #l2 $result
+    goto-position "\x8a"
+    set-variable #l0 &rig #l0 1
+  !elif &xseq #l0 "\\([0-9]+\\|[.$]\\|'.\\)\\(,\\([0-9]+\\|[.$]\\|'.\\)\\)?\\(.*\\)"
+    set-variable #l3 @s1
+    set-variable #l4 @s3
+    set-variable #l0 @s4
+    vi-ex-address #l3
+    set-variable #l1 $result
+    set-variable #l2 #l1
+    !if &not &seq #l4 ""
+      vi-ex-address #l4
+      set-variable #l2 $result
+    !endif
+  !endif
+  set-variable #l0 &trb #l0
+  !if &seq #l0 ""
+    ; a line number goes to the line
+    !if &not &seq #l2 ""
+      vi-mark-jump
+      set-variable $window-line #l2
+      vi-first-nonblank
+    !endif
+    !return
+  !endif
+  !if &xseq #l0 "[a-zA-Z][a-zA-Z]+-[a-zA-Z].*"
+    ; an ME command name, e.g. set-variable, not :set
+    set-variable #l3 "-"
+  !elif &xseq #l0 "\\([a-zA-Z]+!?\\|!\\|&\\)\\(.*\\)"
+    set-variable #l3 @s1
+    set-variable #l4 &trb @s2
+  !else
+    set-variable #l3 &lef #l0 1
+    set-variable #l4 &rig #l0 1
+  !endif
+  !if &or &seq #l3 "w" &seq #l3 "write"
+    !if &seq #l4 ""
+      save-buffer
+    !else
+      write-buffer #l4
+    !endif
+  !elif &or &seq #l3 "w!" &seq #l3 "write!"
+    !if &seq #l4 ""
+      save-buffer
+    !else
+      0 write-buffer #l4
+    !endif
+  !elif &or &seq #l3 "q" &seq #l3 "quit"
+    vi-ex-quit 0
+  !elif &or &seq #l3 "q!" &seq #l3 "quit!"
+    vi-ex-quit 1
+  !elif &or &seq #l3 "wq" &seq #l3 "x" &seq #l3 "xit"
+    !if &or &bmod "edit" &seq #l3 "wq"
+      save-buffer
+    !endif
+    vi-ex-quit 0
+  !elif &or &seq #l3 "wq!" &seq #l3 "x!"
+    save-buffer
+    vi-ex-quit 1
+  !elif &or &seq #l3 "qa" &seq #l3 "qall"
+    save-buffers-exit-emacs
+  !elif &or &seq #l3 "qa!" &seq #l3 "qall!"
+    4 exit-emacs 0
+  !elif &or &seq #l3 "wa" &seq #l3 "wall"
+    save-some-buffers
+  !elif &or &seq #l3 "wqa" &or &seq #l3 "xa" &seq #l3 "xall"
+    1 save-some-buffers
+    save-buffers-exit-emacs
+  !elif &and &sin "#" &lef #l4 1 &or &seq #l3 "e" &seq #l3 "edit"
+    ; :e # and :e #N
+    vi-buffer-find &cond &seq #l4 "#" "#" &rig #l4 1
+    vi-buffer-go $result
+  !elif &or &seq #l3 "e" &seq #l3 "edit"
+    !if &seq #l4 ""
+      !iif &bmod "edit"  -8 ml-write "[E37: No write since last change (add ! to override)]"
+      0 reread-file
+    !else
+      find-file #l4
+    !endif
+  !elif &or &seq #l3 "e!" &seq #l3 "edit!"
+    !if &seq #l4 ""
+      -1 buffer-mode "edit"
+      0 reread-file
+    !else
+      find-file #l4
+    !endif
+  !elif &or &seq #l3 "r" &seq #l3 "read"
+    !if &seq &lef #l4 1 "!"
+      !force forward-line
+      set-variable #l5 $buffer-bname
+      0x43 pipe-shell-command &rig #l4 1
+      find-buffer "*command*"
+      beginning-of-buffer
+      set-mark
+      end-of-buffer
+      copy-region
+      find-buffer #l5
+      !force 0 delete-buffer "*command*"
+      yank
+      -1 yank
+      -1 show-region
+    !else
+      !force forward-line
+      insert-file #l4
+    !endif
+    vi-push-undo 1
+  !elif &or &seq #l3 "s" &seq #l3 "substitute"
+    vi-ex-substitute #l1 #l2 #l4
+  !elif &or &seq #l3 "d" &seq #l3 "delete"
+    !iif &seq #l1 ""  set-variable #l1 $window-line
+    !iif &seq #l2 ""  set-variable #l2 #l1
+    set-variable .vi-input.reg #l4
+    set-variable $window-line #l1
+    vi-save-start
+    set-variable $window-line #l2
+    set-variable .vi-input.mt "l"
+    vi-operate "d"
+    vi-push-undo 1
+  !elif &or &seq #l3 "y" &seq #l3 "yank"
+    !iif &seq #l1 ""  set-variable #l1 $window-line
+    !iif &seq #l2 ""  set-variable #l2 #l1
+    set-variable .vi-input.reg #l4
+    set-position "\x8a"
+    set-variable $window-line #l1
+    vi-save-start
+    set-variable $window-line #l2
+    set-variable .vi-input.mt "l"
+    vi-operate "y"
+    goto-position "\x8a"
+  !elif &or &seq #l3 "ls" &or &seq #l3 "buffers" &seq #l3 "files"
+    vi-ls 0
+  !elif &or &seq #l3 "ls!" &or &seq #l3 "buffers!" &seq #l3 "files!"
+    vi-ls 1
+  !elif &or &seq #l3 "b" &seq #l3 "buffer"
+    ; :b alone stays, :3b is :b 3
+    !iif &seq #l4 ""  set-variable #l4 #l2
+    !iif &seq #l4 ""  !return
+    vi-buffer-find #l4
+    vi-buffer-go $result
+  !elif &or &seq #l3 "bn" &seq #l3 "bnext"
+    &cond &seq #l4 "" 1 #l4 vi-bnext 1 0
+  !elif &or &seq #l3 "bp" &or &seq #l3 "bprevious" &seq #l3 "bN"
+    &cond &seq #l4 "" 1 #l4 vi-bnext -1 0
+  !elif &or &seq #l3 "bf" &or &seq #l3 "bfirst" &or &seq #l3 "br" &seq #l3 "brewind"
+    vi-bnext 1 1
+  !elif &or &seq #l3 "bl" &seq #l3 "blast"
+    vi-bnext -1 1
+  !elif &or &seq #l3 "bd" &seq #l3 "bdelete"
+    vi-bdelete &cond &seq #l4 "" #l2 #l4 0 0
+  !elif &or &seq #l3 "bd!" &seq #l3 "bdelete!"
+    vi-bdelete &cond &seq #l4 "" #l2 #l4 1 0
+  !elif &or &seq #l3 "bw" &seq #l3 "bwipeout"
+    vi-bdelete &cond &seq #l4 "" #l2 #l4 0 1
+  !elif &or &seq #l3 "bw!" &seq #l3 "bwipeout!"
+    vi-bdelete &cond &seq #l4 "" #l2 #l4 1 1
+  !elif &or &seq #l3 "sp" &seq #l3 "split"
+    split-window-vertically
+    !iif &not &seq #l4 ""  find-file #l4
+  !elif &or &seq #l3 "vs" &seq #l3 "vsplit"
+    split-window-horizontally
+    !iif &not &seq #l4 ""  find-file #l4
+  !elif &or &seq #l3 "on" &seq #l3 "only"
+    delete-other-windows
+  !elif &seq #l3 "new"
+    split-window-vertically
+    find-buffer "*new*"
+  !elif &or &seq #l3 "set" &seq #l3 "se"
+    vi-ex-set #l4
+  !elif &or &seq #l3 "noh" &seq #l3 "nohlsearch"
+    -1 show-region
+  !elif &or &seq #l3 "h" &seq #l3 "help"
+    help-item "viEmulation"
+  !elif &seq #l3 "!"
+    pipe-shell-command #l4
+  !else
+    ; any other name is a MicroEmacs command, a number before it is its argument
+    !iif &xseq @1 " *[0-9]+ +[a-zA-Z].*"  set-variable #l0 &trb @1
+    !force execute-line #l0
+    !iif &not $status  -8 ml-write &spr "[E492: Not an editor command: %s]" #l0
+  !endif
+!emacro
+
+0 define-macro vi-ex-quit
+  set-variable #l0 $window-id
+  !force next-window
+  !if &not &equ $window-id #l0
+    !force previous-window
+    delete-window
+    !return
+  !endif
+  !if &and &bmod "edit" &not @1
+    -8 ml-write "[E37: No write since last change (add ! to override)]"
+  !endif
+  !if @1
+    4 exit-emacs 0
+  !endif
+  save-buffers-exit-emacs
+!emacro
+
+; :[range]s/pat/rep/[flags]
+0 define-macro vi-ex-substitute
+  set-variable #l1 @1
+  set-variable #l2 @2
+  set-variable #l0 @3
+  !iif &seq #l1 ""  set-variable #l1 $window-line
+  !iif &seq #l2 ""  set-variable #l2 #l1
+  set-variable #l3 &lef #l0 1
+  set-variable #l0 &cat &rig #l0 1 #l3
+  set-variable #l4 &lget &cat #l3 #l0 1
+  set-variable #l5 &lget &cat #l3 #l0 2
+  set-variable #l6 &lget &cat #l3 #l0 3
+  !if &seq #l4 ""
+    set-variable #l4 &cond &exi .vi-input.pat .vi-input.pat ""
+  !else
+    set-variable .vi-input.pat #l4
+  !endif
+  vi-regex #l4
+  set-variable #l4 $result
+  ; & is the whole match in vim, \& in ME
+  set-variable #l7 ""
+  set-variable #l8 0
+  !while &les #l8 &len #l5
+    set-variable #l9 &mid #l5 #l8 1
+    set-variable #l8 &add #l8 1
+    !if &seq #l9 "&"
+      set-variable #l7 &cat #l7 "\\&"
+    !elif &seq #l9 "\\"
+      set-variable #l9 &mid #l5 #l8 1
+      set-variable #l8 &add #l8 1
+      !if &seq #l9 "&"
+        set-variable #l7 &cat #l7 "&"
+      !elif &seq #l9 "r"
+        set-variable #l7 &cat #l7 "\n"
+      !else
+        set-variable #l7 &cat &cat #l7 "\\" #l9
+      !endif
+    !else
+      set-variable #l7 &cat #l7 #l9
+    !endif
+  !done
+  set-variable #l3 &bmode "magic"
+  set-variable #l9 &bmode "exact"
+  1 buffer-mode "magic"
+  !iif &sin "i" #l6  -1 buffer-mode "exact"
+  !iif &sin "I" #l6  1 buffer-mode "exact"
+  set-position "\x8a"
+  set-variable $window-line #l1
+  beginning-of-line
+  set-mark
+  set-variable $window-line #l2
+  !force forward-line
+  !iif &or &not $status &not &equ $window-line &add #l2 1  end-of-line
+  set-variable #l8 0
+  !if &sin "c" #l6
+    !force 3 narrow-buffer
+    beginning-of-buffer
+    !force query-replace-string #l4 #l7
+  !elif &sin "g" #l6
+    !force 3 narrow-buffer
+    beginning-of-buffer
+    !force replace-string #l4 #l7
+  !else
+    ; the first match on each line
+    set-variable #l5 #l1
+    goto-position "\x8a"
+    !while &not &gre #l5 #l2
+      set-variable $window-line #l5
+      beginning-of-line
+      set-mark
+      !force forward-line
+      !iif &or &not $status &not &equ $window-line &add #l5 1  end-of-line
+      !force 3 narrow-buffer
+      beginning-of-buffer
+      !force 1 replace-string #l4 #l7
+      !force 1 narrow-buffer
+      set-variable #l5 &add #l5 1
+    !done
+  !endif
+  !force 1 narrow-buffer
+  !iif &not #l3  -1 buffer-mode "magic"
+  !iif #l9  1 buffer-mode "exact"
+  !iif &not #l9  -1 buffer-mode "exact"
+  -1 show-region
+  set-variable $window-line #l2
+  vi-first-nonblank
+  vi-push-undo 1
+!emacro
+
+0 define-macro vi-ex-set
+  set-variable #l0 &cat @1 " "
+  !while &not &seq "" &trb #l0
+    set-variable #l0 &trl #l0
+    set-variable #l1 &lef #l0 &sub &sin " " #l0 1
+    set-variable #l0 &rig #l0 &sin " " #l0
+    set-variable #l2 ""
+    !if &sin "=" #l1
+      set-variable #l2 &rig #l1 &sin "=" #l1
+      set-variable #l1 &lef #l1 &sub &sin "=" #l1 1
+    !endif
+    set-variable #l3 1
+    !if &seq &lef #l1 2 "no"
+      set-variable #l3 0
+      set-variable #l1 &rig #l1 2
+    !endif
+    !if &or &seq #l1 "ic" &seq #l1 "ignorecase"
+      set-variable .vi-input.ic #l3
+    !elif &or &seq #l1 "scs" &seq #l1 "smartcase"
+      set-variable .vi-input.scs #l3
+    !elif &or &seq #l1 "ts" &seq #l1 "tabstop"
+      set-variable $buffer-tab-width #l2
+    !elif &or &seq #l1 "sw" &seq #l1 "shiftwidth"
+      set-variable .vi-input.sw #l2
+    !elif &or &seq #l1 "et" &seq #l1 "expandtab"
+      &cond #l3 1 -1 buffer-mode "tab"
+    !elif &or &seq #l1 "ai" &seq #l1 "autoindent"
+      &cond #l3 1 -1 buffer-mode "indent"
+    !elif &seq #l1 "list"
+      !iif &not &equ #l3 &band $system 0x80000  display-whitespaces
+    !elif &or &seq #l1 "hls" &seq #l1 "hlsearch"
+    !else
+      -8 ml-write &spr "[E518: Unknown option: %s]" #l1
+    !endif
+  !done
+!emacro
+
+; --- set up -------------------------------------------------------------------
+
+; what mereset.emf must undo if another emulation is chosen
+set-variable .translate-key.em-flags 1
+set-variable .translate-key.em-hooks "|vi-input|"
+set-variable .translate-key.em-hook-save ":vi-buffer-input"
+set-variable .translate-key.em-bvars "|:vi-mode|:vi-buffer-input|:vi-undo|:vi-redo|:vi-run|:vi-ins|:vi-ins-line|:vi-no|:vi-bhook|"
+set-variable .translate-key.em-macros "|my-fhook-always|my-dhook-always|"
+set-variable .translate-key.em-bmacro "vi-uninstall"
+
+set-variable .vi-input.q "\b"
+set-variable .vi-input.replay ""
+set-variable .vi-input.lw 0
+set-variable .vi-input.ic 0
+set-variable .vi-input.scs 0
+set-variable .vi-input.sw 8
+set-variable .vi-input.cpos "1,0"
+set-variable .vi-input.ins-moved 0
+set-variable .vi-input.blast 0
+set-variable .vi-input.dname ""
+set-variable .vi-input.bcur ""
+set-variable .vi-input.balt ""
+
+; esc is the vi key, not a prefix, and cancels prompts
+1 global-bind-key prefix "A-C-S-f12"
+global-bind-key abort-command "esc"
+0xa0000 global-bind-key osd "f10"
+
+; the buffers which already exist
+set-variable #l0 $buffer-bname
+set-variable $buffer-names ".*"
+!while &not &seq &set #l1 $buffer-names ""
+  0x24 find-buffer #l1
+  !iif &not &bmod "nact"  vi-install
+!done
+0x24 find-buffer #l0

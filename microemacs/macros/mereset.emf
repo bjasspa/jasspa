@@ -21,6 +21,11 @@
 ;       em-bvars  "|" list of buffer variables to unset in every buffer
 ;       em-hooks  "|" list of macros to remove from any buffer's input or
 ;                 exit hook
+;       em-hook-save  buffer variable holding the input hook a listed macro
+;                 replaced, put back when it is removed
+;       em-macros "|" list of macros to redefine as empty, e.g. my-fhook-always
+;       em-bmacro a macro to run in every buffer first, e.g. to restore the
+;                 mode line
 ;       em-files  "|" list of macro files to execute again
 ;
 ;     The built-in bindings are generated from src/ebind.def by
@@ -31,10 +36,16 @@ set-variable #l0 $buffer-bname
 set-variable #l7 &cond &exi .translate-key.em-flags .translate-key.em-flags 1
 set-variable #l6 &cond &exi .translate-key.em-hooks .translate-key.em-hooks "|"
 set-variable #l5 &cond &exi .translate-key.em-bvars .translate-key.em-bvars "|"
+set-variable #l4 &cond &exi .translate-key.em-hook-save .translate-key.em-hook-save ""
+set-variable #l8 &cond &exi .translate-key.em-bmacro .translate-key.em-bmacro ""
 set-variable $buffer-names ".*"
 !while &not &seq &set #l1 $buffer-names ""
   0x24 find-buffer #l1
-  !iif &and &not &seq $buffer-input "" &lfind #l6 $buffer-input  set-variable $buffer-input ""
+  !iif &not &seq #l8 ""  !force execute-named-command #l8
+  !if &and &not &seq $buffer-input "" &lfind #l6 $buffer-input
+    set-variable $buffer-input ""
+    !iif &not &seq #l4 ""  !iif &exi &ind #l4  set-variable $buffer-input &ind #l4
+  !endif
   !iif &and &not &seq $buffer-ehook "" &lfind #l6 $buffer-ehook  set-variable $buffer-ehook ""
   set-variable #l2 0
   !while &not &seq "" &set #l3 &lget #l5 &inc #l2 1
@@ -58,6 +69,17 @@ set-variable #l2 0
 !while &not &seq "" &set #l3 &lget #l4 &inc #l2 1
   !force unset-variable &ind #l3
 !done
+set-variable #l4 &cond &exi .translate-key.em-macros .translate-key.em-macros "|"
+!if &not &seq #l4 "|"
+  find-buffer "*mereset*"
+  set-variable #l2 0
+  !while &not &seq "" &set #l3 &lget #l4 &inc #l2 1
+    insert-string &spr "define-macro %s\n!emacro\n" #l3
+  !done
+  execute-buffer "*mereset*"
+  find-buffer #l0
+  !force 0 delete-buffer "*mereset*"
+!endif
 !force unset-variable .buffer-bind-key.map-from
 !force unset-variable .buffer-bind-key.map-to
 !force unset-variable %emulate
@@ -281,4 +303,7 @@ set-variable #l2 0
 !force unset-variable .translate-key.em-vars
 !force unset-variable .translate-key.em-bvars
 !force unset-variable .translate-key.em-hooks
+!force unset-variable .translate-key.em-hook-save
+!force unset-variable .translate-key.em-macros
+!force unset-variable .translate-key.em-bmacro
 !force unset-variable .translate-key.em-files

@@ -1,0 +1,61 @@
+; -!- emf -!-
+;
+; Copyright (C) 2026 JASSPA (www.jasspa.com)
+;
+; This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+; copying information.
+;
+; Synopsis:    Vi emulation OSD main menu changes, see mevi.emf
+; Authors:     Steven Phillips
+;
+; Notes:       The menu is opened with f10. Labels give the vi command, else
+;              the ME key if it still works in normal mode (esc is not a
+;              prefix in this emulation).
+;
+; File
+osd 1 20  ""  "\HOpen...         :e"        f osd-file-open
+osd 1 50  ""  "\HClose           :bd"       f osd-close
+osd 1 80  ""  "\HSave            :w"        f osd-save
+osd 1 90  ""  "Save \HAs...      :w file"   f osd-save-as
+osd 1 110 ""  "\HReread File     :e!"       f reread-file
+osd 1 210 ""  "E\Hxit            :qa"       f save-buffers-exit-emacs
+; Edit
+osd 2 10  ""  "\HUndo                u"          1 osd-undo
+osd 2 50  ""  "\HSet Mark"                       f set-mark
+osd 2 60  ""  "\HCopy Region         y"          f copy-region
+osd 2 70  ""  "\HKill Region         d"          f kill-region
+osd 2 90  ""  "\HPaste Region        p"          f yank
+osd 2 100 ""  "Kill R\Hectangle"                 f kill-rectangle
+osd 2 120 ""  "Paste Rectan\Hgle"                f yank-rectangle
+osd 2 200 ""  "Toggle \HInsert mode"           148 buffer-mode
+; Search
+osd 3 20  ""  "Reverse Inc \HSearch"             f isearch-backward
+osd 3 40  ""  "\HFind...              /"       1 osd-search
+osd 3 50  ""  "Find \HNext            n"         f hunt-forward
+osd 3 60  ""  "Find \HPrevious        N"         f hunt-backward
+osd 3 70  ""  "\HReplace...           :s"      2 osd-search
+osd 3 120 ""  "Set \HBookmark         m"         f set-alpha-mark
+osd 3 130 ""  "\HGoto Bookmark        `"         f goto-alpha-mark
+osd 3 140 ""  "Goto Fen\Hce           %"         f goto-matching-fence
+osd 3 150 ""  "Goto \HLine...         :N"        f osd-goto-line
+osd 3 160 ""  "Goto \HTag...          C-]"       f osd-find-tag
+; View
+osd 4 100 "M" "\HBuffer                :b"     16 osd-1-buffer
+; Format
+osd 5 30  ""  "\HIncrease Indent          >>"   f indent-increase
+osd 5 40  ""  "\HDecrease Indent          <<"   f indent-decrease
+osd 5 70  ""  "\HFill Paragraph"                 f fill-paragraph
+osd 5 160 ""  "\HLower Case Word"                f lower-case-word
+osd 5 170 ""  "\HUpper Case Word"                f upper-case-word
+osd 5 180 ""  "L\Hower Case Region        gu"    f lower-case-region
+osd 5 190 ""  "U\Hpper Case Region        gU"    f upper-case-region
+; Advanced
+osd 7 50  ""  "E\Hxecute Command...  :"           f execute-named-command
+; Window
+osd 8 10  ""  "\HSplit Window V      :sp"         f split-window-vertically
+osd 8 40  ""  "Spl\Hit Window H      :vs"         f split-window-horizontally
+osd 8 80  ""  "\HOne Window          :on"         f delete-other-windows
+osd 8 90  ""  "\HDelete Window       :q"          f delete-window
+; Help
+set-variable .osd-main.mmhelp-key ""
+osd 9 25  "i" "\HVi Emulation        :help"       f "help-item \"viEmulation\""

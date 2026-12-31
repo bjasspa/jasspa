@@ -1,0 +1,173 @@
+.\" -*- nroff -*-
+.\" Copyright (C) 2026 JASSPA (www.jasspa.com)
+.\"
+.\" This is part of JASSPA's MicroEmacs, see the LICENSE file for licensing and
+.\" copying information.
+.\"
+.Id $Id: m2nar016.2,v 1.1 2026/12/31 10:02:22 jon Exp $
+.Im MicroEmacs
+.so me.tni
+.TH viEmulation 2
+.XI viEmulation - "Vi Emulation"
+.SH "VI EMULATION"
+The vi emulation gives \*(mS the modal editing of vi and Vim. It is set with the \fBEmulation\fR option of
+.Ht user-setup 3
+and takes effect when the dialog's \fBApply\fR button is used. It is defined in \fCmevi.emf\fR.
+.PP
+Every buffer starts in normal mode, where the keys are vi commands. The commands are read by a macro on the
+buffer's
+.Ht $buffer-input 5 ,
+installed in each buffer by the macro \fBmy-fhook-always\fR, and buffer numbers are kept by
+\fBmy-dhook-always\fR, so a user's own versions of these are not supported with this emulation. Keys which are not vi commands, such as \fCC-x\fR keys, function keys and the
+mouse, keep their \*(mS bindings, as do all keys in insert mode. \fCesc\fR is not a prefix key, it leaves insert
+mode and aborts a prompt. \fCf10\fR opens the menu bar.
+.PP
+A \fC:\fR command which is not a vi one runs the \*(mS command of that name with its arguments, e.g.
+\fC:replace-string\fR or \fC:spell-buffer\fR.
+.SS "Modes"
+Each buffer has its own mode, shown at the start of its mode line in every mode except normal.
+.IP "Normal"
+Keys are vi commands. A count may be typed before a command and a register (\fC"\fR\fIx\fR) before a command
+that deletes, yanks or puts.
+.IP "Insert, Replace"
+Entered with \fCi\fR, \fCa\fR, \fCo\fR, \fCR\fR, \fCc\fR etc. Keys are \*(mS's own, except \fCesc\fR which returns
+to normal mode, \fCC-w\fR which deletes the word before the cursor and \fCC-u\fR which deletes back to the start
+of the line.
+.IP "Visual"
+Entered with \fCv\fR (characters) and \fCV\fR (lines), the selection is hilighted. A motion or text object extends
+it and an operator acts on it.
+.IP "Terminal"
+A buffer which already had its own input macro when the emulation was installed (e.g. a game) starts in terminal
+mode, where every key, \fCesc\fR included, goes to the buffer. \fCC-\e C-n\fR gives normal mode.
+.SS "Motions"
+.IP "\fCh\fR \fCj\fR \fCk\fR \fCl\fR, cursor keys, \fCbackspace\fR, \fCspace\fR"
+Left, down, up and right.
+.IP "\fC0\fR, \fC^\fR, \fC$\fR, \fCg_\fR"
+Start of the line, first non-blank, end of the line, last non-blank.
+.IP "\fCw\fR \fCb\fR \fCe\fR \fCge\fR, \fCW\fR \fCB\fR \fCE\fR \fCgE\fR"
+Next word, previous word, end of word, end of the previous word; the capitals use WORDs (separated by white
+space only).
+.IP "\fCreturn\fR \fC+\fR, \fC-\fR, \fC_\fR"
+First non-blank of the next line, the previous line, the current line.
+.IP "\fCG\fR, \fCgg\fR"
+Last line, or line \fIcount\fR; first line, or line \fIcount\fR.
+.IP "\fCH\fR, \fCM\fR, \fCL\fR"
+Top, middle and bottom line of the window.
+.IP "\fC}\fR, \fC{\fR"
+Next and previous empty line (paragraph).
+.IP "\fC%\fR"
+The matching bracket.
+.IP "\fCf\fR\fIc\fR, \fCF\fR\fIc\fR, \fCt\fR\fIc\fR, \fCT\fR\fIc\fR, \fC;\fR, \fC,\fR"
+To the next or previous \fIc\fR on the line, or just before it; repeat, and repeat in the other direction.
+.IP "\fC/\fR\fIpattern\fR, \fC?\fR\fIpattern\fR, \fCn\fR, \fCN\fR, \fC*\fR, \fC#\fR"
+Search forwards and backwards, again, again in the other direction, for the word at the cursor. The search wraps
+round the buffer.
+.IP "\fCm\fR\fIx\fR, \fC'\fR\fIx\fR, \fC`\fR\fIx\fR, \fC''\fR"
+Set mark \fIx\fR; go to its line, or its position; go back to the position before the last jump.
+.SS "Operators"
+.IP "\fCd\fR, \fCc\fR, \fCy\fR, \fC>\fR, \fC<\fR, \fCg~\fR, \fCgu\fR, \fCgU\fR"
+Delete, change, yank, shift right and left, toggle case, lower case and upper case. Followed by a motion or text
+object, or repeated (e.g. \fCdd\fR) for whole lines.
+.IP "\fCiw\fR \fCaw\fR, \fCiW\fR \fCaW\fR, \fCip\fR \fCap\fR"
+Text objects: a word, a WORD and a paragraph; inner, or with the white space.
+.ds dQ ""
+.IP "\fCi(\fR \fCa(\fR \fCib\fR, \fCi{\fR \fCa{\fR \fCiB\fR, \fCi[\fR, \fCi<\fR, \fCi\*(dQ\fR, \fCi'\fR, \fCi`\fR"
+The text inside a pair of brackets or quotes; \fCa\fR includes them.
+.IP "\fCD\fR, \fCC\fR, \fCY\fR, \fCS\fR"
+Delete or change to the end of the line; yank or change whole lines.
+.SS "Other Commands"
+.IP "\fCi\fR, \fCa\fR, \fCI\fR, \fCA\fR, \fCo\fR, \fCO\fR, \fCR\fR"
+Insert before or after the cursor, at the first non-blank or end of the line, in a new line below or above; replace
+mode.
+.IP "\fCx\fR, \fCX\fR, \fCs\fR, \fCr\fR\fIc\fR, \fCJ\fR, \fC~\fR"
+Delete the character under or before the cursor, substitute it, replace it with \fIc\fR, join lines, toggle case.
+.IP "\fCp\fR, \fCP\fR"
+Put after or before the cursor (below or above for lines).
+.IP "\fCu\fR, \fCC-r\fR, \fC.\fR"
+Undo, redo, repeat the last change.
+.IP "\fCC-f\fR \fCC-b\fR, \fCC-d\fR \fCC-u\fR, \fCC-e\fR \fCC-y\fR"
+Scroll a page, half a page and a line.
+.IP "\fCzz\fR, \fCzt\fR, \fCzb\fR"
+Scroll the cursor line to the middle, top or bottom of the window.
+.IP "\fCC-g\fR, \fCC-]\fR, \fCC-l\fR"
+Buffer information, go to the tag at the cursor, redraw.
+.IP "\fCC-^\fR, \fIn\fR\fCC-^\fR"
+Switch to the alternate buffer (the one used before), to buffer number \fIn\fR.
+.IP "\fCZZ\fR, \fCZQ\fR"
+Write and quit, quit without writing.
+.SS "Registers"
+\fC"a\fR to \fC"z\fR hold text, \fC"A\fR to \fC"Z\fR append to them. \fC"_\fR deletes without saving the text and
+\fC"0\fR holds the last yank. With no register, and with \fC"+\fR and \fC"*\fR, text goes to the \*(mS kill
+buffer, which is shared with the system clipboard.
+.SS ": Commands"
+A command may be given a range: a line number, \fC.\fR (current line), \fC$\fR (last line), \fC'\fR\fIx\fR (a
+mark), two of these separated by a comma, or \fC%\fR (all lines). \fC:\fR in visual mode gives the range
+\fC'<,'>\fR.
+.IP "\fC:w\fR [\fIfile\fR], \fC:q\fR, \fC:wq\fR, \fC:x\fR, \fC:qa\fR, \fC:wa\fR, \fC:xa\fR"
+Write, quit (the window if there are others), write and quit, write if changed and quit, quit all, write all,
+write all and quit. \fC!\fR forces a quit or write.
+.IP "\fC:e\fR [\fIfile\fR], \fC:e!\fR, \fC:r\fR \fIfile\fR, \fC:r !\fR\fIcommand\fR"
+Edit a file, or reread the current one; insert a file or a command's output below the line.
+.IP "\fC:\fR[\fIrange\fR]\fCs/\fR\fIpattern\fR\fC/\fR\fIreplacement\fR\fC/\fR[\fCgic\fR]"
+Substitute. \fCg\fR replaces every match in a line, \fCi\fR ignores case, \fCc\fR asks at each match.
+\fC&\fR in the replacement is the match, \fC\e1\fR a group.
+.IP "\fC:\fR[\fIrange\fR]\fCd\fR [\fIx\fR], \fC:\fR[\fIrange\fR]\fCy\fR [\fIx\fR], \fC:\fR\fIn\fR"
+Delete or yank lines, into register \fIx\fR; go to line \fIn\fR.
+.IP "\fC:ls\fR, \fC:ls!\fR"
+List the buffers with their numbers, \fC%\fR marks the current buffer and \fC#\fR the alternate one.
+\fC:ls!\fR also lists the deleted buffers, marked \fCu\fR. \fCreturn\fR on a line switches to the buffer.
+.IP "\fC:b\fR \fIn\fR, \fC:b\fR \fIname\fR, \fC:b#\fR, \fC:e #\fR[\fIn\fR]"
+Switch to buffer number \fIn\fR, to the buffer whose name contains \fIname\fR (which must match only one), to
+the alternate buffer.
+.IP "\fC:bn\fR, \fC:bp\fR, \fC:bf\fR, \fC:bl\fR"
+The next, previous, first or last buffer by number.
+.IP "\fC:bd\fR [\fIn\fR|\fIname\fR], \fC:bd!\fR, \fC:bw\fR"
+Delete the buffer: it is hidden, keeping its number, and comes back with \fC:b\fR \fIn\fR, \fC:e\fR or any other
+way of showing it, read again if its file has changed. \fC:bd!\fR discards the changes, \fC:bw\fR really
+deletes the buffer.
+.IP "\fC:sp\fR [\fIfile\fR], \fC:vs\fR [\fIfile\fR], \fC:new\fR, \fC:on\fR"
+Split the window, side by side, with a new buffer; close the other windows.
+.IP "\fC:set\fR \fIoption\fR"
+\fCignorecase\fR (\fCic\fR), \fCsmartcase\fR (\fCscs\fR), \fCtabstop\fR (\fCts\fR), \fCshiftwidth\fR
+(\fCsw\fR), \fCexpandtab\fR (\fCet\fR), \fCautoindent\fR (\fCai\fR) and \fClist\fR, with \fCno\fR to turn one
+off.
+.IP "\fC:noh\fR, \fC:!\fR\fIcommand\fR, \fC:help\fR"
+Remove the search hilight, run a shell command, this page.
+.SS "Patterns"
+Patterns are Vim's (magic) regular expressions, translated to \*(mS's: \fC\e+\fR, \fC\e?\fR, \fC\e=\fR,
+\fC\e{\fR\fIn\fR\fC,\fR\fIm\fR\fC}\fR, \fC\e{-}\fR, \fC\e(\e)\fR, \fC\e|\fR, \fC\e<\e>\fR and the classes such as
+\fC\es\fR, \fC\ed\fR and \fC\ew\fR are supported. \fC\ec\fR and \fC\eC\fR in a pattern ignore case or match it.
+.SS "Differences"
+.BS
+The undo history is \*(mS's: \fCu\fR and \fCC-r\fR step back through it, so a change made with an \*(mS command
+outside the emulation (a menu, a \fCC-x\fR key in normal mode) is undone with the vi change before it.
+.BU
+After \fCu\fR the cursor goes to where the change started, which is not always where Vim puts it.
+.BU
+\*(mS adds "\fC: \fR" to a prompt, so the \fC:\fR prompt shows "\fC: \fR" and a search "\fC/: \fR".
+.BU
+An ipipe buffer (e.g. a shell) has no vi commands, its keys go to the process. A feature which sets its own
+buffer input macro after the buffer is created (e.g. turning auto-spell on) replaces the emulation in that
+buffer.
+.BU
+A buffer is numbered when the emulation first sees it, and files given on the command line which are not loaded
+yet are numbered in name order. Buffers named \fC*\fR...\fC*\fR (\*(mS's own, such as \fC*buffers*\fR) are
+not numbered, and \fC:bd\fR really deletes them. Going to a buffer whose file changed asks before reading it
+again. The buffer list's single letter commands are vi commands in normal mode.
+.BU
+\fCC-d\fR and \fCC-u\fR move the cursor half a page without scrolling the window first.
+.BU
+Not supported: macros (\fCq\fR, \fC@\fR), \fC:g\fR, \fC:normal\fR, ex commands other than those above, counts on
+inserts (\fC3ix\fR), block visual mode (\fCC-v\fR), \fCgv\fR, the \fC=\fR and \fCgq\fR operators, numbered
+registers other than \fC"0\fR, folding, and Vim scripts and options other than those above.
+.BE 0
+.SH "SEE ALSO"
+.na
+.Ht user-setup 3 ,
+.Ht $buffer-input 5 .
+.br
+.Hl "GNU Emacs Emulation" emacsEmulation 2 ,
+.Hl "GNU nano Emulation" nanoEmulation 2 ,
+.Hl "CUA Emulation Quick Start" cuaEmulation 2
+.ad
+.FH
