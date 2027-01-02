@@ -112,7 +112,8 @@ such as \fC<VirtualHost>\fR or \fC<IfModule>\fR.
 \fC//\fR, \fC#\fR and \fC/* */\fR comments, quoted strings and \fIname\fR\fC {\fR to \fC}\fR sections.
 .RE
 .IP
-The sub-type is taken from the file name or its directory. For any other file the first 150 lines are searched for comments, sections etc.
+The sub-type is taken from the file name or its directory. A \fB.ini\fR file which starts with a \fIname\fR\fC:\fR\fIvalue\fR line, not
+a section or comment, is taken to have only these, with no comments. For any other file the first 150 lines are searched for comments, sections etc.
 To set it, include its name in the first two lines of the file, e.g.
 .CS
 # -!- toml -!-

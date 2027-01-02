@@ -103,6 +103,13 @@ set-variable .fhook-cnfg.dir-type "|apache|apache|apache|unit|samba|dovecot|hq|g
   !elif &xse #l0 ".*\\.\\([^.]+\\)"
     !if &set #l1 &lfi .fhook-cnfg.exts @s1
       set-variable #p9 &lget .fhook-cnfg.ext-type #l1
+      !if &seq #p9 "ini"
+        ; if it starts with name:value, not a section or comment, all lines are this and a value can have any character
+        set-position "\x86"
+        cnfg-find "^[ \t]*[^ \t\n]"
+        !iif &and $result &xse @wl "[ \t]*[a-zA-Z_][-a-zA-Z0-9_. ]+:.*"  set-variable #p9 "k"
+        goto-position "\x86"
+      !endif
       !return
     !endif
   !endif
